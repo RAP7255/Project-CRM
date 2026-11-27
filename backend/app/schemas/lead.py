@@ -1,0 +1,43 @@
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+from app.models.lead import LeadStatus
+
+
+class LeadCreate(BaseModel):
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    email: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=50)
+    source: str | None = Field(default=None, max_length=100)
+    notes: str | None = None
+    company_id: int | None = None
+
+
+class LeadUpdate(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    last_name: str | None = Field(default=None, min_length=1, max_length=100)
+    email: str | None = Field(default=None, max_length=255)
+    phone: str | None = Field(default=None, max_length=50)
+    source: str | None = Field(default=None, max_length=100)
+    status: LeadStatus | None = None
+    notes: str | None = None
+    company_id: int | None = None
+
+
+class LeadResponse(BaseModel):
+    id: int
+    first_name: str
+    last_name: str
+    email: str | None
+    phone: str | None
+    source: str | None
+    status: LeadStatus
+    notes: str | None
+    company_id: int | None
+    owner_id: int | None
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
