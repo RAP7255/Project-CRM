@@ -2,6 +2,10 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
+**Verification (28 Nov 2026):** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `phase-a-e-verification-report-2026-11-28.md`.
+
+**Pending change requests:** Three-role model (Superadmin / Manager / Sales Agent), employee IDs for every user, full activity logging, status-reversal alerts, restricted reports with AI insights, Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
+
 ## Phase A — Secure multi-user administration ✅
 
 - Public registration is disabled by default and forced off in production.
