@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.security import ALGORITHM, decode_access_token
+from app.core.security import decode_access_token
 from app.models.session import UserSession
 from app.models.user import User
 
@@ -19,30 +19,33 @@ credentials_error = HTTPException(
 )
 
 
-def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)], db: Annotated[Session, Depends(get_db)]
-) -> User:
+def authenticate_token(token: str, db: Session) -> User | None:
     try:
         payload = decode_access_token(token)
-    except Exception as error:  # jwt.PyJWTError and malformed tokens
-        raise credentials_error from error
+    except Exception:
+        return None
 
     email = payload.get("sub")
     if not email:
-        raise credentials_error
+        return None
 
     session_id = payload.get("sid")
     if session_id is not None:
         session = db.get(UserSession, int(session_id))
-        if (
-            not session
-            or session.revoked_at is not None
-            or session.expires_at < datetime.utcnow()
-        ):
-            raise credentials_error
+        if not session or session.revoked_at is not None or session.expires_at < datetime.utcnow():
+            return None
 
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.is_active:
+        return None
+    return user
+
+
+def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)], db: Annotated[Session, Depends(get_db)]
+) -> User:
+    user = authenticate_token(token, db)
+    if not user:
         raise credentials_error
     return user
 

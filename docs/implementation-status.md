@@ -28,9 +28,18 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 **Migration:** `0004_timeline_notes`.
 
-## Phase C — Notification, reminder, and workflow automation ⏳
+## Phase C — Notification, reminder, and workflow automation ✅
 
-Planned: automatic notifications, escalation rules, preferences, WebSocket delivery, digests.
+- Automatic notifications for client creation, assignment/reassignment, updates, conversion, deal creation, won/lost deals, and stalled high-value deals.
+- Role-aware recipients: assigned agent, manager, and sales/admin oversight, with private-note subjects never sent to managers.
+- Notification preferences by event and channel (in-app/email).
+- Shared reminder creation with ownership permissions.
+- Overdue follow-up escalation scan and deduplicated alerting.
+- Daily/weekly digests scoped to the recipient's role and records.
+- Authenticated WebSocket channel (`/api/v1/ws/notifications`) for near-real-time in-app delivery.
+- In-process scheduler for escalation and digest jobs, safe to disable in tests.
+
+**Migration:** `0005_notification_workflow`.
 
 ## Phase D — Role-specific dashboards and professional UI ⏳
 

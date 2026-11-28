@@ -27,6 +27,9 @@ class Settings:
     cookie_domain: str | None = os.getenv("COOKIE_DOMAIN") or None
     attachment_dir: str = os.getenv("ATTACHMENT_DIR", "./uploads")
     attachment_max_mb: int = int(os.getenv("ATTACHMENT_MAX_MB", "10"))
+    enable_scheduler: bool = os.getenv(
+        "ENABLE_SCHEDULER", "false" if os.getenv("ENVIRONMENT", "development") == "testing" else "true"
+    ).lower() == "true"
 
 
 @lru_cache

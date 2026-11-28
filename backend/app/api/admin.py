@@ -40,6 +40,7 @@ from app.schemas.admin import (
     TerritoryUpdate,
     UserSessionResponse,
 )
+from app.services.notifications import notify_assignment
 
 router = APIRouter(prefix="/admin")
 it_admin = Depends(require_roles(*UserRole.USER_ADMIN_ROLES))
@@ -556,6 +557,7 @@ def assign_record(
         details={"from": previous_owner, "to": owner.id, "owner_name": owner.full_name},
         ip_address=client_ip(request),
     )
+    notify_assignment(db, payload.entity_type, record.id, owner, previous_owner)
     db.commit()
     return {"entity_type": payload.entity_type, "entity_id": record.id, "owner_id": owner.id}
 

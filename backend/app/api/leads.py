@@ -10,6 +10,7 @@ from app.core.dependencies import get_current_user, require_roles
 from app.models.lead import Lead, LeadStatus
 from app.models.user import User
 from app.schemas.lead import LeadCreate, LeadResponse, LeadUpdate
+from app.services.notifications import notify_assignment, notify_client_created, notify
 
 router = APIRouter(prefix="/leads")
 
@@ -76,6 +77,7 @@ def create_lead(
             details={"owner_id": owner_id},
             ip_address=client_ip(request),
         )
+    notify_client_created(db, lead)
     db.commit()
     db.refresh(lead)
     return lead
@@ -100,21 +102,56 @@ def update_lead(
 ):
     lead = get_lead_for_user(lead_id, db, current_user)
     values = payload.model_dump(exclude_unset=True)
+    previous_status = lead.status
     if "owner_id" in values:
         new_owner = resolve_owner_or_error(db, current_user, values.pop("owner_id"))
         if new_owner != lead.owner_id:
+            previous_owner = lead.owner_id
             record_audit(
                 db,
                 action="record.reassigned",
                 entity_type="lead",
                 entity_id=lead.id,
                 actor=current_user,
-                details={"from": lead.owner_id, "to": new_owner},
+                details={"from": previous_owner, "to": new_owner},
                 ip_address=client_ip(request),
             )
             lead.owner_id = new_owner
+            owner = db.get(User, new_owner)
+            if owner:
+                notify_assignment(db, "lead", lead.id, owner, previous_owner)
     for field, value in values.items():
         setattr(lead, field, value)
+    if lead.status == LeadStatus.CONVERTED and previous_status != LeadStatus.CONVERTED:
+        recipients = {lead.owner_id} if lead.owner_id else set()
+        owner = db.get(User, lead.owner_id) if lead.owner_id else None
+        if owner:
+            from app.services.notifications import admin_ids, manager_ids
+            recipients |= manager_ids(db, owner) | admin_ids(db)
+        notify(
+            db,
+            recipients,
+            event="lead.converted",
+            title=f"Lead converted: {lead.first_name} {lead.last_name}",
+            kind="lead",
+            entity_type="lead",
+            entity_id=lead.id,
+            link=f"/leads/{lead.id}",
+            dedupe_hours=1,
+        )
+    elif lead.owner_id and lead.owner_id != current_user.id and values:
+        notify(
+            db,
+            [lead.owner_id],
+            event="lead.updated",
+            title=f"Lead updated: {lead.first_name} {lead.last_name}",
+            body=f"Updated by {current_user.full_name}.",
+            kind="lead",
+            entity_type="lead",
+            entity_id=lead.id,
+            link=f"/leads/{lead.id}",
+            dedupe_hours=1,
+        )
     db.commit()
     db.refresh(lead)
     return lead

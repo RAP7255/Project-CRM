@@ -12,6 +12,7 @@ from app.models.contact import Contact
 from app.models.opportunity import Opportunity, OpportunityStage
 from app.models.user import User
 from app.schemas.opportunity import OpportunityCreate, OpportunityResponse, OpportunityUpdate
+from app.services.notifications import admin_ids, manager_ids, notify
 
 router = APIRouter(prefix="/opportunities")
 
@@ -69,6 +70,20 @@ def create_opportunity(payload: OpportunityCreate, db: Annotated[Session, Depend
     db.flush()
     if owner_id != current_user.id:
         record_audit(db, action="record.assigned", entity_type="opportunity", entity_id=opportunity.id, actor=current_user, details={"owner_id": owner_id}, ip_address=client_ip(request))
+    owner = db.get(User, owner_id)
+    if owner:
+        notify(
+            db,
+            {owner.id} | manager_ids(db, owner),
+            event="deal.created",
+            title=f"New opportunity: {opportunity.name}",
+            body=f"Value: {opportunity.amount or 'not set'}",
+            kind="opportunity",
+            entity_type="opportunity",
+            entity_id=opportunity.id,
+            link=f"/pipeline?deal={opportunity.id}",
+            dedupe_hours=1,
+        )
     db.commit()
     db.refresh(opportunity)
     return opportunity
@@ -83,14 +98,38 @@ def read_opportunity(opportunity_id: int, db: Annotated[Session, Depends(get_db)
 def update_opportunity(opportunity_id: int, payload: OpportunityUpdate, db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))], request: Request):
     opportunity = get_opportunity(opportunity_id, db, current_user)
     values = payload.model_dump(exclude_unset=True)
+    previous_stage = opportunity.stage
     ensure_relationships(values.get("company_id", opportunity.company_id), values.get("contact_id", opportunity.contact_id), db)
     if "owner_id" in values:
         new_owner = resolve_owner_or_error(db, current_user, values.pop("owner_id"))
         if new_owner != opportunity.owner_id:
-            record_audit(db, action="record.reassigned", entity_type="opportunity", entity_id=opportunity.id, actor=current_user, details={"from": opportunity.owner_id, "to": new_owner}, ip_address=client_ip(request))
+            previous_owner = opportunity.owner_id
+            record_audit(db, action="record.reassigned", entity_type="opportunity", entity_id=opportunity.id, actor=current_user, details={"from": previous_owner, "to": new_owner}, ip_address=client_ip(request))
             opportunity.owner_id = new_owner
+            owner = db.get(User, new_owner)
+            if owner:
+                from app.services.notifications import notify_assignment
+                notify_assignment(db, "opportunity", opportunity.id, owner, previous_owner)
     for field, value in values.items():
         setattr(opportunity, field, value)
+    if opportunity.stage in (OpportunityStage.WON, OpportunityStage.LOST) and opportunity.stage != previous_stage:
+        recipients = admin_ids(db)
+        owner = db.get(User, opportunity.owner_id) if opportunity.owner_id else None
+        if owner:
+            recipients |= {owner.id} | manager_ids(db, owner)
+        event = "deal.won" if opportunity.stage == OpportunityStage.WON else "deal.lost"
+        notify(
+            db,
+            recipients,
+            event=event,
+            title=f"Deal {opportunity.stage.value}: {opportunity.name}",
+            body=f"Value: {opportunity.amount or 'not set'}",
+            kind="opportunity",
+            entity_type="opportunity",
+            entity_id=opportunity.id,
+            link=f"/pipeline?deal={opportunity.id}",
+            dedupe_hours=1,
+        )
     db.commit()
     db.refresh(opportunity)
     return opportunity

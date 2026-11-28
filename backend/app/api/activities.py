@@ -26,6 +26,7 @@ from app.models.lead import Lead
 from app.models.opportunity import Opportunity
 from app.models.user import User, UserRole
 from app.schemas.activity import ActivityCreate, ActivityResponse, ActivityUpdate, AttachmentResponse
+from app.services.notifications import manager_ids, notify
 
 router = APIRouter(prefix="/activities")
 
@@ -111,6 +112,20 @@ def create_activity(
     db.flush()
     if owner_id != current_user.id:
         record_audit(db, action="record.assigned", entity_type="activity", entity_id=activity.id, actor=current_user, details={"owner_id": owner_id}, ip_address=client_ip(request))
+        owner = db.get(User, owner_id)
+        if owner:
+            notify(
+                db,
+                {owner.id} | manager_ids(db, owner),
+                event="reminder.created",
+                title=f"New {activity.type.value.replace('_', ' ')} assigned: {activity.subject}",
+                body=f"Due {activity.due_at:%d %b %Y %H:%M}" if activity.due_at else None,
+                kind="reminder",
+                entity_type="activity",
+                entity_id=activity.id,
+                link=f"/activities?activity={activity.id}",
+                dedupe_hours=1,
+            )
     db.commit()
     db.refresh(activity)
     return activity
