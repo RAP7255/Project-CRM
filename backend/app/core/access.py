@@ -77,6 +77,14 @@ def can_view_private_note(user: User, author_id: int | None) -> bool:
     return author_id is not None and author_id == user.id
 
 
+def apply_activity_visibility(query, model, user: User):
+    """Hide private notes from everyone except their author."""
+
+    from sqlalchemy import or_
+
+    return query.filter(or_(model.visibility != "private", model.owner_id == user.id))
+
+
 def can_manage_team(user: User) -> bool:
     return user.role in (UserRole.ADMIN, UserRole.SALES_ADMIN, UserRole.IT_ADMIN, UserRole.SALES_MANAGER)
 

@@ -18,9 +18,15 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 **Migration:** `0003_admin_governance`.
 
-## Phase B — Customer timeline, notes, and collaboration ⏳
+## Phase B — Customer timeline, notes, and collaboration ✅
 
-Planned: unified timeline, structured interaction fields, private/shared notes, attachments.
+- Unified timeline across leads, contacts, companies, and opportunities (`GET /timeline/{entity_type}/{entity_id}`), merging activities, audit events, and record creation.
+- Activity record types: call, email, meeting, WhatsApp, demo, task, follow-up, note, attachment.
+- Structured interaction fields: outcome, pain points, objections, budget signal, decision maker, next action, follow-up date.
+- Explicit `private` / `shared` visibility. Private notes are author-only in lists, timelines, dashboards, exports, and AI context.
+- Secure attachment upload with extension/size validation, SHA-256 checksums, authenticated download, and delete controls.
+
+**Migration:** `0004_timeline_notes`.
 
 ## Phase C — Notification, reminder, and workflow automation ⏳
 

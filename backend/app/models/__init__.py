@@ -1,4 +1,4 @@
-from app.models.activity import Activity
+from app.models.activity import Activity, Attachment
 from app.models.audit import AuditLog
 from app.models.company import Company
 from app.models.contact import Contact
@@ -13,6 +13,7 @@ from app.models.user import User
 
 __all__ = [
     "Activity",
+    "Attachment",
     "AuditLog",
     "Company",
     "Contact",

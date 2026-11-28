@@ -11,6 +11,7 @@ from app.api.health import router as health_router
 from app.api.leads import router as leads_router
 from app.api.opportunities import router as opportunities_router
 from app.api.notifications import router as notifications_router
+from app.api.timeline import router as timeline_router
 from app.core.config import get_settings
 from sqlalchemy import text
 from app.core.database import engine
@@ -35,6 +36,7 @@ app.include_router(companies_router, prefix=settings.api_prefix, tags=["companie
 app.include_router(contacts_router, prefix=settings.api_prefix, tags=["contacts"])
 app.include_router(opportunities_router, prefix=settings.api_prefix, tags=["opportunities"])
 app.include_router(activities_router, prefix=settings.api_prefix, tags=["activities"])
+app.include_router(timeline_router, prefix=settings.api_prefix, tags=["timeline"])
 app.include_router(dashboard_router, prefix=settings.api_prefix, tags=["dashboard"])
 app.include_router(ai_router, prefix=settings.api_prefix, tags=["ai"])
 app.include_router(notifications_router, prefix=settings.api_prefix, tags=["notifications"])
