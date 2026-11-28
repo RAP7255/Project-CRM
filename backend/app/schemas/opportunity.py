@@ -4,9 +4,10 @@ from decimal import Decimal
 from pydantic import BaseModel, Field
 
 from app.models.opportunity import OpportunityStage
+from app.schemas.sanitized import SanitizedModel
 
 
-class OpportunityCreate(BaseModel):
+class OpportunityCreate(SanitizedModel):
     name: str = Field(min_length=1, max_length=255)
     amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     stage: OpportunityStage = OpportunityStage.QUALIFICATION
@@ -19,7 +20,7 @@ class OpportunityCreate(BaseModel):
     owner_id: int | None = None
 
 
-class OpportunityUpdate(BaseModel):
+class OpportunityUpdate(SanitizedModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     amount: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     stage: OpportunityStage | None = None

@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { apiFetch, authToken, formatDate } from "@/lib/api";
+import { activityFormSchema, validateOrReport } from "@/lib/validation";
 
 type Lead = {
   id: number;
@@ -105,18 +106,25 @@ export default function LeadDetailPage() {
     setError("");
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
-    const followUp = String(form.get("follow_up_at") ?? "").trim();
+    const values = Object.fromEntries(
+      ["type", "visibility", "subject", "description", "outcome", "pain_points", "objections", "budget_signal", "decision_maker", "next_action", "follow_up_at"]
+        .map((key) => [key, String(form.get(key) ?? "")]),
+    );
+    const check = validateOrReport(activityFormSchema, values);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
+    const followUp = check.data.follow_up_at ?? "";
     const payload = {
-      type: String(form.get("type") ?? "note"),
-      subject: String(form.get("subject") ?? "").trim(),
-      description: String(form.get("description") ?? "").trim() || null,
-      visibility: String(form.get("visibility") ?? "shared"),
-      outcome: String(form.get("outcome") ?? "").trim() || null,
-      pain_points: String(form.get("pain_points") ?? "").trim() || null,
-      objections: String(form.get("objections") ?? "").trim() || null,
-      budget_signal: String(form.get("budget_signal") ?? "").trim() || null,
-      decision_maker: String(form.get("decision_maker") ?? "").trim() || null,
-      next_action: String(form.get("next_action") ?? "").trim() || null,
+      ...check.data,
+      description: check.data.description || null,
+      outcome: check.data.outcome || null,
+      pain_points: check.data.pain_points || null,
+      objections: check.data.objections || null,
+      budget_signal: check.data.budget_signal || null,
+      decision_maker: check.data.decision_maker || null,
+      next_action: check.data.next_action || null,
       follow_up_at: followUp ? new Date(followUp).toISOString() : null,
       lead_id: leadId,
     };
@@ -263,9 +271,9 @@ export default function LeadDetailPage() {
                     <option value="private">Private (author only)</option>
                   </select>
                 </div>
-                <input name="subject" className="input" placeholder="Subject" required />
-                <textarea name="description" className="input min-h-20 resize-none" placeholder="What happened?" />
-                <input name="outcome" className="input" placeholder="Outcome" />
+                <input name="subject" className="input" placeholder="Subject, e.g. Discovery call with Ada" required />
+                <textarea name="description" className="input min-h-20 resize-none" placeholder="What happened? e.g. Discussed rollout timeline and budget" />
+                <input name="outcome" className="input" placeholder="Outcome, e.g. Interested" />
                 <input name="pain_points" className="input" placeholder="Pain points" />
                 <input name="objections" className="input" placeholder="Objections" />
                 <input name="budget_signal" className="input" placeholder="Budget signal" />

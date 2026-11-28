@@ -3,9 +3,10 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.models.lead import LeadStatus
+from app.schemas.sanitized import SanitizedModel
 
 
-class LeadCreate(BaseModel):
+class LeadCreate(SanitizedModel):
     first_name: str = Field(min_length=1, max_length=100)
     last_name: str = Field(min_length=1, max_length=100)
     email: str | None = Field(default=None, max_length=255)
@@ -16,7 +17,7 @@ class LeadCreate(BaseModel):
     owner_id: int | None = None
 
 
-class LeadUpdate(BaseModel):
+class LeadUpdate(SanitizedModel):
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
     email: str | None = Field(default=None, max_length=255)

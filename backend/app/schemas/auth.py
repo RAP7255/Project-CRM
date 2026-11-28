@@ -3,15 +3,16 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field
 
 from app.models.user import UserRole
+from app.schemas.sanitized import SanitizedModel
 
 
-class RegisterRequest(BaseModel):
+class RegisterRequest(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
     full_name: str = Field(min_length=2, max_length=255)
     password: str = Field(min_length=8, max_length=128)
 
 
-class LoginRequest(BaseModel):
+class LoginRequest(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
     password: str = Field(min_length=8, max_length=128)
 
@@ -42,16 +43,16 @@ class TokenResponse(BaseModel):
     user: UserResponse
 
 
-class PasswordResetConfirm(BaseModel):
+class PasswordResetConfirm(SanitizedModel):
     token: str = Field(min_length=20)
     new_password: str = Field(min_length=8, max_length=128)
 
 
-class PasswordResetRequest(BaseModel):
+class PasswordResetRequest(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
 
 
-class PasswordChangeRequest(BaseModel):
+class PasswordChangeRequest(SanitizedModel):
     current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 

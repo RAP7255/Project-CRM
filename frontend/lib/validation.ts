@@ -1,0 +1,103 @@
+import { z } from "zod";
+
+const trimmed = z.string().trim();
+const optionalText = trimmed.optional().transform((value) => (value || null));
+const employeeId = z
+  .string()
+  .trim()
+  .regex(/^(SUP|MGR|AGT)-\d{4}-\d{5}$/, "Use SUP/MGR/AGT-YYYY-NNNNN, e.g. AGT-2026-00001");
+
+export const emailSchema = z.email("Enter a valid email address");
+
+export const authFormSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+
+export const acceptInviteSchema = z.object({
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  confirm_password: z.string().min(8, "Confirm your password"),
+  full_name: optionalText,
+});
+
+export const leadFormSchema = z.object({
+  first_name: trimmed.min(1, "First name is required").max(100),
+  last_name: trimmed.min(1, "Last name is required").max(100),
+  email: z.union([emailSchema, z.literal("")]).optional(),
+  phone: trimmed.max(50).optional(),
+  source: trimmed.max(100).optional(),
+  notes: trimmed.max(2000).optional(),
+});
+
+export const activityFormSchema = z.object({
+  type: z.enum(["call", "email", "meeting", "whatsapp", "demo", "task", "follow_up", "note"]),
+  visibility: z.enum(["shared", "private"]),
+  subject: trimmed.min(1, "Subject is required").max(255),
+  description: trimmed.max(4000).optional(),
+  outcome: trimmed.max(120).optional(),
+  pain_points: trimmed.max(2000).optional(),
+  objections: trimmed.max(2000).optional(),
+  budget_signal: trimmed.max(120).optional(),
+  decision_maker: trimmed.max(255).optional(),
+  next_action: trimmed.max(2000).optional(),
+  follow_up_at: trimmed.optional(),
+});
+
+export const userCreateSchema = z.object({
+  email: emailSchema,
+  full_name: trimmed.min(2, "Full name must be at least 2 characters"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+  role: z.enum(["it_admin", "admin", "sales_representative"]),
+  employee_id: z.union([employeeId, z.literal("")]).optional(),
+  team_id: trimmed.optional(),
+  manager_id: trimmed.optional(),
+  territory_id: trimmed.optional(),
+  job_title: trimmed.max(120).optional(),
+  phone: trimmed.max(50).optional(),
+  hire_date: trimmed.optional(),
+});
+
+export const userUpdateSchema = z.object({
+  full_name: trimmed.min(2, "Full name must be at least 2 characters"),
+  role: z.enum(["it_admin", "admin", "sales_representative"]),
+  employee_id: z.union([employeeId, z.literal("")]).optional(),
+  team_id: trimmed.optional(),
+  manager_id: trimmed.optional(),
+  territory_id: trimmed.optional(),
+  job_title: trimmed.max(120).optional(),
+  phone: trimmed.max(50).optional(),
+  hire_date: trimmed.optional(),
+});
+
+export const inviteFormSchema = z.object({
+  email: emailSchema,
+  full_name: trimmed.min(2, "Full name must be at least 2 characters"),
+  role: z.enum(["it_admin", "admin", "sales_representative"]),
+  team_id: trimmed.optional(),
+  manager_id: trimmed.optional(),
+  territory_id: trimmed.optional(),
+});
+
+export const teamFormSchema = z.object({
+  name: trimmed.min(2, "Team name must be at least 2 characters"),
+  department: trimmed.max(120).optional(),
+  description: trimmed.max(1000).optional(),
+  manager_id: trimmed.optional(),
+});
+
+export const territoryFormSchema = z.object({
+  name: trimmed.min(2, "Territory name must be at least 2 characters"),
+  region: trimmed.max(120).optional(),
+  description: trimmed.max(1000).optional(),
+});
+
+export function validateOrReport<T>(schema: z.ZodType<T>, values: Record<string, unknown>):
+  | { ok: true; data: T }
+  | { ok: false; error: string } {
+  const result = schema.safeParse(values);
+  if (result.success) return { ok: true, data: result.data };
+  const error = result.error.issues
+    .map((issue) => `${issue.path.join(".") || "Form"}: ${issue.message}`)
+    .join(" · ");
+  return { ok: false, error };
+}

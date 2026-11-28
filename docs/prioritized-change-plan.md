@@ -1,7 +1,7 @@
 # Prioritized Change Plan (after Phase E)
 
 **Date:** 28 November 2026
-**Status:** Wave 0 is implemented and verified. Waves 1–6 are planned. **Phase F remains pending** until you approve the AI section below.
+**Status:** Waves 0–1 are implemented and verified. Waves 2–6 are planned. **Phase F remains pending** until you approve the AI section below.
 **Verified baseline:** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `docs/phase-a-e-verification-report-2026-11-28.md`.
 
 ## 1. Confirmed role model — three roles
@@ -92,7 +92,7 @@
 
 ---
 
-## Wave 1 — Input safety and form quality (P0)
+## Wave 1 — Input safety and form quality (P0) ✅ COMPLETE
 
 - Backend: shared sanitisation for all incoming strings — trim, strip control characters, normalise Unicode, enforce max length, reject script/HTML where not explicitly allowed; escape on render in the frontend.
 - Frontend: add `zod` and define schemas beside each form (lead, activity, admin user, employee ID, invite, team, territory, report, chat, email). One `validateOrReport` helper maps Zod issues to inline field errors.
@@ -178,4 +178,4 @@ Refresh-token rotation in HttpOnly/Secure/SameSite cookies, password reset and e
 
 ## 4. Immediate next step
 
-Implement **Wave 1**: backend input sanitisation, Zod schemas, and placeholders/examples on every form field. Wave 0 is complete (three roles, employee IDs, full request audit, scoped reports, and status-reversal alerts) and verified with 18 backend tests and 46 live API checks.
+Implement **Wave 2**: top-right-only sign-in/sign-out, time-based greeting, first-login guided tour, and the role-aware Info/FAQ page. Waves 0–1 are complete and verified with 22 backend tests and 47 live API checks.

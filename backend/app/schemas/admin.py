@@ -4,16 +4,17 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.models.user import UserRole
+from app.schemas.sanitized import SanitizedModel
 
 
-class TeamCreate(BaseModel):
+class TeamCreate(SanitizedModel):
     name: str = Field(min_length=2, max_length=120)
     department: str | None = Field(default=None, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
     manager_id: int | None = None
 
 
-class TeamUpdate(BaseModel):
+class TeamUpdate(SanitizedModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     department: str | None = Field(default=None, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
@@ -34,13 +35,13 @@ class TeamResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class TerritoryCreate(BaseModel):
+class TerritoryCreate(SanitizedModel):
     name: str = Field(min_length=2, max_length=120)
     region: str | None = Field(default=None, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
 
 
-class TerritoryUpdate(BaseModel):
+class TerritoryUpdate(SanitizedModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     region: str | None = Field(default=None, max_length=120)
     description: str | None = Field(default=None, max_length=1000)
@@ -58,7 +59,7 @@ class TerritoryResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class AdminUserCreate(BaseModel):
+class AdminUserCreate(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
     full_name: str = Field(min_length=2, max_length=255)
     password: str = Field(min_length=8, max_length=128)
@@ -77,7 +78,7 @@ class AdminUserCreate(BaseModel):
     hire_date: date | None = None
 
 
-class AdminUserUpdate(BaseModel):
+class AdminUserUpdate(SanitizedModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=255)
     role: str | None = None
     team_id: int | None = None
@@ -110,11 +111,11 @@ class AdminUserResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class PasswordResetRequest(BaseModel):
+class PasswordResetRequest(SanitizedModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
-class InviteCreate(BaseModel):
+class InviteCreate(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
     full_name: str = Field(min_length=2, max_length=255)
     role: str = UserRole.SALES_REPRESENTATIVE
@@ -144,7 +145,7 @@ class InviteCreatedResponse(InviteResponse):
     invite_url: str
 
 
-class InviteAcceptRequest(BaseModel):
+class InviteAcceptRequest(SanitizedModel):
     token: str = Field(min_length=20)
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, min_length=2, max_length=255)

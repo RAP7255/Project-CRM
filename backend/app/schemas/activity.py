@@ -4,9 +4,10 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.models.activity import ActivityType, ActivityVisibility
+from app.schemas.sanitized import SanitizedModel
 
 
-class ActivityCreate(BaseModel):
+class ActivityCreate(SanitizedModel):
     type: ActivityType
     subject: str = Field(min_length=1, max_length=255)
     description: str | None = None
@@ -27,7 +28,7 @@ class ActivityCreate(BaseModel):
     interaction_at: datetime | None = None
 
 
-class ActivityUpdate(BaseModel):
+class ActivityUpdate(SanitizedModel):
     type: ActivityType | None = None
     subject: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None

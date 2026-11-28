@@ -3,6 +3,14 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiFetch, authToken, formatDate, initials } from "@/lib/api";
+import {
+  inviteFormSchema,
+  teamFormSchema,
+  territoryFormSchema,
+  userCreateSchema,
+  userUpdateSchema,
+  validateOrReport,
+} from "@/lib/validation";
 
 type Me = { id: number; full_name: string; email: string; role: string; role_label?: string | null };
 type AdminUser = {
@@ -145,18 +153,24 @@ export default function AdminPage() {
     event.preventDefault();
     setError("");
     const form = new FormData(event.currentTarget);
+    const values = Object.fromEntries(
+      ["email", "full_name", "password", "role", "team_id", "manager_id", "territory_id", "job_title", "phone", "employee_id", "hire_date"]
+        .map((key) => [key, String(form.get(key) ?? "")]),
+    );
+    const check = validateOrReport(userCreateSchema, values);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     const payload = {
-      email: String(form.get("email") ?? "").trim(),
-      full_name: String(form.get("full_name") ?? "").trim(),
-      password: String(form.get("password") ?? ""),
-      role: String(form.get("role") ?? "sales_representative"),
-      team_id: nullableNumber(form.get("team_id")),
-      manager_id: nullableNumber(form.get("manager_id")),
-      territory_id: nullableNumber(form.get("territory_id")),
-      job_title: nullableText(form.get("job_title")),
-      phone: nullableText(form.get("phone")),
-      employee_id: nullableText(form.get("employee_id")),
-      hire_date: nullableText(form.get("hire_date")),
+      ...check.data,
+      team_id: nullableNumber(values.team_id),
+      manager_id: nullableNumber(values.manager_id),
+      territory_id: nullableNumber(values.territory_id),
+      job_title: nullableText(values.job_title),
+      phone: nullableText(values.phone),
+      employee_id: nullableText(values.employee_id),
+      hire_date: nullableText(values.hire_date),
     };
     try {
       await apiFetch<AdminUser>("/admin/users", { method: "POST", body: JSON.stringify(payload) });
@@ -172,16 +186,23 @@ export default function AdminPage() {
     event.preventDefault();
     setError("");
     const form = new FormData(event.currentTarget);
+    const values = Object.fromEntries(
+      ["full_name", "role", "team_id", "manager_id", "territory_id", "job_title", "phone", "hire_date"]
+        .map((key) => [key, String(form.get(key) ?? "")]),
+    );
+    const check = validateOrReport(userUpdateSchema, values);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     const payload = {
-      full_name: String(form.get("full_name") ?? "").trim(),
-      role: String(form.get("role") ?? user.role),
-      team_id: nullableNumber(form.get("team_id")),
-      manager_id: nullableNumber(form.get("manager_id")),
-      territory_id: nullableNumber(form.get("territory_id")),
-      job_title: nullableText(form.get("job_title")),
-      phone: nullableText(form.get("phone")),
-      employee_id: nullableText(form.get("employee_id")),
-      hire_date: nullableText(form.get("hire_date")),
+      ...check.data,
+      team_id: nullableNumber(values.team_id),
+      manager_id: nullableNumber(values.manager_id),
+      territory_id: nullableNumber(values.territory_id),
+      job_title: nullableText(values.job_title),
+      phone: nullableText(values.phone),
+      hire_date: nullableText(values.hire_date),
     };
     try {
       await apiFetch<AdminUser>(`/admin/users/${user.id}`, { method: "PATCH", body: JSON.stringify(payload) });
@@ -240,13 +261,20 @@ export default function AdminPage() {
     setError("");
     setInviteLink("");
     const form = new FormData(formElement);
+    const values = Object.fromEntries(
+      ["email", "full_name", "role", "team_id", "manager_id", "territory_id"]
+        .map((key) => [key, String(form.get(key) ?? "")]),
+    );
+    const check = validateOrReport(inviteFormSchema, values);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     const payload = {
-      email: String(form.get("email") ?? "").trim(),
-      full_name: String(form.get("full_name") ?? "").trim(),
-      role: String(form.get("role") ?? "sales_representative"),
-      team_id: nullableNumber(form.get("team_id")),
-      manager_id: nullableNumber(form.get("manager_id")),
-      territory_id: nullableNumber(form.get("territory_id")),
+      ...check.data,
+      team_id: nullableNumber(values.team_id),
+      manager_id: nullableNumber(values.manager_id),
+      territory_id: nullableNumber(values.territory_id),
     };
     try {
       const invite = await apiFetch<Invite>("/admin/invites", { method: "POST", body: JSON.stringify(payload) });
@@ -273,14 +301,22 @@ export default function AdminPage() {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const values = Object.fromEntries(
+      ["name", "department", "description", "manager_id"].map((key) => [key, String(form.get(key) ?? "")]),
+    );
+    const check = validateOrReport(teamFormSchema, values);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     try {
       await apiFetch<Team>("/admin/teams", {
         method: "POST",
         body: JSON.stringify({
-          name: String(form.get("name") ?? "").trim(),
-          department: nullableText(form.get("department")),
-          description: nullableText(form.get("description")),
-          manager_id: nullableNumber(form.get("manager_id")),
+          ...check.data,
+          department: nullableText(values.department),
+          description: nullableText(values.description),
+          manager_id: nullableNumber(values.manager_id),
         }),
       });
       formElement.reset();
@@ -295,13 +331,21 @@ export default function AdminPage() {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const values = Object.fromEntries(
+      ["name", "region", "description"].map((key) => [key, String(form.get(key) ?? "")]),
+    );
+    const check = validateOrReport(territoryFormSchema, values);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     try {
       await apiFetch<Territory>("/admin/territories", {
         method: "POST",
         body: JSON.stringify({
-          name: String(form.get("name") ?? "").trim(),
-          region: nullableText(form.get("region")),
-          description: nullableText(form.get("description")),
+          ...check.data,
+          region: nullableText(values.region),
+          description: nullableText(values.description),
         }),
       });
       formElement.reset();
@@ -464,8 +508,8 @@ export default function AdminPage() {
             <h2 className="font-semibold">Invite a teammate</h2>
             <p className="mt-1 text-sm text-slate-500">The invite link is shown once. Share it over a secure channel.</p>
             <form onSubmit={createInvite} className="mt-4 space-y-3">
-              <input name="full_name" className="input" placeholder="Full name" required />
-              <input name="email" type="email" className="input" placeholder="Work email" required />
+              <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
+              <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
               <select name="role" className="input bg-white" defaultValue="sales_representative" aria-label="Role">
                 {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
               </select>
@@ -603,9 +647,9 @@ export default function AdminPage() {
             </div>
             {userModal.kind === "create" && (
               <form onSubmit={createUser} className="grid gap-3 sm:grid-cols-2">
-                <input name="full_name" className="input" placeholder="Full name" required />
-                <input name="email" type="email" className="input" placeholder="Work email" required />
-                <input name="password" type="password" minLength={8} className="input" placeholder="Temporary password" required />
+                <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
+                <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
+                <input name="password" type="password" minLength={8} className="input" placeholder="Temporary password (8+ characters)" required />
                 <select name="role" className="input bg-white" defaultValue="sales_representative" aria-label="Role">
                   {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                 </select>
@@ -621,7 +665,7 @@ export default function AdminPage() {
             )}
             {userModal.kind === "edit" && (
               <form onSubmit={(event) => void updateUser(event, userModal.user)} className="grid gap-3 sm:grid-cols-2">
-                <input name="full_name" className="input" defaultValue={userModal.user.full_name} placeholder="Full name" required />
+                <input name="full_name" className="input" defaultValue={userModal.user.full_name} placeholder="Full name, e.g. Ada Lovelace" required />
                 <select name="role" className="input bg-white" defaultValue={userModal.user.role} aria-label="Role">
                   {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                 </select>

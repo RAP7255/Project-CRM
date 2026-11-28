@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 
 import { apiBase, saveToken } from "@/lib/api";
+import { acceptInviteSchema, validateOrReport } from "@/lib/validation";
 
 export default function AcceptInvitePage() {
   const router = useRouter();
@@ -26,9 +27,17 @@ export default function AcceptInvitePage() {
     setError("");
     setBusy(true);
     const form = new FormData(event.currentTarget);
-    const password = String(form.get("password") ?? "");
-    const confirm = String(form.get("confirm_password") ?? "");
-    if (password !== confirm) {
+    const check = validateOrReport(acceptInviteSchema, {
+      password: String(form.get("password") ?? ""),
+      confirm_password: String(form.get("confirm_password") ?? ""),
+      full_name: String(form.get("full_name") ?? ""),
+    });
+    if (!check.ok) {
+      setError(check.error);
+      setBusy(false);
+      return;
+    }
+    if (check.data.password !== check.data.confirm_password) {
       setError("Passwords do not match.");
       setBusy(false);
       return;
@@ -39,8 +48,8 @@ export default function AcceptInvitePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           token,
-          password,
-          full_name: String(form.get("full_name") ?? "").trim() || null,
+          password: check.data.password,
+          full_name: check.data.full_name,
         }),
       });
       const result = (await response.json()) as { detail?: string; access_token?: string };

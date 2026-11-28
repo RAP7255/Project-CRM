@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (28 Nov 2026):** 18/18 backend tests, 46/46 live API checks, frontend lint and production build, Alembic head `0008_employee_ids_and_audit`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (28 Nov 2026):** 22/22 backend tests, 47/47 live API checks, frontend lint and production build, Alembic head `0008_employee_ids_and_audit`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -18,7 +18,15 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 **Migration:** `0008_employee_ids_and_audit`.
 
-**Verification:** 18/18 backend tests and 46/46 live API checks pass after this wave.
+**Verification:** 18/18 backend tests and 46/46 live API checks passed at this wave.
+
+## Wave 1 — Input safety and form validation ✅
+
+- Backend `SanitizedModel` normalises Unicode, strips control characters, trims strings, and rejects script-like markup on all create/update request schemas.
+- Frontend `zod` schemas for auth, lead, activity, user, invite, team, territory, and invitation acceptance with a shared `validateOrReport` helper.
+- Placeholders and examples added to form fields, including employee ID (`AGT-2026-00001`), email, phone, subjects, and outcomes.
+
+**Verification:** 22/22 backend tests and 47/47 live API checks pass, including a rejected `<script>` payload and valid form submissions.
 
 ## Phase A — Secure multi-user administration ✅
 

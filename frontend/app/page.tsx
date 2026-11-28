@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiBase, apiFetch, authToken, clearToken, formatDate, saveToken } from "@/lib/api";
+import { authFormSchema, leadFormSchema, validateOrReport } from "@/lib/validation";
 
 type Status = "new" | "contacted" | "qualified" | "lost" | "converted";
 type Lead = {
@@ -82,10 +83,17 @@ export default function Home() {
     event.preventDefault();
     setError("");
     const form = new FormData(event.currentTarget);
+    const check = validateOrReport(authFormSchema, {
+      email: String(form.get("email") ?? ""),
+      password: String(form.get("password") ?? ""),
+    });
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     const body = {
-      email: form.get("email"),
-      password: form.get("password"),
-      ...(mode === "register" ? { full_name: form.get("full_name") } : {}),
+      ...check.data,
+      ...(mode === "register" ? { full_name: String(form.get("full_name") ?? "").trim() } : {}),
     };
     try {
       const response = await fetch(`${apiBase}/auth/${mode === "login" ? "login" : "register"}`, {
@@ -109,8 +117,15 @@ export default function Home() {
     if (!authToken()) return;
     setError("");
     const form = new FormData(event.currentTarget);
+    const check = validateOrReport(leadFormSchema, Object.fromEntries(
+      ["first_name", "last_name", "email", "phone", "source", "notes"].map((key) => [key, String(form.get(key) ?? "")]),
+    ));
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     const payload = Object.fromEntries(
-      ["first_name", "last_name", "email", "phone", "source", "notes"].map((key) => [key, String(form.get(key) ?? "").trim() || null]),
+      Object.entries(check.data).map(([key, value]) => [key, value || null]),
     );
     try {
       const lead = await apiFetch<Lead>("/leads", { method: "POST", body: JSON.stringify(payload) });
@@ -315,10 +330,10 @@ export default function Home() {
                   <input name="first_name" className="input" placeholder="First name" required />
                   <input name="last_name" className="input" placeholder="Last name" required />
                 </div>
-                <input name="email" type="email" className="input" placeholder="Email address" />
-                <input name="phone" className="input" placeholder="Phone number" />
+                <input name="email" type="email" className="input" placeholder="Email, e.g. ada@example.com" />
+                <input name="phone" className="input" placeholder="Phone, e.g. +91 98765 43210" />
                 <input name="source" className="input" placeholder="Source (e.g. Referral)" />
-                <textarea name="notes" className="input min-h-24 resize-none" placeholder="Notes" />
+                <textarea name="notes" className="input min-h-24 resize-none" placeholder="Notes, e.g. Referred by existing customer" />
                 <button className="primary-button w-full">Create lead</button>
               </form>
             )}
