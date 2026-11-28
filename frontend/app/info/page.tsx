@@ -1,0 +1,111 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { apiFetch, authToken } from "@/lib/api";
+
+type Profile = { full_name: string; role: string; role_label?: string | null };
+
+const COMMON = [
+  {
+    title: "What is Clarity CRM?",
+    answer: "Clarity CRM is a shared sales workspace for leads, customer timelines, follow-ups, reports, and internal communication. Every action is audited.",
+  },
+  {
+    title: "How do I sign in and sign out?",
+    answer: "Use the account button in the top-right corner. Signing out there ends your session immediately.",
+  },
+  {
+    title: "Are private notes really private?",
+    answer: "Yes. Private notes are visible only to their author. Managers and Superadmins cannot read them.",
+  },
+];
+
+const SALES = [
+  { title: "How do I add a lead?", answer: "Open Leads and choose New lead. Fill in the contact details and save; the lead appears in your workspace immediately." },
+  { title: "How do I log a customer interaction?", answer: "Open a lead, choose Log interaction, select the type, and decide whether the note is shared or private." },
+  { title: "How do I generate my report?", answer: "Open Reports, choose weekly, monthly, quarterly, or yearly, then Generate. You only see data you own." },
+  { title: "What happens if I reverse a lead status?", answer: "You must give a reason. Your manager is alerted and the change is recorded in the audit log." },
+];
+
+const MANAGER = [
+  { title: "What can I see?", answer: "You see leads, deals, activities, and reports for your team. Private notes written by agents remain private." },
+  { title: "How do I review team performance?", answer: "Use the Dashboard for live metrics and Reports for weekly, monthly, quarterly, and yearly team reports with AI insights." },
+  { title: "Will I be alerted to risky changes?", answer: "Yes. If an agent reverses a lead status, you receive an in-app notification with the reason." },
+];
+
+const ADMIN = [
+  { title: "What can I access?", answer: "You manage accounts, teams, employee IDs, sessions, audit logs, and system monitoring. You cannot open customer records or reports." },
+  { title: "How do I create a manager or agent?", answer: "Open the Admin console, choose New user, select the role, and assign the team and reporting manager." },
+  { title: "What is an employee ID?", answer: "A unique role-prefixed identifier such as SUP-2026-00001 or AGT-2026-00001. It is generated automatically and cannot be changed." },
+];
+
+export default function InfoPage() {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [message, setMessage] = useState("Loading guidance…");
+
+  useEffect(() => {
+    async function load() {
+      if (!authToken()) {
+        setMessage("Sign in from the top-right corner to see role-specific guidance.");
+        return;
+      }
+      try {
+        setProfile(await apiFetch<Profile>("/auth/me"));
+        setMessage("");
+      } catch {
+        setMessage("Sign in from the top-right corner to see role-specific guidance.");
+      }
+    }
+    void load();
+  }, []);
+
+  const isItAdmin = profile?.role === "it_admin";
+  const isManager = profile ? ["admin", "sales_manager", "sales_admin"].includes(profile.role) : false;
+  const roleSpecific = isItAdmin ? ADMIN : isManager ? MANAGER : SALES;
+
+  return (
+    <div className="p-5 md:p-8">
+      <header className="mb-7">
+        <p className="text-sm font-medium text-indigo-600">Help centre</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">Information & FAQ</h1>
+        <p className="mt-2 text-sm text-slate-500">
+          {profile ? `Guidance for ${profile.role_label ?? profile.role}` : "Product overview, instructions, and answers."}
+        </p>
+      </header>
+
+      {message && <p className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{message}</p>}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold">Using Clarity CRM</h2>
+          <div className="mt-4 space-y-4">
+            {COMMON.map((item) => (
+              <article key={item.title}>
+                <h3 className="font-medium">{item.title}</h3>
+                <p className="mt-1 text-sm text-slate-600">{item.answer}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold">{isItAdmin ? "IT administration" : isManager ? "Manager guide" : "Sales agent guide"}</h2>
+          <div className="mt-4 space-y-4">
+            {roleSpecific.map((item) => (
+              <article key={item.title}>
+                <h3 className="font-medium">{item.title}</h3>
+                <p className="mt-1 text-sm text-slate-600">{item.answer}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <section className="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50 p-6">
+        <h2 className="font-semibold text-indigo-900">Need help from your team?</h2>
+        <p className="mt-1 text-sm text-indigo-900">Use the notification bell for alerts and the internal chat (coming in a later release) for secure conversations with colleagues.</p>
+      </section>
+    </div>
+  );
+}

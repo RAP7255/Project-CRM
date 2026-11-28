@@ -12,7 +12,9 @@ import {
   clearToken,
   formatDate,
   initials,
+  saveToken,
 } from "@/lib/api";
+import { authFormSchema, validateOrReport } from "@/lib/validation";
 
 type ShellUser = {
   id: number;
@@ -20,6 +22,7 @@ type ShellUser = {
   email: string;
   role: string;
   role_label?: string | null;
+  onboarding_completed_at?: string | null;
 };
 
 type Notification = {
@@ -43,16 +46,45 @@ type SearchHit = {
 
 type NavItem = { href: string; label: string; glyph: string; roles?: string[] };
 
+const SALES_ROLES = ["admin", "sales_manager", "sales_representative"];
+
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", glyph: "▦" },
-  { href: "/", label: "Leads", glyph: "◉" },
-  { href: "/contacts", label: "Contacts", glyph: "○" },
-  { href: "/pipeline", label: "Pipeline", glyph: "◇" },
-  { href: "/activities", label: "Activities", glyph: "✓" },
-  { href: "/reports", label: "Reports", glyph: "▤" },
-  { href: "/ai-assist", label: "AI Assist", glyph: "✦" },
-  { href: "/admin", label: "Admin console", glyph: "⚙", roles: ["it_admin", "admin"] },
+  { href: "/", label: "Leads", glyph: "◉", roles: SALES_ROLES },
+  { href: "/contacts", label: "Contacts", glyph: "○", roles: SALES_ROLES },
+  { href: "/pipeline", label: "Pipeline", glyph: "◇", roles: SALES_ROLES },
+  { href: "/activities", label: "Activities", glyph: "✓", roles: SALES_ROLES },
+  { href: "/reports", label: "Reports", glyph: "▤", roles: SALES_ROLES },
+  { href: "/info", label: "Info & FAQ", glyph: "?" },
+  { href: "/ai-assist", label: "AI Assist", glyph: "✦", roles: SALES_ROLES },
+  { href: "/admin", label: "Admin console", glyph: "⚙", roles: ["it_admin"] },
 ];
+
+function greeting(name: string): string {
+  const hour = new Date().getHours();
+  const part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  return `${part}, ${name.split(" ")[0] ?? name}`;
+}
+
+const TOUR_STEPS: Record<string, { title: string; body: string }[]> = {
+  it_admin: [
+    { title: "Your monitoring workspace", body: "The Dashboard shows account health, active sessions, and sign-in activity. You never see customer records." },
+    { title: "Account administration", body: "Use the Admin console to create managers and agents, assign teams, issue employee IDs, and revoke sessions." },
+    { title: "Audit trail", body: "Every action is logged with an actor, employee ID, and request ID. Filter audit logs to investigate any change." },
+    { title: "Info & FAQ", body: "Product guidance and answers are available from the sidebar at any time." },
+  ],
+  sales: [
+    { title: "Your dashboard", body: "Start here for today's priorities, your pipeline, and alerts specific to your role." },
+    { title: "Leads and timeline", body: "Open a lead to see its full timeline, log interactions, add private notes, and attach files." },
+    { title: "Activities and reminders", body: "Track follow-ups and due tasks. Completing them keeps your pipeline moving." },
+    { title: "Reports and AI Assist", body: "Generate reports for your scope and use AI Assist for suggestions. Managers see team-wide insights." },
+    { title: "Privacy", body: "Private notes are author-only. Managers can see team records but never those private notes." },
+  ],
+};
+
+function tourFor(role: string) {
+  return role === "it_admin" ? TOUR_STEPS.it_admin : TOUR_STEPS.sales;
+}
 
 const SEVERITY_TONE: Record<string, string> = {
   success: "bg-emerald-50 text-emerald-700",
@@ -73,6 +105,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authError, setAuthError] = useState("");
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
 
   const loadSession = useCallback(async () => {
@@ -83,7 +121,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      setUser(await apiFetch<ShellUser>("/auth/me"));
+      const profile = await apiFetch<ShellUser>("/auth/me");
+      setUser(profile);
+      if (!profile.onboarding_completed_at) {
+        setTourStep(0);
+        setTourOpen(true);
+      }
     } catch {
       clearToken();
       setUser(null);
@@ -210,7 +253,51 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     setUser(null);
     setNotifications([]);
     setUnread(0);
+    setAccountOpen(false);
     router.push("/");
+  }
+
+  async function finishTour() {
+    setTourOpen(false);
+    try {
+      await apiFetch("/auth/onboarding", { method: "PATCH" });
+      setUser((current) => current ? { ...current, onboarding_completed_at: new Date().toISOString() } : current);
+    } catch {
+      // The tour can be dismissed even if the preference cannot be saved.
+    }
+  }
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError("");
+    const form = new FormData(event.currentTarget);
+    const check = validateOrReport(authFormSchema, {
+      email: String(form.get("email") ?? ""),
+      password: String(form.get("password") ?? ""),
+    });
+    if (!check.ok) {
+      setAuthError(check.error);
+      return;
+    }
+    try {
+      const response = await fetch(`${apiBase}/auth/${authMode === "login" ? "login" : "register"}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...check.data,
+          ...(authMode === "register" ? { full_name: String(form.get("full_name") ?? "").trim() } : {}),
+        }),
+      });
+      const result = (await response.json()) as { detail?: string; access_token?: string };
+      if (!response.ok || !result.access_token) throw new Error(result.detail ?? "Sign-in failed");
+      saveToken(result.access_token);
+      window.dispatchEvent(new Event(AUTH_EVENT));
+      setAuthOpen(false);
+      await loadSession();
+      router.push("/dashboard");
+    } catch (reason) {
+      setAuthError(reason instanceof Error ? reason.message : "Sign-in failed");
+    }
   }
 
   if (isPublic) return <>{children}</>;
@@ -243,17 +330,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-          <div className="mt-auto space-y-3">
-            {user ? (
-              <div className="rounded-2xl bg-slate-950 p-4 text-white">
-                <p className="text-xs text-slate-300">{user.role_label ?? user.role}</p>
-                <p className="mt-1 truncate text-sm font-semibold">{user.full_name}</p>
-                <p className="mt-1 truncate text-xs text-slate-400">{user.email}</p>
-                <button onClick={signOut} className="mt-3 text-xs font-medium text-indigo-300 hover:text-white">Sign out</button>
-              </div>
-            ) : (
-              <Link href="/" className="block rounded-2xl bg-slate-950 p-4 text-sm font-semibold text-white">Sign in to Clarity</Link>
-            )}
+          <div className="mt-auto">
             <p className="px-1 text-[11px] text-slate-400">Private notes stay private. Access is audited.</p>
           </div>
         </aside>
@@ -332,17 +409,36 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     </div>
                   )}
                 </div>
-                {user ? (
-                  <div className="flex items-center gap-2">
-                    <span className="hidden text-right sm:block">
+                <div className="relative flex items-center gap-2">
+                  {user && (
+                    <span className="hidden text-right xl:block">
+                      <span className="block text-[11px] text-slate-500">{greeting(user.full_name)}</span>
                       <span className="block text-sm font-medium">{user.full_name}</span>
-                      <span className="block text-[11px] text-slate-500">{user.role_label ?? user.role}</span>
                     </span>
-                    <span className="grid h-9 w-9 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">{initials(user.full_name)}</span>
-                  </div>
-                ) : (
-                  <Link href="/" className="primary-button">Sign in</Link>
-                )}
+                  )}
+                  {user ? (
+                    <>
+                      <button
+                        onClick={() => setAccountOpen((open) => !open)}
+                        className="grid h-9 w-9 place-items-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700"
+                        aria-label="Account menu"
+                        aria-expanded={accountOpen}
+                      >
+                        {initials(user.full_name)}
+                      </button>
+                      {accountOpen && (
+                        <div className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+                          <p className="text-sm font-semibold">{greeting(user.full_name)}</p>
+                          <p className="mt-1 truncate text-xs text-slate-500">{user.email}</p>
+                          <p className="mt-1 text-xs text-indigo-600">{user.role_label ?? user.role}</p>
+                          <button onClick={signOut} className="mt-4 w-full rounded-xl bg-slate-950 px-3 py-2 text-xs font-semibold text-white">Sign out</button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <button onClick={() => setAuthOpen(true)} className="primary-button">Sign in</button>
+                  )}
+                </div>
               </div>
             </div>
           </header>
@@ -368,10 +464,62 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <div className="mt-auto">
-              {user ? <button onClick={signOut} className="soft-button w-full">Sign out</button> : <Link href="/" className="primary-button block text-center">Sign in</Link>}
-            </div>
+            <div className="mt-auto px-1 text-[11px] text-slate-400">Use the top-right account menu to sign in or out.</div>
           </aside>
+        </div>
+      )}
+
+      {tourOpen && user && (
+        <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-7 shadow-2xl">
+            <p className="text-sm font-semibold text-indigo-600">Welcome to Clarity CRM</p>
+            <p className="mt-1 text-xs text-slate-500">{greeting(user.full_name)} · a quick tour of your workspace</p>
+            <h2 className="mt-5 text-2xl font-bold">{tourFor(user.role)[tourStep]?.title}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{tourFor(user.role)[tourStep]?.body}</p>
+            <div className="mt-6 flex items-center justify-between">
+              <span className="text-xs text-slate-400">Step {tourStep + 1} of {tourFor(user.role).length}</span>
+              <div className="flex gap-2">
+                {tourStep > 0 && <button onClick={() => setTourStep((step) => step - 1)} className="soft-button">Back</button>}
+                {tourStep < tourFor(user.role).length - 1 ? (
+                  <button onClick={() => setTourStep((step) => step + 1)} className="primary-button">Next</button>
+                ) : (
+                  <button onClick={() => void finishTour()} className="primary-button">Finish tour</button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {authOpen && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-indigo-600">Clarity CRM</p>
+                <h2 className="text-xl font-bold">{authMode === "login" ? "Sign in" : "Create account"}</h2>
+                <p className="mt-1 text-xs text-slate-500">Use your work email and password.</p>
+              </div>
+              <button onClick={() => { setAuthOpen(false); setAuthError(""); }} className="text-xl text-slate-400" aria-label="Close sign-in">×</button>
+            </div>
+            {authError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{authError}</p>}
+            <form onSubmit={submitAuth} className="space-y-3">
+              {authMode === "register" && <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />}
+              <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
+              <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
+              <button className="primary-button w-full">{authMode === "login" ? "Sign in" : "Create account"}</button>
+            </form>
+            <button
+              type="button"
+              onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthError(""); }}
+              className="mt-4 w-full text-sm font-medium text-indigo-600"
+            >
+              {authMode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
+            </button>
+            <p className="mt-3 text-center text-xs text-slate-500">
+              Have an invitation? <Link href="/accept-invite" onClick={() => setAuthOpen(false)} className="font-medium text-indigo-600">Accept it here</Link>
+            </p>
+          </div>
         </div>
       )}
     </div>

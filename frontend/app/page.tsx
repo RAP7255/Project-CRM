@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
-import { apiBase, apiFetch, authToken, clearToken, formatDate, saveToken } from "@/lib/api";
-import { authFormSchema, leadFormSchema, validateOrReport } from "@/lib/validation";
+import { apiFetch, authToken, clearToken, formatDate } from "@/lib/api";
+import { leadFormSchema, validateOrReport } from "@/lib/validation";
 
 type Status = "new" | "contacted" | "qualified" | "lost" | "converted";
 type Lead = {
@@ -17,7 +17,6 @@ type Lead = {
   status: Status;
   created_at: string;
 };
-type User = { full_name: string; email: string; role: string; role_label?: string | null };
 type SavedView = { name: string; search: string; filter: Status | "all" };
 
 const statuses: Status[] = ["new", "contacted", "qualified", "lost", "converted"];
@@ -32,12 +31,10 @@ function isStatusReversal(previous: Status, next: Status): boolean {
 const names: Record<Status, string> = { new: "New", contacted: "Contacted", qualified: "Qualified", lost: "Lost", converted: "Converted" };
 
 export default function Home() {
-  const [user, setUser] = useState<User | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Status | "all">("all");
-  const [modal, setModal] = useState<"auth" | "lead" | null>(null);
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [modal, setModal] = useState<"lead" | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("Loading leads…");
   const [views, setViews] = useState<SavedView[]>([]);
@@ -63,11 +60,9 @@ export default function Home() {
         return;
       }
       try {
-        setUser(await apiFetch<User>("/auth/me"));
         await fetchLeads();
       } catch {
         clearToken();
-        setUser(null);
         setMessage("");
       }
     }
@@ -78,39 +73,6 @@ export default function Home() {
     () => leads.filter((lead) => (`${lead.first_name} ${lead.last_name} ${lead.email ?? ""}`).toLowerCase().includes(search.toLowerCase()) && (filter === "all" || lead.status === filter)),
     [leads, search, filter],
   );
-
-  async function authenticate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    const form = new FormData(event.currentTarget);
-    const check = validateOrReport(authFormSchema, {
-      email: String(form.get("email") ?? ""),
-      password: String(form.get("password") ?? ""),
-    });
-    if (!check.ok) {
-      setError(check.error);
-      return;
-    }
-    const body = {
-      ...check.data,
-      ...(mode === "register" ? { full_name: String(form.get("full_name") ?? "").trim() } : {}),
-    };
-    try {
-      const response = await fetch(`${apiBase}/auth/${mode === "login" ? "login" : "register"}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const result = (await response.json()) as { detail?: string; access_token?: string; user?: User };
-      if (!response.ok || !result.access_token || !result.user) throw new Error(result.detail ?? "Authentication failed");
-      saveToken(result.access_token);
-      setUser(result.user);
-      setModal(null);
-      await fetchLeads();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Authentication failed");
-    }
-  }
 
   async function createLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -157,13 +119,9 @@ export default function Home() {
   }
 
   function openLead() {
-    if (authToken()) {
-      setError("");
-      setModal("lead");
-    } else {
-      setMode("login");
-      setModal("auth");
-    }
+    if (!authToken()) return;
+    setError("");
+    setModal("lead");
   }
 
   function saveView() {
@@ -191,12 +149,6 @@ export default function Home() {
     window.localStorage.setItem("crm-lead-views", JSON.stringify(next));
   }
 
-  function signOut() {
-    clearToken();
-    setUser(null);
-    setLeads([]);
-  }
-
   return (
     <div className="p-5 md:p-8">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -206,21 +158,13 @@ export default function Home() {
           <p className="mt-2 text-sm text-slate-500">Capture, qualify, and convert every opportunity.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {user ? (
-            <>
-              <span className="hidden self-center text-sm text-slate-500 sm:block">{user.full_name} · {user.role_label ?? user.role}</span>
-              <button onClick={signOut} className="soft-button">Sign out</button>
-            </>
-          ) : (
-            <button onClick={() => { setMode("login"); setModal("auth"); }} className="soft-button">Sign in</button>
-          )}
           <button onClick={openLead} className="primary-button">+ New lead</button>
         </div>
       </header>
 
-      {!user && message === "" && (
+      {message === "Loading leads…" && (
         <p className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
-          Sign in or accept an invitation to manage live leads.
+          Use the account menu in the top-right corner to sign in.
         </p>
       )}
       {error && <p className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
@@ -280,16 +224,14 @@ export default function Home() {
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-2">
                         <Badge status={lead.status} />
-                        {user && (
-                          <select
-                            aria-label={`Update ${lead.first_name} ${lead.last_name}`}
-                            value={lead.status}
-                            onChange={(event) => void updateLeadStatus(lead, event.target.value as Status)}
-                            className="rounded-lg border border-slate-200 bg-white p-1 text-xs"
-                          >
-                            {statuses.map((item) => <option key={item} value={item}>{names[item]}</option>)}
-                          </select>
-                        )}
+                        <select
+                          aria-label={`Update ${lead.first_name} ${lead.last_name}`}
+                          value={lead.status}
+                          onChange={(event) => void updateLeadStatus(lead, event.target.value as Status)}
+                          className="rounded-lg border border-slate-200 bg-white p-1 text-xs"
+                        >
+                          {statuses.map((item) => <option key={item} value={item}>{names[item]}</option>)}
+                        </select>
                       </div>
                     </td>
                     <td className="px-5 py-4 text-slate-500">{formatDate(lead.created_at)}</td>
@@ -304,39 +246,27 @@ export default function Home() {
         )}
       </section>
 
-      {modal && (
+      {modal === "lead" && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
             <div className="mb-5 flex justify-between">
               <div>
-                <p className="text-sm font-medium text-indigo-600">{modal === "auth" ? "Welcome to Clarity" : "Add to workspace"}</p>
-                <h2 className="text-xl font-bold">{modal === "auth" ? (mode === "login" ? "Sign in" : "Create account") : "Create new lead"}</h2>
+                <p className="text-sm font-medium text-indigo-600">Add to workspace</p>
+                <h2 className="text-xl font-bold">Create new lead</h2>
               </div>
               <button onClick={() => { setModal(null); setError(""); }} className="text-xl text-slate-400" aria-label="Close dialog">×</button>
             </div>
-            {modal === "auth" ? (
-              <form onSubmit={authenticate} className="space-y-3">
-                {mode === "register" && <input name="full_name" className="input" placeholder="Full name" required />}
-                <input name="email" type="email" className="input" placeholder="Email address" required />
-                <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
-                <button className="primary-button w-full">{mode === "login" ? "Sign in" : "Create account"}</button>
-                <button type="button" onClick={() => setMode(mode === "login" ? "register" : "login")} className="w-full text-sm text-indigo-600">
-                  {mode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={createLead} className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <input name="first_name" className="input" placeholder="First name" required />
-                  <input name="last_name" className="input" placeholder="Last name" required />
-                </div>
-                <input name="email" type="email" className="input" placeholder="Email, e.g. ada@example.com" />
-                <input name="phone" className="input" placeholder="Phone, e.g. +91 98765 43210" />
-                <input name="source" className="input" placeholder="Source (e.g. Referral)" />
-                <textarea name="notes" className="input min-h-24 resize-none" placeholder="Notes, e.g. Referred by existing customer" />
-                <button className="primary-button w-full">Create lead</button>
-              </form>
-            )}
+            <form onSubmit={createLead} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <input name="first_name" className="input" placeholder="First name" required />
+                <input name="last_name" className="input" placeholder="Last name" required />
+              </div>
+              <input name="email" type="email" className="input" placeholder="Email, e.g. ada@example.com" />
+              <input name="phone" className="input" placeholder="Phone, e.g. +91 98765 43210" />
+              <input name="source" className="input" placeholder="Source (e.g. Referral)" />
+              <textarea name="notes" className="input min-h-24 resize-none" placeholder="Notes, e.g. Referred by existing customer" />
+              <button className="primary-button w-full">Create lead</button>
+            </form>
           </div>
         </div>
       )}

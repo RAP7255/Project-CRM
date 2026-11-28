@@ -234,6 +234,23 @@ def get_me(current_user: Annotated[User, Depends(get_current_user)]):
     return current_user
 
 
+@router.get("/onboarding")
+def get_onboarding(current_user: Annotated[User, Depends(get_current_user)]):
+    return {"completed": current_user.onboarding_completed_at is not None}
+
+
+@router.patch("/onboarding")
+def complete_onboarding(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    if current_user.onboarding_completed_at is None:
+        current_user.onboarding_completed_at = datetime.utcnow()
+        db.commit()
+        db.refresh(current_user)
+    return {"completed": True}
+
+
 @router.get("/sessions", response_model=list[UserSessionResponse])
 def my_sessions(
     db: Annotated[Session, Depends(get_db)],

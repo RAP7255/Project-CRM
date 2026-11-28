@@ -1,7 +1,7 @@
 # Prioritized Change Plan (after Phase E)
 
 **Date:** 28 November 2026
-**Status:** Waves 0–1 are implemented and verified. Waves 2–6 are planned. **Phase F remains pending** until you approve the AI section below.
+**Status:** Waves 0–2 are implemented and verified. Waves 3–6 are planned. **Phase F remains pending** until you approve the AI section below.
 **Verified baseline:** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `docs/phase-a-e-verification-report-2026-11-28.md`.
 
 ## 1. Confirmed role model — three roles
@@ -101,7 +101,7 @@
 
 ---
 
-## Wave 2 — Shell, auth placement, greeting, onboarding, Info/FAQ (P1)
+## Wave 2 — Shell, auth placement, greeting, onboarding, Info/FAQ (P1) ✅ COMPLETE
 
 - **Sign-in/sign-out only top-right:** remove the auth modal and sign-in buttons from `/` (leads workspace). `AppShell` owns a single top-right account menu with **Sign out**; unauthenticated visitors see **Sign in** in that same slot. `/accept-invite` stays outside the shell.
 - **Time greeting:** on every login and on the dashboard header, show `Good morning/afternoon/evening, {first name}` using the user's local time.
@@ -178,4 +178,4 @@ Refresh-token rotation in HttpOnly/Secure/SameSite cookies, password reset and e
 
 ## 4. Immediate next step
 
-Implement **Wave 2**: top-right-only sign-in/sign-out, time-based greeting, first-login guided tour, and the role-aware Info/FAQ page. Waves 0–1 are complete and verified with 22 backend tests and 47 live API checks.
+Implement **Wave 3**: end-to-end encrypted internal chat with a per-user key derived from employee ID and a client-held salt, plus metadata-only Superadmin audit logging. Waves 0–2 are complete and verified with 23 backend tests and 52 live API checks.

@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (28 Nov 2026):** 22/22 backend tests, 47/47 live API checks, frontend lint and production build, Alembic head `0008_employee_ids_and_audit`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (28 Nov 2026):** 23/23 backend tests, 52/52 live API checks, frontend lint and production build, Alembic head `0009_onboarding`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -26,7 +26,19 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 - Frontend `zod` schemas for auth, lead, activity, user, invite, team, territory, and invitation acceptance with a shared `validateOrReport` helper.
 - Placeholders and examples added to form fields, including employee ID (`AGT-2026-00001`), email, phone, subjects, and outcomes.
 
-**Verification:** 22/22 backend tests and 47/47 live API checks pass, including a rejected `<script>` payload and valid form submissions.
+**Verification:** 22/22 backend tests and 47/47 live API checks passed, including a rejected `<script>` payload and valid form submissions.
+
+## Wave 2 — Shell auth, greeting, onboarding, and Info/FAQ ✅
+
+- Sign-in and sign-out now exist only in the top-right account menu. The leads page no longer renders an auth modal or its own sign-in/sign-out controls.
+- Time-based greeting (`Good morning/afternoon/evening`) shown to the user in the top-right account area.
+- First-login guided tour with role-specific steps; completion is stored on the user via `GET/PATCH /auth/onboarding`.
+- Role-aware `/info` page with product information, instructions, and role-specific Q&A, linked from the sidebar.
+- Navigation is filtered to the three roles: Superadmin sees Dashboard, Admin console, and Info; Sales roles see the sales modules and Info.
+
+**Migration:** `0009_onboarding`.
+
+**Verification:** 23/23 backend tests and 52/52 live API checks pass.
 
 ## Phase A — Secure multi-user administration ✅
 

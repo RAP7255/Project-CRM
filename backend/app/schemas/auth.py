@@ -32,6 +32,7 @@ class UserResponse(BaseModel):
     employee_id: str | None = None
     hire_date: date | None = None
     last_login_at: datetime | None = None
+    onboarding_completed_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
