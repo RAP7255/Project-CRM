@@ -38,19 +38,15 @@ type Invite = {
   created_at: string;
   invite_url?: string;
 };
-type Audit = { id: number; actor_id: number | null; actor_name: string | null; action: string; entity_type: string; entity_id: number | null; details: Record<string, unknown> | null; ip_address: string | null; success: boolean; created_at: string };
+type Audit = { id: number; actor_id: number | null; actor_name: string | null; actor_employee_id: string | null; action: string; entity_type: string; entity_id: number | null; details: Record<string, unknown> | null; changes: Record<string, unknown> | null; request_id: string | null; ip_address: string | null; success: boolean; created_at: string };
 type Security = { active_users: number; deactivated_users: number; pending_invites: number; active_sessions: number; failed_logins_7d: number; successful_logins_7d: number; recent_events: Audit[] };
 type Organization = { users: number; teams: number; territories: number; managers: number; unassigned_users: number };
 type Session = { id: number; user_id: number; user_agent: string | null; ip_address: string | null; created_at: string; last_used_at: string; expires_at: string; revoked_at: string | null };
 
 const ROLES: { value: string; label: string }[] = [
-  { value: "it_admin", label: "IT Admin" },
-  { value: "hr_admin", label: "HR Admin" },
-  { value: "sales_admin", label: "Sales Admin" },
-  { value: "admin", label: "Administrator" },
-  { value: "sales_manager", label: "Sales Manager" },
+  { value: "it_admin", label: "Superadmin" },
+  { value: "admin", label: "Manager" },
   { value: "sales_representative", label: "Sales Agent" },
-  { value: "viewer", label: "Viewer" },
 ];
 
 const TABS = ["Overview", "Users", "Invitations", "Teams & territories", "Audit log"] as const;
@@ -85,6 +81,7 @@ export default function AdminPage() {
   const [inviteLink, setInviteLink] = useState("");
   const [auditAction, setAuditAction] = useState("");
   const [auditEntity, setAuditEntity] = useState("");
+  const [auditRequest, setAuditRequest] = useState("");
 
   const loadDirectory = useCallback(async () => {
     const [userList, teamList, territoryList, inviteList] = await Promise.all([
@@ -120,7 +117,7 @@ export default function AdminPage() {
         const current = await apiFetch<Me>("/auth/me");
         setMe(current);
         if (!["it_admin", "admin"].includes(current.role)) {
-          setAccessError("The administration console is limited to IT Admins and Administrators.");
+          setAccessError("The administration console is limited to Superadmins.");
           return;
         }
         await Promise.all([loadDirectory(), loadOverview()]);
@@ -136,6 +133,7 @@ export default function AdminPage() {
     const params = new URLSearchParams({ limit: "100" });
     if (auditAction.trim()) params.set("action", auditAction.trim());
     if (auditEntity.trim()) params.set("entity_type", auditEntity.trim());
+    if (auditRequest.trim()) params.set("request_id", auditRequest.trim());
     try {
       setAudit(await apiFetch<Audit[]>(`/admin/audit-logs?${params.toString()}`));
     } catch (reason) {
@@ -410,6 +408,7 @@ export default function AdminPage() {
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
                 <tr>
                   <th className="px-5 py-3">User</th>
+                  <th className="px-5 py-3">Employee ID</th>
                   <th className="px-5 py-3">Role</th>
                   <th className="px-5 py-3">Team</th>
                   <th className="px-5 py-3">Manager</th>
@@ -431,6 +430,7 @@ export default function AdminPage() {
                         </span>
                       </div>
                     </td>
+                    <td className="px-5 py-3 font-mono text-xs text-slate-600">{user.employee_id ?? "—"}</td>
                     <td className="px-5 py-3 text-slate-600">{user.role_label ?? user.role}</td>
                     <td className="px-5 py-3 text-slate-600">{teamName(user.team_id)}</td>
                     <td className="px-5 py-3 text-slate-600">{userName(user.manager_id)}</td>
@@ -451,7 +451,7 @@ export default function AdminPage() {
                     </td>
                   </tr>
                 ))}
-                {filteredUsers.length === 0 && <tr><td colSpan={8} className="px-5 py-10 text-center text-slate-500">No users match this search.</td></tr>}
+                {filteredUsers.length === 0 && <tr><td colSpan={9} className="px-5 py-10 text-center text-slate-500">No users match this search.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -584,6 +584,7 @@ export default function AdminPage() {
             </div>
             <input value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="input max-w-44" placeholder="Action filter" aria-label="Filter by action" />
             <input value={auditEntity} onChange={(event) => setAuditEntity(event.target.value)} className="input max-w-44" placeholder="Entity filter" aria-label="Filter by entity type" />
+            <input value={auditRequest} onChange={(event) => setAuditRequest(event.target.value)} className="input max-w-44" placeholder="Request ID" aria-label="Filter by request ID" />
             <button onClick={() => void refreshAudit()} className="soft-button">Apply</button>
           </div>
           <AuditTable entries={audit} />
@@ -613,7 +614,7 @@ export default function AdminPage() {
                 <select name="territory_id" className="input bg-white" aria-label="Territory"><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
                 <input name="job_title" className="input" placeholder="Job title" />
                 <input name="phone" className="input" placeholder="Phone" />
-                <input name="employee_id" className="input" placeholder="Employee ID" />
+                <input name="employee_id" className="input" placeholder="Employee ID (auto) e.g. AGT-2026-00001" />
                 <input name="hire_date" type="date" className="input" aria-label="Hire date" />
                 <button className="primary-button sm:col-span-2">Create user</button>
               </form>
@@ -674,21 +675,23 @@ function AuditTable({ entries }: { entries: Audit[] }) {
     <div className="overflow-x-auto">
       <table className="w-full min-w-[820px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
-          <tr><th className="px-5 py-3">When</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Action</th><th className="px-5 py-3">Entity</th><th className="px-5 py-3">Details</th><th className="px-5 py-3">IP</th><th className="px-5 py-3">Result</th></tr>
+          <tr><th className="px-5 py-3">When</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Employee ID</th><th className="px-5 py-3">Action</th><th className="px-5 py-3">Entity</th><th className="px-5 py-3">Details</th><th className="px-5 py-3">Request ID</th><th className="px-5 py-3">IP</th><th className="px-5 py-3">Result</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {entries.map((entry) => (
             <tr key={entry.id}>
               <td className="px-5 py-3 text-slate-500">{formatDate(entry.created_at, true)}</td>
               <td className="px-5 py-3 text-slate-700">{entry.actor_name ?? "System"}</td>
+              <td className="px-5 py-3 font-mono text-xs text-slate-500">{entry.actor_employee_id ?? "—"}</td>
               <td className="px-5 py-3 font-medium">{entry.action}</td>
               <td className="px-5 py-3 text-slate-500">{entry.entity_type}{entry.entity_id ? `#${entry.entity_id}` : ""}</td>
               <td className="max-w-xs truncate px-5 py-3 text-xs text-slate-500" title={entry.details ? JSON.stringify(entry.details) : ""}>{entry.details ? JSON.stringify(entry.details) : "—"}</td>
+              <td className="px-5 py-3 font-mono text-xs text-slate-400">{entry.request_id ?? "—"}</td>
               <td className="px-5 py-3 text-slate-500">{entry.ip_address ?? "—"}</td>
               <td className="px-5 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${entry.success ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>{entry.success ? "Success" : "Failed"}</span></td>
             </tr>
           ))}
-          {entries.length === 0 && <tr><td colSpan={7} className="px-5 py-10 text-center text-slate-500">No audit entries match this filter.</td></tr>}
+          {entries.length === 0 && <tr><td colSpan={9} className="px-5 py-10 text-center text-slate-500">No audit entries match this filter.</td></tr>}
         </tbody>
       </table>
     </div>

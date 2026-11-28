@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.access import apply_owner_scope
 from app.core.database import get_db
-from app.core.dependencies import get_current_user
+from app.core.dependencies import business_user, get_current_user
 from app.models.activity import Activity
 from app.models.lead import Lead, LeadStatus
 from app.models.opportunity import Opportunity, OpportunityStage
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/dashboard")
 
 
 @router.get("/summary", response_model=DashboardSummary)
-def get_summary(db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(get_current_user)]):
+def get_summary(db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(business_user)]):
     lead_query = db.query(Lead).filter(Lead.is_archived.is_(False))
     opportunity_query = db.query(Opportunity)
     activity_query = db.query(Activity).filter(Activity.is_completed.is_(False))
@@ -56,7 +56,7 @@ def get_workspace(
 @router.get("/search", response_model=SearchResponse)
 def search(
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(business_user)],
     q: str = Query(min_length=2, max_length=80),
     limit: int = Query(5, ge=1, le=20),
 ):

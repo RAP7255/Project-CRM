@@ -22,7 +22,7 @@ def setup_database():
     team = Team(name="Enterprise")
     db.add(team)
     db.flush()
-    admin = User(email="sales@example.com", full_name="Sales Admin", hashed_password=hash_password("salespass1"), role=UserRole.SALES_ADMIN)
+    admin = User(email="sales@example.com", full_name="Sales Admin", hashed_password=hash_password("salespass1"), role=UserRole.SALES_ADMIN, team_id=team.id)
     manager = User(email="manager@example.com", full_name="Manager", hashed_password=hash_password("managerpass1"), role=UserRole.SALES_MANAGER, team_id=team.id)
     db.add_all([admin, manager])
     db.commit()

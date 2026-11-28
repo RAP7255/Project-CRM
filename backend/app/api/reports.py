@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.access import can_read_all, visible_owner_ids
+from app.core.access import can_manage_team_data, visible_owner_ids
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.report import Report
@@ -133,7 +133,7 @@ def delete_report(
     report = scoped_reports(db, current_user).filter(Report.id == report_id).first()
     if not report:
         raise HTTPException(status_code=404, detail="Report not found")
-    if report.created_by_id != current_user.id and not can_read_all(current_user):
+    if report.created_by_id != current_user.id and not can_manage_team_data(current_user):
         raise HTTPException(status_code=403, detail="You cannot delete this report")
     db.delete(report)
     db.commit()

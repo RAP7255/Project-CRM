@@ -5,6 +5,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app.core.access import require_business_access
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.session import UserSession
@@ -48,6 +49,12 @@ def get_current_user(
     if not user:
         raise credentials_error
     return user
+
+
+def business_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+    """Only Manager and Sales Agent accounts may touch customer data."""
+
+    return require_business_access(current_user)
 
 
 def require_roles(*roles: str):

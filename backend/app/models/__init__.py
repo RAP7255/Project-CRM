@@ -2,6 +2,7 @@ from app.models.activity import Activity, Attachment
 from app.models.audit import AuditLog
 from app.models.company import Company
 from app.models.contact import Contact
+from app.models.employee_id import EmployeeIdSequence
 from app.models.invite import UserInvite
 from app.models.lead import Lead
 from app.models.notification import Notification
@@ -18,6 +19,7 @@ __all__ = [
     "AuditLog",
     "Company",
     "Contact",
+    "EmployeeIdSequence",
     "Lead",
     "Notification",
     "Opportunity",

@@ -9,6 +9,10 @@ All Phase A–E implementation checks pass: **13/13 backend tests**, **single Al
 
 Live PostgreSQL migration and persistent account creation were not performed because local-database access requires approval from the machine owner. A safe, idempotent provisioning script is included below for the local database owner to run.
 
+## Wave 0 verification (post Phase E)
+
+After the Phase A–E baseline was committed, Wave 0 added the three-role model, employee IDs, request-level audit, scoped reports, and status-reversal alerts. Verification after Wave 0: **18/18 backend tests**, **46/46 live API checks** (including superadmin 403 on business endpoints, employee-ID prefixes, request IDs, private-note isolation, manager reversal alert, and report scoping), frontend lint and production build, and Alembic head `0008_employee_ids_and_audit`.
+
 ## Delivered implementation by phase
 
 | Phase | Evidence | Status |

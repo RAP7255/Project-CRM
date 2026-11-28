@@ -68,7 +68,12 @@ class AdminUserCreate(BaseModel):
     territory_id: int | None = None
     job_title: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=50)
-    employee_id: str | None = Field(default=None, max_length=50)
+    employee_id: str | None = Field(
+        default=None,
+        max_length=50,
+        pattern=r"^(SUP|MGR|AGT)-\d{4}-\d{5}$",
+        description="Unique employee ID, e.g. AGT-2026-00001. Auto-generated when omitted.",
+    )
     hire_date: date | None = None
 
 
@@ -162,10 +167,13 @@ class AuditLogResponse(BaseModel):
     id: int
     actor_id: int | None
     actor_name: str | None = None
+    actor_employee_id: str | None = None
     action: str
     entity_type: str
     entity_id: int | None
     details: dict | None
+    changes: dict | None = None
+    request_id: str | None = None
     ip_address: str | None
     success: bool
     created_at: datetime

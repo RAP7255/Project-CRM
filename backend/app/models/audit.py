@@ -15,6 +15,8 @@ class AuditLog(Base):
     entity_type = Column(String(80), nullable=False, index=True)
     entity_id = Column(Integer, nullable=True, index=True)
     details = Column(JSON, nullable=True)
+    changes = Column(JSON, nullable=True)
+    request_id = Column(String(64), nullable=True, index=True)
     ip_address = Column(String(64), nullable=True)
     success = Column(Boolean, default=True, nullable=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
@@ -24,3 +26,7 @@ class AuditLog(Base):
     @property
     def actor_name(self) -> str | None:
         return self.actor.full_name if self.actor else None
+
+    @property
+    def actor_employee_id(self) -> str | None:
+        return self.actor.employee_id if self.actor else None

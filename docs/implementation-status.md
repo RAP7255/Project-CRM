@@ -2,9 +2,23 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (28 Nov 2026):** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (28 Nov 2026):** 18/18 backend tests, 46/46 live API checks, frontend lint and production build, Alembic head `0008_employee_ids_and_audit`. See `phase-a-e-verification-report-2026-11-28.md`.
 
-**Pending change requests:** Three-role model (Superadmin / Manager / Sales Agent), employee IDs for every user, full activity logging, status-reversal alerts, restricted reports with AI insights, Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
+**Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
+
+## Wave 0 — Three roles, employee IDs, audit, and status alerts ✅
+
+- Three active roles: Superadmin (`it_admin`), Manager (`admin`/`sales_manager`), Sales Agent (`sales_representative`). Legacy `hr_admin`/`viewer` rows are deactivated and re-assigned by migration.
+- Superadmin is denied all business-data APIs at the router level; only account administration, audit logs, and the monitoring workspace are available.
+- Manager sees self + team records (not private notes); Agent sees own records only.
+- Unique role-encoded employee IDs (`SUP|MGR|AGT-YYYY-NNNNN`) for new and existing users; generated server-side with a sequence table, immutable, and searchable in `/admin`.
+- Every mutating HTTP request is audited with actor, employee ID, request ID, IP, sanitised field summary, and outcome. Audit log UI filters by request ID.
+- Reports restricted to Manager (team) and Agent (own); daily/weekly/monthly/quarterly/yearly periods.
+- Backward lead-status changes require a reason and alert the agent's manager; audit entry `lead.status_reversed`.
+
+**Migration:** `0008_employee_ids_and_audit`.
+
+**Verification:** 18/18 backend tests and 46/46 live API checks pass after this wave.
 
 ## Phase A — Secure multi-user administration ✅
 

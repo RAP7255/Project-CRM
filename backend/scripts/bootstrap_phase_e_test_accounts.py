@@ -20,6 +20,7 @@ from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models.team import Team, UserTeam
 from app.models.user import User, UserRole
+from app.services.employee_ids import ensure_employee_id
 
 TEAM_NAME = "Phase E QA Sales"
 
@@ -32,9 +33,9 @@ ACCOUNTS = (
     },
     {
         "email": "admin.phasee@clarity.test",
-        "full_name": "Phase E Sales Admin",
+        "full_name": "Phase E Manager",
         "password": "SalesAdmin!2026CRM",
-        "role": UserRole.SALES_ADMIN,
+        "role": UserRole.ADMIN,
     },
     {
         "email": "agent.phasee@clarity.test",
@@ -70,6 +71,7 @@ def upsert_user(db, specification: dict, team_id: int, manager_id: int | None = 
     )
     if not membership:
         db.add(UserTeam(user_id=user.id, team_id=team_id, is_primary=True))
+    ensure_employee_id(db, user)
     return user
 
 

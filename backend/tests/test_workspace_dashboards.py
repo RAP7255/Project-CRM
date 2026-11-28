@@ -48,8 +48,10 @@ def test_workspace_dashboards_are_role_specific():
     assert it_dashboard.role == UserRole.IT_ADMIN
     assert {card.key for card in it_dashboard.cards} >= {"active_users", "active_sessions", "failed_logins"}
 
+    # Legacy roles are inactive and receive no customer data.
     hr_dashboard = build_workspace_dashboard(db, hr_admin)
-    assert any(table.key == "roster" for table in hr_dashboard.tables)
+    assert hr_dashboard.tables == []
+    assert hr_dashboard.alerts[0].key == "legacy-role"
 
     manager_dashboard = build_workspace_dashboard(db, manager)
     assert manager_dashboard.role == UserRole.SALES_MANAGER
@@ -91,5 +93,6 @@ def test_manager_cannot_search_other_teams_records():
     manager_results = search(db, manager, q="Grace", limit=5)
     admin_results = search(db, sales_admin, q="Grace", limit=5)
     assert not manager_results.hits
-    assert any(hit.title == "Grace Hopper" for hit in admin_results.hits)
+    # No Manager role can read another team's records.
+    assert not admin_results.hits
     db.close()

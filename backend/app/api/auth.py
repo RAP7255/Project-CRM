@@ -20,6 +20,7 @@ from app.core.security import (
 from app.models.invite import UserInvite
 from app.models.session import UserSession
 from app.models.user import User, UserRole
+from app.services.employee_ids import ensure_employee_id
 from app.schemas.auth import (
     LoginRequest,
     PasswordChangeRequest,
@@ -76,6 +77,7 @@ def register_user(payload: RegisterRequest, db: Annotated[Session, Depends(get_d
     )
     db.add(user)
     db.flush()
+    ensure_employee_id(db, user)
     session = create_user_session(db, user, request)
     record_audit(
         db,
@@ -120,6 +122,7 @@ def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(g
     )
     db.add(user)
     db.flush()
+    ensure_employee_id(db, user)
     invite.accepted_at = datetime.utcnow()
     session = create_user_session(db, user, request)
     record_audit(

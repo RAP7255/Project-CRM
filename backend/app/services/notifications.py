@@ -20,6 +20,7 @@ EVENTS: dict[str, dict] = {
     "lead.assigned": {"label": "Lead assigned or reassigned", "severity": "info"},
     "lead.updated": {"label": "Lead updated", "severity": "info"},
     "lead.converted": {"label": "Lead converted", "severity": "success"},
+    "lead.status_reversed": {"label": "Lead status reversed", "severity": "warning"},
     "deal.created": {"label": "New opportunity", "severity": "info"},
     "deal.won": {"label": "Deal won", "severity": "success"},
     "deal.lost": {"label": "Deal lost", "severity": "warning"},
@@ -49,7 +50,7 @@ def manager_ids(db: Session, user: User) -> set[int]:
 def admin_ids(db: Session) -> set[int]:
     rows = (
         db.query(User.id)
-        .filter(User.is_active.is_(True), User.role.in_([UserRole.ADMIN, UserRole.SALES_ADMIN]))
+        .filter(User.is_active.is_(True), User.role.in_(UserRole.MANAGER_ROLES))
         .all()
     )
     return {row[0] for row in rows}

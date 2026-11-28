@@ -10,9 +10,28 @@ from app.core.dependencies import get_current_user, require_roles
 from app.models.lead import Lead, LeadStatus
 from app.models.user import User
 from app.schemas.lead import LeadCreate, LeadResponse, LeadUpdate
-from app.services.notifications import notify_assignment, notify_client_created, notify
+from app.services.notifications import manager_ids, notify_assignment, notify_client_created, notify
 
 router = APIRouter(prefix="/leads")
+
+# Canonical progression. A move to an earlier stage, or away from a terminal
+# stage, is a reversal and is escalated to the agent's manager.
+STATUS_ORDER = {
+    LeadStatus.NEW: 0,
+    LeadStatus.CONTACTED: 1,
+    LeadStatus.QUALIFIED: 2,
+    LeadStatus.CONVERTED: 3,
+}
+
+
+def is_status_reversal(previous: LeadStatus, new: LeadStatus) -> bool:
+    if previous == new:
+        return False
+    if new == LeadStatus.LOST:
+        return previous != LeadStatus.NEW
+    if previous == LeadStatus.CONVERTED:
+        return True
+    return STATUS_ORDER.get(new, -1) < STATUS_ORDER.get(previous, -1)
 
 
 def get_lead_for_user(lead_id: int, db: Session, user: User) -> Lead:
@@ -102,6 +121,7 @@ def update_lead(
 ):
     lead = get_lead_for_user(lead_id, db, current_user)
     values = payload.model_dump(exclude_unset=True)
+    status_reason = values.pop("status_reason", None)
     previous_status = lead.status
     if "owner_id" in values:
         new_owner = resolve_owner_or_error(db, current_user, values.pop("owner_id"))
@@ -120,13 +140,49 @@ def update_lead(
             owner = db.get(User, new_owner)
             if owner:
                 notify_assignment(db, "lead", lead.id, owner, previous_owner)
+    new_status = values.get("status", lead.status)
+    reversal = is_status_reversal(previous_status, new_status)
+    if reversal and not (status_reason or "").strip():
+        raise HTTPException(status_code=422, detail="A reason is required when reversing a lead status")
+
     for field, value in values.items():
         setattr(lead, field, value)
+
+    if reversal:
+        owner = db.get(User, lead.owner_id) if lead.owner_id else current_user
+        record_audit(
+            db,
+            action="lead.status_reversed",
+            entity_type="lead",
+            entity_id=lead.id,
+            actor=current_user,
+            details={
+                "from": previous_status.value,
+                "to": new_status.value,
+                "reason": status_reason.strip(),
+                "actor_employee_id": current_user.employee_id,
+            },
+            ip_address=client_ip(request),
+        )
+        notify(
+            db,
+            manager_ids(db, owner),
+            event="lead.status_reversed",
+            title=f"Status reversed: {lead.first_name} {lead.last_name}",
+            body=f"{previous_status.value} → {new_status.value} by {current_user.full_name}. Reason: {status_reason.strip()}",
+            kind="lead",
+            entity_type="lead",
+            entity_id=lead.id,
+            link=f"/leads/{lead.id}",
+            severity="warning",
+            dedupe_hours=1,
+        )
+
     if lead.status == LeadStatus.CONVERTED and previous_status != LeadStatus.CONVERTED:
         recipients = {lead.owner_id} if lead.owner_id else set()
         owner = db.get(User, lead.owner_id) if lead.owner_id else None
         if owner:
-            from app.services.notifications import admin_ids, manager_ids
+            from app.services.notifications import admin_ids
             recipients |= manager_ids(db, owner) | admin_ids(db)
         notify(
             db,

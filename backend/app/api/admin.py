@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.core.access import team_member_ids
 from app.core.audit import client_ip, record_audit
 from app.core.config import get_settings
 from app.core.database import get_db
@@ -40,6 +41,7 @@ from app.schemas.admin import (
     TerritoryUpdate,
     UserSessionResponse,
 )
+from app.services.employee_ids import ensure_employee_id, generate_employee_id, validate_employee_id
 from app.services.notifications import notify_assignment
 
 router = APIRouter(prefix="/admin")
@@ -66,6 +68,8 @@ def validate_assignments(
         manager = db.get(User, manager_id)
         if not manager or not manager.is_active:
             raise HTTPException(status_code=404, detail="Active manager not found")
+        if manager.role not in UserRole.MANAGER_ROLES:
+            raise HTTPException(status_code=422, detail="A manager must have a Manager role")
         if manager_id == user_id:
             raise HTTPException(status_code=422, detail="A user cannot be their own manager")
 
@@ -114,7 +118,7 @@ def list_users(
         query = query.filter(User.team_id == team_id)
     if search:
         term = f"%{search.strip()}%"
-        query = query.filter(or_(User.full_name.ilike(term), User.email.ilike(term)))
+        query = query.filter(or_(User.full_name.ilike(term), User.email.ilike(term), User.employee_id.ilike(term)))
     return query.order_by(User.full_name).offset(offset).limit(limit).all()
 
 
@@ -130,6 +134,15 @@ def create_user(
     validate_assignments(payload.team_id, payload.manager_id, payload.territory_id, db)
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=409, detail="Email is already registered")
+    if payload.employee_id:
+        try:
+            employee_id = validate_employee_id(payload.employee_id, payload.role)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        if db.query(User.id).filter(User.employee_id == employee_id).first():
+            raise HTTPException(status_code=409, detail="Employee ID is already in use")
+    else:
+        employee_id = generate_employee_id(db, payload.role)
     user = User(
         email=email,
         full_name=payload.full_name.strip(),
@@ -140,7 +153,7 @@ def create_user(
         territory_id=payload.territory_id,
         job_title=payload.job_title,
         phone=payload.phone,
-        employee_id=payload.employee_id,
+        employee_id=employee_id,
         hire_date=payload.hire_date,
     )
     db.add(user)
@@ -171,6 +184,7 @@ def update_user(
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    ensure_employee_id(db, user)
     values = payload.model_dump(exclude_unset=True)
     if "role" in values:
         validate_role(values["role"])
@@ -506,6 +520,8 @@ def list_audit_logs(
     action: str | None = None,
     entity_type: str | None = None,
     actor_id: int | None = None,
+    request_id: str | None = None,
+    employee_id: str | None = None,
     success: bool | None = None,
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -517,6 +533,10 @@ def list_audit_logs(
         query = query.filter(AuditLog.entity_type == entity_type)
     if actor_id is not None:
         query = query.filter(AuditLog.actor_id == actor_id)
+    if request_id:
+        query = query.filter(AuditLog.request_id == request_id.strip())
+    if employee_id:
+        query = query.filter(AuditLog.actor.has(employee_id=employee_id.strip().upper()))
     if success is not None:
         query = query.filter(AuditLog.success.is_(success))
     return query.order_by(AuditLog.created_at.desc()).offset(offset).limit(limit).all()
@@ -534,17 +554,18 @@ ENTITY_MODELS = {
 def assign_record(
     payload: AssignmentRequest,
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[User, it_admin],
+    actor: Annotated[User, Depends(require_roles(*UserRole.MANAGER_ROLES))],
     request: Request,
 ):
     model = ENTITY_MODELS.get(payload.entity_type)
     if not model:
         raise HTTPException(status_code=422, detail="Unsupported entity type")
     record = db.get(model, payload.entity_id)
-    if not record:
+    visible = team_member_ids(db, actor)
+    if not record or record.owner_id not in visible:
         raise HTTPException(status_code=404, detail="Record not found")
     owner = db.get(User, payload.owner_id)
-    if not owner or not owner.is_active:
+    if not owner or not owner.is_active or owner.id not in visible:
         raise HTTPException(status_code=404, detail="Active owner not found")
     previous_owner = record.owner_id
     record.owner_id = owner.id

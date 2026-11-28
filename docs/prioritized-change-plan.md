@@ -1,7 +1,7 @@
 # Prioritized Change Plan (after Phase E)
 
 **Date:** 28 November 2026
-**Status:** Planning only. No code was changed for these requests. **Phase F remains pending** until you approve the AI section below.
+**Status:** Wave 0 is implemented and verified. Waves 1–6 are planned. **Phase F remains pending** until you approve the AI section below.
 **Verified baseline:** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `docs/phase-a-e-verification-report-2026-11-28.md`.
 
 ## 1. Confirmed role model — three roles
@@ -37,7 +37,7 @@
 
 ---
 
-## Wave 0 — Roles, employee IDs, audit, reports, and status alerts (P0)
+## Wave 0 — Roles, employee IDs, audit, reports, and status alerts (P0) ✅ COMPLETE
 
 **Why first:** Every later feature depends on correct role boundaries, stable identity, and a trustworthy log.
 
@@ -178,4 +178,4 @@ Refresh-token rotation in HttpOnly/Secure/SameSite cookies, password reset and e
 
 ## 4. Immediate next step
 
-Confirm the legacy `hr_admin`/`viewer` disposition (recommendation: deactivate and re-assign before reactivation). Then implement **Wave 0**: three-role enforcement, employee IDs for all users, complete audit logging, restricted reports with AI insights, and manager alerts on backward status changes.
+Implement **Wave 1**: backend input sanitisation, Zod schemas, and placeholders/examples on every form field. Wave 0 is complete (three roles, employee IDs, full request audit, scoped reports, and status-reversal alerts) and verified with 18 backend tests and 46 live API checks.

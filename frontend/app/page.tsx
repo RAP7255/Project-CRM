@@ -20,6 +20,14 @@ type User = { full_name: string; email: string; role: string; role_label?: strin
 type SavedView = { name: string; search: string; filter: Status | "all" };
 
 const statuses: Status[] = ["new", "contacted", "qualified", "lost", "converted"];
+const statusOrder: Record<Status, number> = { new: 0, contacted: 1, qualified: 2, converted: 3, lost: -1 };
+
+function isStatusReversal(previous: Status, next: Status): boolean {
+  if (previous === next) return false;
+  if (next === "lost") return previous !== "new";
+  if (previous === "converted") return true;
+  return statusOrder[next] < statusOrder[previous];
+}
 const names: Record<Status, string> = { new: "New", contacted: "Contacted", qualified: "Qualified", lost: "Lost", converted: "Converted" };
 
 export default function Home() {
@@ -116,8 +124,17 @@ export default function Home() {
   async function updateLeadStatus(lead: Lead, nextStatus: Status) {
     if (nextStatus === lead.status) return;
     setError("");
+    let statusReason: string | null = null;
+    if (isStatusReversal(lead.status, nextStatus)) {
+      if (!window.confirm(`Moving ${lead.first_name} ${lead.last_name} from ${names[lead.status]} back to ${names[nextStatus]} will alert the manager. Continue?`)) return;
+      statusReason = window.prompt("Reason for reversing the status (required)");
+      if (!statusReason?.trim()) {
+        setError("A reason is required when reversing a lead status.");
+        return;
+      }
+    }
     try {
-      await apiFetch<Lead>(`/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify({ status: nextStatus }) });
+      await apiFetch<Lead>(`/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify({ status: nextStatus, ...(statusReason ? { status_reason: statusReason.trim() } : {}) }) });
       setLeads((current) => current.map((item) => item.id === lead.id ? { ...item, status: nextStatus } : item));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update lead");

@@ -6,26 +6,52 @@ from app.core.database import Base
 
 
 class UserRole:
+    """The three active roles in the product.
+
+    ``sales_manager`` and ``admin`` are the same Manager capability and both
+    values are accepted for backward compatibility. ``hr_admin`` and
+    ``viewer`` are legacy values; they are never active and exist only so old
+    database rows can be migrated safely.
+    """
+
     IT_ADMIN = "it_admin"
-    HR_ADMIN = "hr_admin"
-    SALES_ADMIN = "sales_admin"
     ADMIN = "admin"
     SALES_MANAGER = "sales_manager"
     SALES_REPRESENTATIVE = "sales_representative"
+
+    # Accepted aliases for the Manager role (existing data).
+    SALES_ADMIN = "sales_admin"
+
+    # Legacy, inactive roles.
+    HR_ADMIN = "hr_admin"
     VIEWER = "viewer"
 
-    ALL = (IT_ADMIN, HR_ADMIN, SALES_ADMIN, ADMIN, SALES_MANAGER, SALES_REPRESENTATIVE, VIEWER)
-    USER_ADMIN_ROLES = (IT_ADMIN, ADMIN)
-    SALES_OVERSIGHT_ROLES = (IT_ADMIN, SALES_ADMIN, ADMIN, SALES_MANAGER)
+    ALL = (IT_ADMIN, ADMIN, SALES_MANAGER, SALES_REPRESENTATIVE)
+    MANAGER_ROLES = (ADMIN, SALES_MANAGER, SALES_ADMIN)
+    SYSTEM_ADMIN_ROLES = (IT_ADMIN,)
+    AGENT_ROLES = (SALES_REPRESENTATIVE,)
+    BUSINESS_ROLES = MANAGER_ROLES + AGENT_ROLES
+    LEGACY_ROLES = (HR_ADMIN, VIEWER)
+
+    USER_ADMIN_ROLES = (IT_ADMIN,)
+    SALES_OVERSIGHT_ROLES = MANAGER_ROLES
+
+    EMPLOYEE_PREFIX = {
+        IT_ADMIN: "SUP",
+        ADMIN: "MGR",
+        SALES_MANAGER: "MGR",
+        SALES_ADMIN: "MGR",
+        SALES_REPRESENTATIVE: "AGT",
+    }
 
     LABELS = {
-        IT_ADMIN: "IT Admin",
-        HR_ADMIN: "HR Admin",
-        SALES_ADMIN: "Sales Admin",
-        ADMIN: "Administrator",
-        SALES_MANAGER: "Sales Manager",
+        IT_ADMIN: "Superadmin",
+        ADMIN: "Manager",
+        SALES_MANAGER: "Manager",
+        SALES_ADMIN: "Manager",
         SALES_REPRESENTATIVE: "Sales Agent",
-        VIEWER: "Viewer",
+        HR_ADMIN: "Legacy HR (inactive)",
+        VIEWER: "Legacy Viewer (inactive)",
     }
 
 

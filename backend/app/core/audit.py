@@ -26,6 +26,8 @@ def record_audit(
     actor: User | None = None,
     entity_id: int | None = None,
     details: dict[str, Any] | None = None,
+    changes: dict[str, Any] | None = None,
+    request_id: str | None = None,
     ip_address: str | None = None,
     success: bool = True,
 ) -> AuditLog:
@@ -40,6 +42,8 @@ def record_audit(
         entity_type=entity_type,
         entity_id=entity_id,
         details=details,
+        changes=changes,
+        request_id=request_id,
         ip_address=ip_address,
         success=success,
     )

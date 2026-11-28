@@ -127,23 +127,24 @@ def test_team_scoping_and_assignment_audit():
     )
     assert set(visible_owner_ids(db, manager)) == {manager.id, agent.id}
 
+    # Superadmin creates accounts; the Manager owns customer records.
     lead = create_lead(
         LeadCreate(first_name="Ada", last_name="Lovelace", email="ada@example.com"),
         db,
-        admin,
+        manager,
         fake_request(),
     )
     assign_record(
         AssignmentRequest(entity_type="lead", entity_id=lead.id, owner_id=agent.id),
         db,
-        admin,
+        manager,
         fake_request(),
     )
     db.refresh(lead)
     assert lead.owner_id == agent.id
     logs = list_audit_logs(db, admin, action="record.reassigned", limit=100, offset=0)
     assert logs and logs[0].entity_id == lead.id
-    assert logs[0].actor_name == "IT Admin"
+    assert logs[0].actor_name == "Sales Manager"
     assert db.query(Team).count() == 1
     assert db.query(Lead).count() == 1
     db.close()

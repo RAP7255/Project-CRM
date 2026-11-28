@@ -340,54 +340,19 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
             tables=[DashboardTable(key="recent_events", label="Recent security events", columns=["action", "entity", "actor", "success", "created_at"], rows=recent_audit_rows(db))],
             alerts=[AlertItem(key="security-review", title="Review deactivated accounts and pending invites", detail="Ensure every active account has the correct role and team.", severity="info", link="/admin")],
         )
-    if role == UserRole.HR_ADMIN:
-        users = db.query(User).all()
-        active = sum(1 for item in users if item.is_active)
-        unassigned = sum(1 for item in users if not item.team_id)
-        recent_hires = sum(1 for item in users if item.hire_date and item.hire_date >= (datetime.utcnow() - timedelta(days=30)).date())
+    if role in UserRole.LEGACY_ROLES:
         return WorkspaceDashboard(
             role=role,
             role_label=user.role_label,
-            headline="People, hierarchy, and workload",
-            cards=[
-                DashboardCard(key="employees", label="Employees", value=len(users), tone="indigo"),
-                DashboardCard(key="active_employees", label="Active", value=active, tone="emerald"),
-                DashboardCard(key="recent_hires", label="Hires (30d)", value=recent_hires, tone="sky"),
-                DashboardCard(key="unassigned", label="No team assigned", value=unassigned, tone="amber"),
-            ],
-            tables=[hr_roster(db)],
-            alerts=[AlertItem(key="unassigned", title=f"{unassigned} people are not assigned to a team", detail="Assign teams and managers for correct record visibility.", severity="warning", link="/admin")] if unassigned else [],
+            headline="Account requires re-assignment",
+            cards=[],
+            alerts=[AlertItem(key="legacy-role", title="This account is inactive", detail="Ask the Superadmin to assign a Manager or Sales Agent role.", severity="warning", link="/admin")],
         )
-    if role == UserRole.SALES_MANAGER:
+    if role in UserRole.MANAGER_ROLES:
         leads = scoped_leads(db, user)
         opportunities = scoped_opportunities(db, user)
         activities = scoped_activities(db, user)
         overdue = activities.filter(Activity.is_completed.is_(False), Activity.due_at.is_not(None), Activity.due_at < datetime.utcnow()).count()
-        open_deals = opportunities.filter(Opportunity.stage.in_(OPEN_STAGES))
-        won = opportunities.filter(Opportunity.stage == OpportunityStage.WON)
-        stalled = stalled_deals(db, user)
-        return WorkspaceDashboard(
-            role=role,
-            role_label=user.role_label,
-            headline="Team performance and pipeline health",
-            cards=[
-                DashboardCard(key="team_size", label="Team members", value=len(team_members(db, user)), tone="indigo"),
-                DashboardCard(key="pipeline", label="Open pipeline", value=round(money(open_deals.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="sky"),
-                DashboardCard(key="won_revenue", label="Won revenue", value=round(money(won.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="emerald"),
-                DashboardCard(key="overdue", label="Overdue follow-ups", value=overdue, tone="rose"),
-                DashboardCard(key="stalled", label="Stalled deals", value=len(stalled), tone="amber"),
-            ],
-            charts=[revenue_trend(db, user), forecast_series(db, user)],
-            funnel=lead_funnel(db, user),
-            tables=[team_performance(db, user), DashboardTable(key="stalled", label="Stalled deals", columns=["name", "amount", "owner", "days_since_update"], rows=stalled)],
-            alerts=[
-                AlertItem(key=f"stalled-{deal['id']}", title=f"Stalled: {deal['name']}", detail=f"{deal['owner']} · {deal['days_since_update']} days without movement", severity="warning", link=deal["link"])
-                for deal in stalled[:5]
-            ],
-        )
-    if role in (UserRole.SALES_ADMIN, UserRole.ADMIN):
-        leads = scoped_leads(db, user)
-        opportunities = scoped_opportunities(db, user)
         open_deals = opportunities.filter(Opportunity.stage.in_(OPEN_STAGES))
         won = opportunities.filter(Opportunity.stage == OpportunityStage.WON)
         lost = opportunities.filter(Opportunity.stage == OpportunityStage.LOST)
@@ -398,13 +363,15 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
         return WorkspaceDashboard(
             role=role,
             role_label=user.role_label,
-            headline="Revenue, forecast, and market performance",
+            headline="Team performance, revenue, and pipeline health",
             cards=[
+                DashboardCard(key="team_size", label="Team members", value=len(team_members(db, user)), tone="indigo"),
                 DashboardCard(key="pipeline", label="Open pipeline", value=round(money(open_deals.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="sky"),
                 DashboardCard(key="forecast", label="Weighted forecast", value=round(weighted, 2), format="currency", tone="indigo"),
                 DashboardCard(key="won_revenue", label="Won revenue", value=round(money(won.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="emerald"),
                 DashboardCard(key="win_rate", label="Win rate", value=win_rate, format="percent", tone="violet"),
-                DashboardCard(key="new_leads", label="Leads (30d)", value=leads.filter(Lead.created_at >= datetime.utcnow() - timedelta(days=30)).count(), tone="amber"),
+                DashboardCard(key="overdue", label="Overdue follow-ups", value=overdue, tone="rose"),
+                DashboardCard(key="stalled", label="Stalled deals", value=len(stalled), tone="amber"),
             ],
             charts=[revenue_trend(db, user), source_roi(db, user), forecast_series(db, user), team_performance_chart(db, user)],
             funnel=lead_funnel(db, user),
@@ -414,7 +381,7 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
                 for deal in stalled[:5]
             ],
         )
-    # Sales agent and viewer.
+    # Sales agents (and legacy roles, which see no records at all).
     leads = scoped_leads(db, user)
     opportunities = scoped_opportunities(db, user)
     activities = scoped_activities(db, user)
