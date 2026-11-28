@@ -6,6 +6,7 @@ from app.models.invite import UserInvite
 from app.models.lead import Lead
 from app.models.notification import Notification
 from app.models.opportunity import Opportunity
+from app.models.report import Report
 from app.models.session import UserSession
 from app.models.team import Team, UserTeam
 from app.models.territory import Territory
@@ -20,6 +21,7 @@ __all__ = [
     "Lead",
     "Notification",
     "Opportunity",
+    "Report",
     "Team",
     "Territory",
     "User",

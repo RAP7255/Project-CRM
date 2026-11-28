@@ -24,7 +24,8 @@ export default function PipelinePage() {
 
   async function moveDeal(deal: Opportunity, stage: Stage) {
     const token = localStorage.getItem("ai-crm-token"); if (!token || stage === deal.stage) return;
-    const response = await fetch(`${api}/opportunities/${deal.id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ stage }) });
+    const lostReason = stage === "lost" ? window.prompt("Why was this deal lost? (optional)") : null;
+    const response = await fetch(`${api}/opportunities/${deal.id}`, { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ stage, ...(lostReason ? { lost_reason: lostReason } : {}) }) });
     if (response.ok) setDeals((current) => current.map((item) => item.id === deal.id ? { ...item, stage } : item)); else setError("Could not update deal stage.");
   }
 

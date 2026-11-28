@@ -57,9 +57,19 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 **Migration:** `0006_workspace_analytics`.
 
-## Phase E — Reporting and business intelligence ⏳
+## Phase E — Reporting and business intelligence ✅
 
-Planned: weekly/monthly/quarterly reports, export, archive.
+- Weekly, monthly, and quarterly report generation from role-scoped CRM data.
+- Archived report records with an in-app report viewer and CSV export.
+- Agent leaderboard, conversion funnel, win rate, average deal size, and sales-cycle duration.
+- Performance by agent, lead source, and lost-deal reason.
+- Deterministic AI improvement recommendations based on win rate, missed follow-ups, target attainment, source performance, and stalled deals.
+- Revenue-versus-target tracking via `MONTHLY_REVENUE_TARGET`.
+- Lost-deal reason capture on opportunities.
+
+**API:** `/reports` (list, generate, read, CSV export, delete).
+
+**Migration:** `0007_reports`.
 
 ## Phase F — Business-growth AI ⏳
 

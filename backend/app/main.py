@@ -18,6 +18,7 @@ from app.api.leads import router as leads_router
 from app.api.notifications import router as notifications_router
 from app.api.notifications import ws_router as notifications_ws_router
 from app.api.opportunities import router as opportunities_router
+from app.api.reports import router as reports_router
 from app.api.timeline import router as timeline_router
 from app.core.config import get_settings
 from app.core.database import engine
@@ -58,6 +59,7 @@ app.include_router(dashboard_router, prefix=settings.api_prefix, tags=["dashboar
 app.include_router(ai_router, prefix=settings.api_prefix, tags=["ai"])
 app.include_router(notifications_router, prefix=settings.api_prefix, tags=["notifications"])
 app.include_router(notifications_ws_router, prefix=settings.api_prefix, tags=["notifications"])
+app.include_router(reports_router, prefix=settings.api_prefix, tags=["reports"])
 app.include_router(admin_router, prefix=settings.api_prefix, tags=["administration"])
 
 

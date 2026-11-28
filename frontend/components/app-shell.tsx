@@ -49,6 +49,7 @@ const NAV: NavItem[] = [
   { href: "/contacts", label: "Contacts", glyph: "○" },
   { href: "/pipeline", label: "Pipeline", glyph: "◇" },
   { href: "/activities", label: "Activities", glyph: "✓" },
+  { href: "/reports", label: "Reports", glyph: "▤" },
   { href: "/ai-assist", label: "AI Assist", glyph: "✦" },
   { href: "/admin", label: "Admin console", glyph: "⚙", roles: ["it_admin", "admin"] },
 ];

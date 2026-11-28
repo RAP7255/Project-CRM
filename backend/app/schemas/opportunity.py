@@ -13,6 +13,7 @@ class OpportunityCreate(BaseModel):
     probability: int = Field(default=0, ge=0, le=100)
     expected_close_date: datetime | None = None
     source: str | None = Field(default=None, max_length=100)
+    lost_reason: str | None = Field(default=None, max_length=255)
     company_id: int | None = None
     contact_id: int | None = None
     owner_id: int | None = None
@@ -25,6 +26,7 @@ class OpportunityUpdate(BaseModel):
     probability: int | None = Field(default=None, ge=0, le=100)
     expected_close_date: datetime | None = None
     source: str | None = Field(default=None, max_length=100)
+    lost_reason: str | None = Field(default=None, max_length=255)
     company_id: int | None = None
     contact_id: int | None = None
     owner_id: int | None = None
@@ -38,6 +40,7 @@ class OpportunityResponse(BaseModel):
     probability: int
     expected_close_date: datetime | None
     source: str | None
+    lost_reason: str | None
     company_id: int | None
     contact_id: int | None
     owner_id: int | None
