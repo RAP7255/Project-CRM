@@ -1,0 +1,43 @@
+# Implementation status
+
+Tracking delivery against `consolidated-product-roadmap.md`.
+
+## Phase A — Secure multi-user administration ✅
+
+- Public registration is disabled by default and forced off in production.
+- IT Admin user administration: create, update, deactivate, password reset, role/team/manager/territory assignment.
+- Invitation workflow with hashed, expiring tokens and first-login password setup (`POST /auth/accept-invite`).
+- Teams, explicit `user_teams` membership, territories, and manager hierarchy.
+- Account sessions recorded on login, carried in the access token (`sid`) and revocable by IT Admin or the user.
+- Audit logging for user, team, territory, invite, session, password, and record-ownership changes.
+- Login audit trail with failed-attempt throttling and temporary account lockout.
+- Team-scoped record access for managers; read-only oversight for IT/HR admins; ownership scoping for agents.
+- Record assignment/reassignment endpoint for leads, contacts, opportunities, and activities.
+
+**API:** `/admin/*` (users, teams, territories, invites, sessions, audit-logs, assignments, security and organization summaries), `/auth/accept-invite`, `/auth/sessions`, `/auth/logout`, `/auth/change-password`.
+
+**Migration:** `0003_admin_governance`.
+
+## Phase B — Customer timeline, notes, and collaboration ⏳
+
+Planned: unified timeline, structured interaction fields, private/shared notes, attachments.
+
+## Phase C — Notification, reminder, and workflow automation ⏳
+
+Planned: automatic notifications, escalation rules, preferences, WebSocket delivery, digests.
+
+## Phase D — Role-specific dashboards and professional UI ⏳
+
+Planned: shared shell, role-based navigation, IT/HR/Sales Admin/Manager/Agent dashboards, charts.
+
+## Phase E — Reporting and business intelligence ⏳
+
+Planned: weekly/monthly/quarterly reports, export, archive.
+
+## Phase F — Business-growth AI ⏳
+
+Planned: prioritisation, next-best action, call intelligence, deal risk, coaching, admin insights.
+
+## Phase G — Production security and reliability ⏳
+
+Planned: refresh-token rotation, password reset, rate limiting, security headers, readiness checks, expanded tests.

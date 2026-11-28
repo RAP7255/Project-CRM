@@ -2,6 +2,8 @@ import os
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
+from starlette.requests import Request
+
 from app.api.ai import draft_email, score_lead
 from app.api.dashboard import get_summary
 from app.api.leads import create_lead, update_lead
@@ -24,10 +26,14 @@ def setup_database():
     return db, user
 
 
+def fake_request() -> Request:
+    return Request({"type": "http", "method": "POST", "path": "/", "headers": [], "client": ("127.0.0.1", 5000), "query_string": b"", "scheme": "http", "server": ("testserver", 80)})
+
+
 def test_lead_scoring_dashboard_and_reminders():
     db, user = setup_database()
-    lead = create_lead(LeadCreate(first_name="Ada", last_name="Lovelace", email="ada@example.com", phone="123", source="Referral"), db, user)
-    lead = update_lead(lead.id, LeadUpdate(status=LeadStatus.QUALIFIED), db, user)
+    lead = create_lead(LeadCreate(first_name="Ada", last_name="Lovelace", email="ada@example.com", phone="123", source="Referral"), db, user, fake_request())
+    lead = update_lead(lead.id, LeadUpdate(status=LeadStatus.QUALIFIED), db, user, fake_request())
     db.add(Opportunity(name="AI rollout", amount=25000, stage=OpportunityStage.PROPOSAL, owner_id=user.id))
     db.add(Activity(type=ActivityType.FOLLOW_UP, subject="Call Ada", owner_id=user.id))
     notification = Notification(user_id=user.id, title="Follow-up due", body="Call Ada")

@@ -1,12 +1,14 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.access import WRITE_ROLES, apply_owner_scope, resolve_owner
+from app.core.audit import client_ip, record_audit
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles
 from app.models.lead import Lead, LeadStatus
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.schemas.lead import LeadCreate, LeadResponse, LeadUpdate
 
 router = APIRouter(prefix="/leads")
@@ -14,12 +16,20 @@ router = APIRouter(prefix="/leads")
 
 def get_lead_for_user(lead_id: int, db: Session, user: User) -> Lead:
     query = db.query(Lead).filter(Lead.id == lead_id, Lead.is_archived.is_(False))
-    if user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
-        query = query.filter(Lead.owner_id == user.id)
+    query = apply_owner_scope(query, Lead.owner_id, db, user)
     lead = query.first()
     if not lead:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lead not found")
     return lead
+
+
+def resolve_owner_or_error(db: Session, user: User, owner_id: int | None) -> int:
+    try:
+        return resolve_owner(db, user, owner_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
 
 
 @router.get("", response_model=list[LeadResponse])
@@ -28,14 +38,16 @@ def list_leads(
     current_user: Annotated[User, Depends(get_current_user)],
     status_filter: Annotated[LeadStatus | None, Query(alias="status")] = None,
     search: str | None = None,
+    owner_id: int | None = None,
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
     query = db.query(Lead).filter(Lead.is_archived.is_(False))
-    if current_user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
-        query = query.filter(Lead.owner_id == current_user.id)
+    query = apply_owner_scope(query, Lead.owner_id, db, current_user)
     if status_filter:
         query = query.filter(Lead.status == status_filter)
+    if owner_id is not None:
+        query = query.filter(Lead.owner_id == owner_id)
     if search:
         term = f"%{search.strip()}%"
         query = query.filter((Lead.first_name.ilike(term)) | (Lead.last_name.ilike(term)) | (Lead.email.ilike(term)))
@@ -46,13 +58,24 @@ def list_leads(
 def create_lead(
     payload: LeadCreate,
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[
-        User,
-        Depends(require_roles(UserRole.ADMIN, UserRole.SALES_MANAGER, UserRole.SALES_REPRESENTATIVE)),
-    ],
+    current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))],
+    request: Request,
 ):
-    lead = Lead(**payload.model_dump(), owner_id=current_user.id)
+    values = payload.model_dump()
+    owner_id = resolve_owner_or_error(db, current_user, values.pop("owner_id", None))
+    lead = Lead(**values, owner_id=owner_id)
     db.add(lead)
+    db.flush()
+    if owner_id != current_user.id:
+        record_audit(
+            db,
+            action="record.assigned",
+            entity_type="lead",
+            entity_id=lead.id,
+            actor=current_user,
+            details={"owner_id": owner_id},
+            ip_address=client_ip(request),
+        )
     db.commit()
     db.refresh(lead)
     return lead
@@ -72,13 +95,25 @@ def update_lead(
     lead_id: int,
     payload: LeadUpdate,
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[
-        User,
-        Depends(require_roles(UserRole.ADMIN, UserRole.SALES_MANAGER, UserRole.SALES_REPRESENTATIVE)),
-    ],
+    current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))],
+    request: Request,
 ):
     lead = get_lead_for_user(lead_id, db, current_user)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    values = payload.model_dump(exclude_unset=True)
+    if "owner_id" in values:
+        new_owner = resolve_owner_or_error(db, current_user, values.pop("owner_id"))
+        if new_owner != lead.owner_id:
+            record_audit(
+                db,
+                action="record.reassigned",
+                entity_type="lead",
+                entity_id=lead.id,
+                actor=current_user,
+                details={"from": lead.owner_id, "to": new_owner},
+                ip_address=client_ip(request),
+            )
+            lead.owner_id = new_owner
+    for field, value in values.items():
         setattr(lead, field, value)
     db.commit()
     db.refresh(lead)
@@ -89,10 +124,7 @@ def update_lead(
 def archive_lead(
     lead_id: int,
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[
-        User,
-        Depends(require_roles(UserRole.ADMIN, UserRole.SALES_MANAGER, UserRole.SALES_REPRESENTATIVE)),
-    ],
+    current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))],
 ):
     lead = get_lead_for_user(lead_id, db, current_user)
     lead.is_archived = True

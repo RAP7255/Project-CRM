@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -8,17 +9,50 @@ from app.models.user import UserRole
 class TeamCreate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     department: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    manager_id: int | None = None
 
 
 class TeamUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     department: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    manager_id: int | None = None
+    is_active: bool | None = None
 
 
 class TeamResponse(BaseModel):
     id: int
     name: str
     department: str | None
+    description: str | None
+    manager_id: int | None
+    is_active: bool
+    member_count: int = 0
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class TerritoryCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+
+
+class TerritoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    region: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=1000)
+    is_active: bool | None = None
+
+
+class TerritoryResponse(BaseModel):
+    id: int
+    name: str
+    region: str | None
+    description: str | None
+    is_active: bool
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -31,6 +65,11 @@ class AdminUserCreate(BaseModel):
     role: str = UserRole.SALES_REPRESENTATIVE
     team_id: int | None = None
     manager_id: int | None = None
+    territory_id: int | None = None
+    job_title: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=50)
+    employee_id: str | None = Field(default=None, max_length=50)
+    hire_date: date | None = None
 
 
 class AdminUserUpdate(BaseModel):
@@ -38,6 +77,11 @@ class AdminUserUpdate(BaseModel):
     role: str | None = None
     team_id: int | None = None
     manager_id: int | None = None
+    territory_id: int | None = None
+    job_title: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=50)
+    employee_id: str | None = Field(default=None, max_length=50)
+    hire_date: date | None = None
     is_active: bool | None = None
 
 
@@ -46,9 +90,108 @@ class AdminUserResponse(BaseModel):
     email: str
     full_name: str
     role: str
+    role_label: str | None = None
     is_active: bool
     team_id: int | None
     manager_id: int | None
+    territory_id: int | None
+    job_title: str | None
+    phone: str | None
+    employee_id: str | None
+    hire_date: date | None
+    last_login_at: datetime | None
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class PasswordResetRequest(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class InviteCreate(BaseModel):
+    email: str = Field(min_length=5, max_length=255)
+    full_name: str = Field(min_length=2, max_length=255)
+    role: str = UserRole.SALES_REPRESENTATIVE
+    team_id: int | None = None
+    manager_id: int | None = None
+    territory_id: int | None = None
+
+
+class InviteResponse(BaseModel):
+    id: int
+    email: str
+    full_name: str
+    role: str
+    team_id: int | None
+    manager_id: int | None
+    territory_id: int | None
+    expires_at: datetime
+    accepted_at: datetime | None
+    revoked_at: datetime | None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class InviteCreatedResponse(InviteResponse):
+    token: str
+    invite_url: str
+
+
+class InviteAcceptRequest(BaseModel):
+    token: str = Field(min_length=20)
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str | None = Field(default=None, min_length=2, max_length=255)
+
+
+class UserSessionResponse(BaseModel):
+    id: int
+    user_id: int
+    user_agent: str | None
+    ip_address: str | None
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+    revoked_at: datetime | None
+
+    model_config = {"from_attributes": True}
+
+
+class AuditLogResponse(BaseModel):
+    id: int
+    actor_id: int | None
+    actor_name: str | None = None
+    action: str
+    entity_type: str
+    entity_id: int | None
+    details: dict | None
+    ip_address: str | None
+    success: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AssignmentRequest(BaseModel):
+    entity_type: Literal["lead", "contact", "opportunity", "activity"]
+    entity_id: int
+    owner_id: int
+
+
+class SecuritySummary(BaseModel):
+    active_users: int
+    deactivated_users: int
+    pending_invites: int
+    active_sessions: int
+    failed_logins_7d: int
+    successful_logins_7d: int
+    recent_events: list[AuditLogResponse]
+
+
+class OrganizationSummary(BaseModel):
+    users: int
+    teams: int
+    territories: int
+    managers: int
+    unassigned_users: int

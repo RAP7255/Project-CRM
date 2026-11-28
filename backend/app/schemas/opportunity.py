@@ -14,6 +14,7 @@ class OpportunityCreate(BaseModel):
     expected_close_date: datetime | None = None
     company_id: int | None = None
     contact_id: int | None = None
+    owner_id: int | None = None
 
 
 class OpportunityUpdate(BaseModel):
@@ -24,6 +25,7 @@ class OpportunityUpdate(BaseModel):
     expected_close_date: datetime | None = None
     company_id: int | None = None
     contact_id: int | None = None
+    owner_id: int | None = None
 
 
 class OpportunityResponse(BaseModel):

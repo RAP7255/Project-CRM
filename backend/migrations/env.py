@@ -5,7 +5,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.core.database import Base
-from app.models import Activity, Company, Contact, Lead, Notification, Opportunity, User  # noqa: F401
+import app.models  # noqa: F401  (registers every model with the metadata)
 
 config = context.config
 config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url")))

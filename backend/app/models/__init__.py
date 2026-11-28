@@ -1,11 +1,28 @@
 from app.models.activity import Activity
+from app.models.audit import AuditLog
 from app.models.company import Company
 from app.models.contact import Contact
+from app.models.invite import UserInvite
 from app.models.lead import Lead
-from app.models.opportunity import Opportunity
-from app.models.team import Team
 from app.models.notification import Notification
+from app.models.opportunity import Opportunity
+from app.models.session import UserSession
+from app.models.team import Team, UserTeam
+from app.models.territory import Territory
 from app.models.user import User
 
-__all__ = ["Activity", "Company", "Contact", "Lead", "Notification", "Opportunity", "Team", "User"]
-from app.models.activity import Activity
+__all__ = [
+    "Activity",
+    "AuditLog",
+    "Company",
+    "Contact",
+    "Lead",
+    "Notification",
+    "Opportunity",
+    "Team",
+    "Territory",
+    "User",
+    "UserInvite",
+    "UserSession",
+    "UserTeam",
+]

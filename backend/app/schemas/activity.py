@@ -13,6 +13,7 @@ class ActivityCreate(BaseModel):
     lead_id: int | None = None
     contact_id: int | None = None
     opportunity_id: int | None = None
+    owner_id: int | None = None
 
 
 class ActivityUpdate(BaseModel):

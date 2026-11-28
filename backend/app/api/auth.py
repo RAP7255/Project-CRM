@@ -1,24 +1,68 @@
+from datetime import datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db
+from app.core.audit import client_ip, record_audit
 from app.core.config import get_settings
+from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.core.security import create_access_token, hash_password, verify_password
-from app.models.user import User
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from app.core.security import (
+    create_access_token,
+    decode_access_token,
+    generate_secure_token,
+    hash_password,
+    hash_token,
+    verify_password,
+)
+from app.models.invite import UserInvite
+from app.models.session import UserSession
+from app.models.user import User, UserRole
+from app.schemas.auth import (
+    LoginRequest,
+    PasswordChangeRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
+from app.schemas.admin import InviteAcceptRequest, UserSessionResponse
 
 router = APIRouter(prefix="/auth")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+
+def create_user_session(db: Session, user: User, request: Request | None) -> UserSession:
+    settings = get_settings()
+    session = UserSession(
+        user_id=user.id,
+        token_hash=hash_token(generate_secure_token()),
+        user_agent=(request.headers.get("user-agent") if request else None),
+        ip_address=client_ip(request),
+        expires_at=datetime.utcnow() + timedelta(days=settings.refresh_token_expire_days),
+    )
+    db.add(session)
+    db.flush()
+    return session
+
+
+def token_response(user: User, session: UserSession) -> TokenResponse:
+    settings = get_settings()
+    return TokenResponse(
+        access_token=create_access_token(user.email, session_id=session.id),
+        expires_in=settings.access_token_expire_minutes * 60,
+        user=UserResponse.model_validate(user),
+    )
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register_user(payload: RegisterRequest, db: Annotated[Session, Depends(get_db)]):
-    if not get_settings().allow_public_registration:
+def register_user(payload: RegisterRequest, db: Annotated[Session, Depends(get_db)], request: Request):
+    settings = get_settings()
+    if not settings.allow_public_registration or settings.environment.lower() == "production":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Public registration is disabled. Ask your IT administrator for an account.",
+            detail="Public registration is disabled. Ask your IT administrator for an invitation.",
         )
     email = payload.email.strip().lower()
     if db.query(User).filter(User.email == email).first():
@@ -28,23 +72,214 @@ def register_user(payload: RegisterRequest, db: Annotated[Session, Depends(get_d
         email=email,
         full_name=payload.full_name.strip(),
         hashed_password=hash_password(payload.password),
+        role=UserRole.SALES_REPRESENTATIVE,
     )
     db.add(user)
+    db.flush()
+    session = create_user_session(db, user, request)
+    record_audit(
+        db,
+        action="auth.registered",
+        entity_type="user",
+        entity_id=user.id,
+        actor=user,
+        details={"email": user.email},
+        ip_address=client_ip(request),
+    )
     db.commit()
     db.refresh(user)
-    return TokenResponse(access_token=create_access_token(user.email), user=user)
+    return token_response(user, session)
+
+
+@router.post("/accept-invite", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(get_db)], request: Request):
+    invite = (
+        db.query(UserInvite)
+        .filter(UserInvite.token_hash == hash_token(payload.token))
+        .first()
+    )
+    if not invite:
+        raise HTTPException(status_code=400, detail="Invitation link is invalid")
+    if invite.revoked_at is not None:
+        raise HTTPException(status_code=400, detail="Invitation has been revoked")
+    if invite.accepted_at is not None:
+        raise HTTPException(status_code=400, detail="Invitation has already been used")
+    if invite.expires_at < datetime.utcnow():
+        raise HTTPException(status_code=400, detail="Invitation has expired")
+    if db.query(User).filter(User.email == invite.email).first():
+        raise HTTPException(status_code=409, detail="Email is already registered")
+
+    user = User(
+        email=invite.email,
+        full_name=(payload.full_name or invite.full_name).strip(),
+        hashed_password=hash_password(payload.password),
+        role=invite.role,
+        team_id=invite.team_id,
+        manager_id=invite.manager_id,
+        territory_id=invite.territory_id,
+    )
+    db.add(user)
+    db.flush()
+    invite.accepted_at = datetime.utcnow()
+    session = create_user_session(db, user, request)
+    record_audit(
+        db,
+        action="invite.accepted",
+        entity_type="user",
+        entity_id=user.id,
+        actor=user,
+        details={"email": user.email, "role": user.role, "invite_id": invite.id},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(user)
+    return token_response(user, session)
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Annotated[Session, Depends(get_db)]):
-    user = db.query(User).filter(User.email == payload.email.strip().lower()).first()
+def login(payload: LoginRequest, db: Annotated[Session, Depends(get_db)], request: Request):
+    settings = get_settings()
+    email = payload.email.strip().lower()
+    user = db.query(User).filter(User.email == email).first()
+    now = datetime.utcnow()
+
+    if user and user.locked_until and user.locked_until > now:
+        record_audit(
+            db,
+            action="auth.login",
+            entity_type="user",
+            entity_id=user.id,
+            actor=user,
+            details={"email": email, "reason": "locked"},
+            ip_address=client_ip(request),
+            success=False,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_423_LOCKED,
+            detail="Account is temporarily locked after repeated failed sign-in attempts.",
+        )
+
     if not user or not verify_password(payload.password, user.hashed_password):
+        if user:
+            user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+            if user.failed_login_attempts >= settings.max_failed_logins:
+                user.locked_until = now + timedelta(minutes=settings.lockout_minutes)
+                user.failed_login_attempts = 0
+        record_audit(
+            db,
+            action="auth.login",
+            entity_type="user",
+            entity_id=user.id if user else None,
+            actor=user,
+            details={"email": email, "reason": "invalid_credentials"},
+            ip_address=client_ip(request),
+            success=False,
+        )
+        db.commit()
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+
     if not user.is_active:
+        record_audit(
+            db,
+            action="auth.login",
+            entity_type="user",
+            entity_id=user.id,
+            actor=user,
+            details={"email": email, "reason": "inactive"},
+            ip_address=client_ip(request),
+            success=False,
+        )
+        db.commit()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive")
-    return TokenResponse(access_token=create_access_token(user.email), user=user)
+
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    user.last_login_at = now
+    session = create_user_session(db, user, request)
+    record_audit(
+        db,
+        action="auth.login",
+        entity_type="user",
+        entity_id=user.id,
+        actor=user,
+        details={"email": email, "session_id": session.id},
+        ip_address=client_ip(request),
+        success=True,
+    )
+    db.commit()
+    db.refresh(user)
+    return token_response(user, session)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(token: Annotated[str, Depends(oauth2_scheme)], db: Annotated[Session, Depends(get_db)]):
+    try:
+        payload = decode_access_token(token)
+    except Exception:
+        return
+    session_id = payload.get("sid")
+    if session_id is not None:
+        session = db.get(UserSession, int(session_id))
+        if session and session.revoked_at is None:
+            session.revoked_at = datetime.utcnow()
+            db.commit()
 
 
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: Annotated[User, Depends(get_current_user)]):
     return current_user
+
+
+@router.get("/sessions", response_model=list[UserSessionResponse])
+def my_sessions(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    return (
+        db.query(UserSession)
+        .filter(UserSession.user_id == current_user.id)
+        .order_by(UserSession.created_at.desc())
+        .all()
+    )
+
+
+@router.post("/sessions/{session_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_my_session(
+    session_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    session = db.get(UserSession, session_id)
+    if not session or session.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Session not found")
+    session.revoked_at = datetime.utcnow()
+    db.commit()
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    payload: PasswordChangeRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    request: Request,
+):
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    current_user.hashed_password = hash_password(payload.new_password)
+    sessions = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == current_user.id, UserSession.revoked_at.is_(None))
+        .all()
+    )
+    for session in sessions:
+        session.revoked_at = datetime.utcnow()
+    record_audit(
+        db,
+        action="auth.password_changed",
+        entity_type="user",
+        entity_id=current_user.id,
+        actor=current_user,
+        ip_address=client_ip(request),
+    )
+    db.commit()

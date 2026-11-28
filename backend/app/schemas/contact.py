@@ -10,6 +10,7 @@ class ContactCreate(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     title: str | None = Field(default=None, max_length=120)
     company_id: int | None = None
+    owner_id: int | None = None
 
 
 class ContactUpdate(BaseModel):
@@ -19,6 +20,7 @@ class ContactUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     title: str | None = Field(default=None, max_length=120)
     company_id: int | None = None
+    owner_id: int | None = None
 
 
 class ContactResponse(BaseModel):

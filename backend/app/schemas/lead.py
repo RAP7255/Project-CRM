@@ -13,6 +13,7 @@ class LeadCreate(BaseModel):
     source: str | None = Field(default=None, max_length=100)
     notes: str | None = None
     company_id: int | None = None
+    owner_id: int | None = None
 
 
 class LeadUpdate(BaseModel):
@@ -24,6 +25,7 @@ class LeadUpdate(BaseModel):
     status: LeadStatus | None = None
     notes: str | None = None
     company_id: int | None = None
+    owner_id: int | None = None
 
 
 class LeadResponse(BaseModel):

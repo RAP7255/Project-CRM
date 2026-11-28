@@ -1,14 +1,45 @@
+from datetime import datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.core.audit import client_ip, record_audit
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.dependencies import require_roles
-from app.core.security import hash_password
-from app.models.team import Team
+from app.core.security import generate_secure_token, hash_password, hash_token
+from app.models.activity import Activity
+from app.models.audit import AuditLog
+from app.models.contact import Contact
+from app.models.invite import UserInvite
+from app.models.lead import Lead
+from app.models.opportunity import Opportunity
+from app.models.session import UserSession
+from app.models.team import Team, UserTeam
+from app.models.territory import Territory
 from app.models.user import User, UserRole
-from app.schemas.admin import AdminUserCreate, AdminUserResponse, AdminUserUpdate, TeamCreate, TeamResponse, TeamUpdate
+from app.schemas.admin import (
+    AdminUserCreate,
+    AdminUserResponse,
+    AdminUserUpdate,
+    AssignmentRequest,
+    AuditLogResponse,
+    InviteCreate,
+    InviteCreatedResponse,
+    InviteResponse,
+    OrganizationSummary,
+    PasswordResetRequest,
+    SecuritySummary,
+    TeamCreate,
+    TeamResponse,
+    TeamUpdate,
+    TerritoryCreate,
+    TerritoryResponse,
+    TerritoryUpdate,
+    UserSessionResponse,
+)
 
 router = APIRouter(prefix="/admin")
 it_admin = Depends(require_roles(*UserRole.USER_ADMIN_ROLES))
@@ -19,9 +50,17 @@ def validate_role(role: str) -> None:
         raise HTTPException(status_code=422, detail="Invalid role")
 
 
-def validate_assignments(team_id: int | None, manager_id: int | None, db: Session, user_id: int | None = None) -> None:
+def validate_assignments(
+    team_id: int | None,
+    manager_id: int | None,
+    territory_id: int | None,
+    db: Session,
+    user_id: int | None = None,
+) -> None:
     if team_id is not None and not db.get(Team, team_id):
         raise HTTPException(status_code=404, detail="Team not found")
+    if territory_id is not None and not db.get(Territory, territory_id):
+        raise HTTPException(status_code=404, detail="Territory not found")
     if manager_id is not None:
         manager = db.get(User, manager_id)
         if not manager or not manager.is_active:
@@ -30,39 +69,205 @@ def validate_assignments(team_id: int | None, manager_id: int | None, db: Sessio
             raise HTTPException(status_code=422, detail="A user cannot be their own manager")
 
 
+def sync_team_membership(db: Session, user: User) -> None:
+    memberships = db.query(UserTeam).filter(UserTeam.user_id == user.id).all()
+    matched = False
+    for membership in memberships:
+        if user.team_id is not None and membership.team_id == user.team_id:
+            membership.is_primary = True
+            matched = True
+        else:
+            db.delete(membership)
+    if user.team_id is not None and not matched:
+        db.add(UserTeam(user_id=user.id, team_id=user.team_id, is_primary=True))
+
+
+def revoke_user_sessions(db: Session, user_id: int) -> int:
+    sessions = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
+        .all()
+    )
+    for session in sessions:
+        session.revoked_at = datetime.utcnow()
+    return len(sessions)
+
+
 @router.get("/users", response_model=list[AdminUserResponse])
-def list_users(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin], active_only: bool = False, limit: int = Query(100, ge=1, le=500)):
+def list_users(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+    search: str | None = None,
+    role: str | None = None,
+    team_id: int | None = None,
+    active_only: bool = False,
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
     query = db.query(User)
     if active_only:
         query = query.filter(User.is_active.is_(True))
-    return query.order_by(User.full_name).limit(limit).all()
+    if role:
+        query = query.filter(User.role == role)
+    if team_id is not None:
+        query = query.filter(User.team_id == team_id)
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.filter(or_(User.full_name.ilike(term), User.email.ilike(term)))
+    return query.order_by(User.full_name).offset(offset).limit(limit).all()
 
 
 @router.post("/users", response_model=AdminUserResponse, status_code=status.HTTP_201_CREATED)
-def create_user(payload: AdminUserCreate, db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+def create_user(
+    payload: AdminUserCreate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
     email = payload.email.strip().lower()
     validate_role(payload.role)
-    validate_assignments(payload.team_id, payload.manager_id, db)
+    validate_assignments(payload.team_id, payload.manager_id, payload.territory_id, db)
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=409, detail="Email is already registered")
-    user = User(email=email, full_name=payload.full_name.strip(), hashed_password=hash_password(payload.password), role=payload.role, team_id=payload.team_id, manager_id=payload.manager_id)
-    db.add(user); db.commit(); db.refresh(user)
+    user = User(
+        email=email,
+        full_name=payload.full_name.strip(),
+        hashed_password=hash_password(payload.password),
+        role=payload.role,
+        team_id=payload.team_id,
+        manager_id=payload.manager_id,
+        territory_id=payload.territory_id,
+        job_title=payload.job_title,
+        phone=payload.phone,
+        employee_id=payload.employee_id,
+        hire_date=payload.hire_date,
+    )
+    db.add(user)
+    db.flush()
+    sync_team_membership(db, user)
+    record_audit(
+        db,
+        action="user.created",
+        entity_type="user",
+        entity_id=user.id,
+        actor=actor,
+        details={"email": user.email, "role": user.role},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(user)
     return user
 
 
 @router.patch("/users/{user_id}", response_model=AdminUserResponse)
-def update_user(user_id: int, payload: AdminUserUpdate, db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+def update_user(
+    user_id: int,
+    payload: AdminUserUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     values = payload.model_dump(exclude_unset=True)
     if "role" in values:
         validate_role(values["role"])
-    validate_assignments(values.get("team_id", user.team_id), values.get("manager_id", user.manager_id), db, user.id)
+    validate_assignments(
+        values.get("team_id", user.team_id),
+        values.get("manager_id", user.manager_id),
+        values.get("territory_id", user.territory_id),
+        db,
+        user.id,
+    )
+    changes: dict[str, dict] = {}
     for field, value in values.items():
-        setattr(user, field, value.strip() if field == "full_name" else value)
-    db.commit(); db.refresh(user)
+        previous = getattr(user, field)
+        if field == "full_name" and isinstance(value, str):
+            value = value.strip()
+        if previous != value:
+            changes[field] = {"from": str(previous), "to": str(value)}
+            setattr(user, field, value)
+    if "team_id" in values:
+        sync_team_membership(db, user)
+    if values.get("is_active") is False:
+        revoke_user_sessions(db, user.id)
+    record_audit(
+        db,
+        action="user.updated",
+        entity_type="user",
+        entity_id=user.id,
+        actor=actor,
+        details={"changes": changes},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(user)
     return user
+
+
+@router.post("/users/{user_id}/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_user_password(
+    user_id: int,
+    payload: PasswordResetRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.hashed_password = hash_password(payload.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    revoked = revoke_user_sessions(db, user.id)
+    record_audit(
+        db,
+        action="user.password_reset",
+        entity_type="user",
+        entity_id=user.id,
+        actor=actor,
+        details={"revoked_sessions": revoked},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+
+
+@router.get("/users/{user_id}/sessions", response_model=list[UserSessionResponse])
+def list_user_sessions(
+    user_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+):
+    return (
+        db.query(UserSession)
+        .filter(UserSession.user_id == user_id)
+        .order_by(UserSession.created_at.desc())
+        .all()
+    )
+
+
+@router.post("/sessions/{session_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_session(
+    session_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    session = db.get(UserSession, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    session.revoked_at = datetime.utcnow()
+    record_audit(
+        db,
+        action="session.revoked",
+        entity_type="session",
+        entity_id=session.id,
+        actor=actor,
+        details={"user_id": session.user_id},
+        ip_address=client_ip(request),
+    )
+    db.commit()
 
 
 @router.get("/teams", response_model=list[TeamResponse])
@@ -71,20 +276,327 @@ def list_teams(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_ad
 
 
 @router.post("/teams", response_model=TeamResponse, status_code=status.HTTP_201_CREATED)
-def create_team(payload: TeamCreate, db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+def create_team(
+    payload: TeamCreate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
     if db.query(Team).filter(Team.name == payload.name.strip()).first():
         raise HTTPException(status_code=409, detail="Team name already exists")
-    team = Team(name=payload.name.strip(), department=payload.department.strip() if payload.department else None)
-    db.add(team); db.commit(); db.refresh(team)
+    if payload.manager_id and not db.get(User, payload.manager_id):
+        raise HTTPException(status_code=404, detail="Manager not found")
+    team = Team(
+        name=payload.name.strip(),
+        department=payload.department.strip() if payload.department else None,
+        description=payload.description,
+        manager_id=payload.manager_id,
+    )
+    db.add(team)
+    db.flush()
+    record_audit(
+        db,
+        action="team.created",
+        entity_type="team",
+        entity_id=team.id,
+        actor=actor,
+        details={"name": team.name},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(team)
     return team
 
 
 @router.patch("/teams/{team_id}", response_model=TeamResponse)
-def update_team(team_id: int, payload: TeamUpdate, db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+def update_team(
+    team_id: int,
+    payload: TeamUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
     team = db.get(Team, team_id)
     if not team:
         raise HTTPException(status_code=404, detail="Team not found")
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    values = payload.model_dump(exclude_unset=True)
+    if values.get("manager_id") and not db.get(User, values["manager_id"]):
+        raise HTTPException(status_code=404, detail="Manager not found")
+    for field, value in values.items():
         setattr(team, field, value.strip() if isinstance(value, str) else value)
-    db.commit(); db.refresh(team)
+    record_audit(
+        db,
+        action="team.updated",
+        entity_type="team",
+        entity_id=team.id,
+        actor=actor,
+        details={"changes": list(values.keys())},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(team)
     return team
+
+
+@router.get("/territories", response_model=list[TerritoryResponse])
+def list_territories(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+    return db.query(Territory).order_by(Territory.name).all()
+
+
+@router.post("/territories", response_model=TerritoryResponse, status_code=status.HTTP_201_CREATED)
+def create_territory(
+    payload: TerritoryCreate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    if db.query(Territory).filter(Territory.name == payload.name.strip()).first():
+        raise HTTPException(status_code=409, detail="Territory name already exists")
+    territory = Territory(
+        name=payload.name.strip(),
+        region=payload.region.strip() if payload.region else None,
+        description=payload.description,
+    )
+    db.add(territory)
+    db.flush()
+    record_audit(
+        db,
+        action="territory.created",
+        entity_type="territory",
+        entity_id=territory.id,
+        actor=actor,
+        details={"name": territory.name},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(territory)
+    return territory
+
+
+@router.patch("/territories/{territory_id}", response_model=TerritoryResponse)
+def update_territory(
+    territory_id: int,
+    payload: TerritoryUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    territory = db.get(Territory, territory_id)
+    if not territory:
+        raise HTTPException(status_code=404, detail="Territory not found")
+    values = payload.model_dump(exclude_unset=True)
+    for field, value in values.items():
+        setattr(territory, field, value.strip() if isinstance(value, str) else value)
+    record_audit(
+        db,
+        action="territory.updated",
+        entity_type="territory",
+        entity_id=territory.id,
+        actor=actor,
+        details={"changes": list(values.keys())},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(territory)
+    return territory
+
+
+@router.get("/invites", response_model=list[InviteResponse])
+def list_invites(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+    pending_only: bool = False,
+):
+    query = db.query(UserInvite)
+    if pending_only:
+        query = query.filter(
+            UserInvite.accepted_at.is_(None),
+            UserInvite.revoked_at.is_(None),
+            UserInvite.expires_at > datetime.utcnow(),
+        )
+    return query.order_by(UserInvite.created_at.desc()).all()
+
+
+@router.post("/invites", response_model=InviteCreatedResponse, status_code=status.HTTP_201_CREATED)
+def create_invite(
+    payload: InviteCreate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    settings = get_settings()
+    email = payload.email.strip().lower()
+    validate_role(payload.role)
+    validate_assignments(payload.team_id, payload.manager_id, payload.territory_id, db)
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=409, detail="Email is already registered")
+    existing = (
+        db.query(UserInvite)
+        .filter(
+            UserInvite.email == email,
+            UserInvite.accepted_at.is_(None),
+            UserInvite.revoked_at.is_(None),
+            UserInvite.expires_at > datetime.utcnow(),
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(status_code=409, detail="An active invitation already exists for this email")
+    raw_token = generate_secure_token()
+    invite = UserInvite(
+        email=email,
+        full_name=payload.full_name.strip(),
+        role=payload.role,
+        team_id=payload.team_id,
+        manager_id=payload.manager_id,
+        territory_id=payload.territory_id,
+        token_hash=hash_token(raw_token),
+        expires_at=datetime.utcnow() + timedelta(hours=settings.invite_expire_hours),
+        invited_by_id=actor.id,
+    )
+    db.add(invite)
+    db.flush()
+    record_audit(
+        db,
+        action="invite.created",
+        entity_type="invite",
+        entity_id=invite.id,
+        actor=actor,
+        details={"email": email, "role": payload.role},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(invite)
+    invite_url = f"{settings.frontend_url}/accept-invite?token={raw_token}"
+    return InviteCreatedResponse(
+        **InviteResponse.model_validate(invite).model_dump(),
+        token=raw_token,
+        invite_url=invite_url,
+    )
+
+
+@router.delete("/invites/{invite_id}", status_code=status.HTTP_204_NO_CONTENT)
+def revoke_invite(
+    invite_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    invite = db.get(UserInvite, invite_id)
+    if not invite:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    invite.revoked_at = datetime.utcnow()
+    record_audit(
+        db,
+        action="invite.revoked",
+        entity_type="invite",
+        entity_id=invite.id,
+        actor=actor,
+        details={"email": invite.email},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+
+
+@router.get("/audit-logs", response_model=list[AuditLogResponse])
+def list_audit_logs(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+    action: str | None = None,
+    entity_type: str | None = None,
+    actor_id: int | None = None,
+    success: bool | None = None,
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
+    query = db.query(AuditLog)
+    if action:
+        query = query.filter(AuditLog.action == action)
+    if entity_type:
+        query = query.filter(AuditLog.entity_type == entity_type)
+    if actor_id is not None:
+        query = query.filter(AuditLog.actor_id == actor_id)
+    if success is not None:
+        query = query.filter(AuditLog.success.is_(success))
+    return query.order_by(AuditLog.created_at.desc()).offset(offset).limit(limit).all()
+
+
+ENTITY_MODELS = {
+    "lead": Lead,
+    "contact": Contact,
+    "opportunity": Opportunity,
+    "activity": Activity,
+}
+
+
+@router.post("/assignments")
+def assign_record(
+    payload: AssignmentRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    model = ENTITY_MODELS.get(payload.entity_type)
+    if not model:
+        raise HTTPException(status_code=422, detail="Unsupported entity type")
+    record = db.get(model, payload.entity_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Record not found")
+    owner = db.get(User, payload.owner_id)
+    if not owner or not owner.is_active:
+        raise HTTPException(status_code=404, detail="Active owner not found")
+    previous_owner = record.owner_id
+    record.owner_id = owner.id
+    record_audit(
+        db,
+        action="record.reassigned",
+        entity_type=payload.entity_type,
+        entity_id=record.id,
+        actor=actor,
+        details={"from": previous_owner, "to": owner.id, "owner_name": owner.full_name},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    return {"entity_type": payload.entity_type, "entity_id": record.id, "owner_id": owner.id}
+
+
+@router.get("/security/summary", response_model=SecuritySummary)
+def security_summary(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+    now = datetime.utcnow()
+    since = now - timedelta(days=7)
+    return SecuritySummary(
+        active_users=db.query(func.count(User.id)).filter(User.is_active.is_(True)).scalar() or 0,
+        deactivated_users=db.query(func.count(User.id)).filter(User.is_active.is_(False)).scalar() or 0,
+        pending_invites=db.query(func.count(UserInvite.id))
+        .filter(
+            UserInvite.accepted_at.is_(None),
+            UserInvite.revoked_at.is_(None),
+            UserInvite.expires_at > now,
+        )
+        .scalar()
+        or 0,
+        active_sessions=db.query(func.count(UserSession.id))
+        .filter(UserSession.revoked_at.is_(None), UserSession.expires_at > now)
+        .scalar()
+        or 0,
+        failed_logins_7d=db.query(func.count(AuditLog.id))
+        .filter(AuditLog.action == "auth.login", AuditLog.success.is_(False), AuditLog.created_at >= since)
+        .scalar()
+        or 0,
+        successful_logins_7d=db.query(func.count(AuditLog.id))
+        .filter(AuditLog.action == "auth.login", AuditLog.success.is_(True), AuditLog.created_at >= since)
+        .scalar()
+        or 0,
+        recent_events=db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(10).all(),
+    )
+
+
+@router.get("/organization/summary", response_model=OrganizationSummary)
+def organization_summary(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+    return OrganizationSummary(
+        users=db.query(func.count(User.id)).scalar() or 0,
+        teams=db.query(func.count(Team.id)).scalar() or 0,
+        territories=db.query(func.count(Territory.id)).scalar() or 0,
+        managers=db.query(func.count(User.id)).filter(User.role == UserRole.SALES_MANAGER).scalar() or 0,
+        unassigned_users=db.query(func.count(User.id)).filter(User.team_id.is_(None)).scalar() or 0,
+    )

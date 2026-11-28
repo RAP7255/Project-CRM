@@ -1,3 +1,5 @@
+from datetime import date, datetime
+
 from pydantic import BaseModel, Field
 
 from app.models.user import UserRole
@@ -19,9 +21,16 @@ class UserResponse(BaseModel):
     email: str
     full_name: str
     role: str
+    role_label: str | None = None
     is_active: bool
     team_id: int | None = None
     manager_id: int | None = None
+    territory_id: int | None = None
+    job_title: str | None = None
+    phone: str | None = None
+    employee_id: str | None = None
+    hire_date: date | None = None
+    last_login_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
@@ -29,7 +38,22 @@ class UserResponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    expires_in: int = 3600
     user: UserResponse
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str = Field(min_length=20)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=5, max_length=255)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=8, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 def is_valid_role(role: str) -> bool:

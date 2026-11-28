@@ -1,33 +1,46 @@
+from datetime import datetime
 from typing import Annotated
 
-import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.security import ALGORITHM
+from app.core.security import ALGORITHM, decode_access_token
+from app.models.session import UserSession
 from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+
+credentials_error = HTTPException(
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Could not validate credentials",
+    headers={"WWW-Authenticate": "Bearer"},
+)
 
 
 def get_current_user(
     token: Annotated[str, Depends(oauth2_scheme)], db: Annotated[Session, Depends(get_db)]
 ) -> User:
-    credentials_error = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
     try:
-        email = jwt.decode(token, get_settings().secret_key, algorithms=[ALGORITHM]).get("sub")
-    except jwt.PyJWTError as error:
+        payload = decode_access_token(token)
+    except Exception as error:  # jwt.PyJWTError and malformed tokens
         raise credentials_error from error
 
+    email = payload.get("sub")
     if not email:
         raise credentials_error
+
+    session_id = payload.get("sid")
+    if session_id is not None:
+        session = db.get(UserSession, int(session_id))
+        if (
+            not session
+            or session.revoked_at is not None
+            or session.expires_at < datetime.utcnow()
+        ):
+            raise credentials_error
+
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.is_active:
         raise credentials_error

@@ -4,10 +4,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.access import apply_owner_scope
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.lead import Lead, LeadStatus
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.schemas.ai import ConversationSummaryRequest, ConversationSummaryResponse, EmailDraftRequest, EmailDraftResponse, LeadScoreResponse
 
 router = APIRouter(prefix="/ai")
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/ai")
 
 def accessible_lead(lead_id: int, db: Session, user: User) -> Lead:
     query = db.query(Lead).filter(Lead.id == lead_id, Lead.is_archived.is_(False))
-    if user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER): query = query.filter(Lead.owner_id == user.id)
+    query = apply_owner_scope(query, Lead.owner_id, db, user)
     lead = query.first()
     if not lead: raise HTTPException(status_code=404, detail="Lead not found")
     return lead

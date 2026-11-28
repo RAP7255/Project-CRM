@@ -1,18 +1,19 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.access import WRITE_ROLES, apply_owner_scope, resolve_owner
+from app.core.audit import client_ip, record_audit
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles
 from app.models.company import Company
 from app.models.contact import Contact
 from app.models.opportunity import Opportunity, OpportunityStage
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.schemas.opportunity import OpportunityCreate, OpportunityResponse, OpportunityUpdate
 
 router = APIRouter(prefix="/opportunities")
-write_access = Depends(require_roles(UserRole.ADMIN, UserRole.SALES_MANAGER, UserRole.SALES_REPRESENTATIVE))
 
 
 def ensure_relationships(company_id: int | None, contact_id: int | None, db: Session) -> None:
@@ -22,10 +23,18 @@ def ensure_relationships(company_id: int | None, contact_id: int | None, db: Ses
         raise HTTPException(status_code=404, detail="Contact not found")
 
 
+def resolve_owner_or_error(db: Session, user: User, owner_id: int | None) -> int:
+    try:
+        return resolve_owner(db, user, owner_id)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except PermissionError as error:
+        raise HTTPException(status_code=403, detail=str(error)) from error
+
+
 def get_opportunity(opportunity_id: int, db: Session, user: User) -> Opportunity:
     query = db.query(Opportunity).filter(Opportunity.id == opportunity_id)
-    if user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
-        query = query.filter(Opportunity.owner_id == user.id)
+    query = apply_owner_scope(query, Opportunity.owner_id, db, user)
     opportunity = query.first()
     if not opportunity:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found")
@@ -37,22 +46,31 @@ def list_opportunities(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
     stage: OpportunityStage | None = None,
+    owner_id: int | None = None,
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
     query = db.query(Opportunity)
-    if current_user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
-        query = query.filter(Opportunity.owner_id == current_user.id)
+    query = apply_owner_scope(query, Opportunity.owner_id, db, current_user)
     if stage:
         query = query.filter(Opportunity.stage == stage)
+    if owner_id is not None:
+        query = query.filter(Opportunity.owner_id == owner_id)
     return query.order_by(Opportunity.updated_at.desc()).offset(offset).limit(limit).all()
 
 
 @router.post("", response_model=OpportunityResponse, status_code=status.HTTP_201_CREATED)
-def create_opportunity(payload: OpportunityCreate, db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, write_access]):
+def create_opportunity(payload: OpportunityCreate, db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))], request: Request):
     ensure_relationships(payload.company_id, payload.contact_id, db)
-    opportunity = Opportunity(**payload.model_dump(), owner_id=current_user.id)
-    db.add(opportunity); db.commit(); db.refresh(opportunity)
+    values = payload.model_dump()
+    owner_id = resolve_owner_or_error(db, current_user, values.pop("owner_id", None))
+    opportunity = Opportunity(**values, owner_id=owner_id)
+    db.add(opportunity)
+    db.flush()
+    if owner_id != current_user.id:
+        record_audit(db, action="record.assigned", entity_type="opportunity", entity_id=opportunity.id, actor=current_user, details={"owner_id": owner_id}, ip_address=client_ip(request))
+    db.commit()
+    db.refresh(opportunity)
     return opportunity
 
 
@@ -62,10 +80,17 @@ def read_opportunity(opportunity_id: int, db: Annotated[Session, Depends(get_db)
 
 
 @router.patch("/{opportunity_id}", response_model=OpportunityResponse)
-def update_opportunity(opportunity_id: int, payload: OpportunityUpdate, db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, write_access]):
+def update_opportunity(opportunity_id: int, payload: OpportunityUpdate, db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))], request: Request):
     opportunity = get_opportunity(opportunity_id, db, current_user)
     values = payload.model_dump(exclude_unset=True)
     ensure_relationships(values.get("company_id", opportunity.company_id), values.get("contact_id", opportunity.contact_id), db)
-    for field, value in values.items(): setattr(opportunity, field, value)
-    db.commit(); db.refresh(opportunity)
+    if "owner_id" in values:
+        new_owner = resolve_owner_or_error(db, current_user, values.pop("owner_id"))
+        if new_owner != opportunity.owner_id:
+            record_audit(db, action="record.reassigned", entity_type="opportunity", entity_id=opportunity.id, actor=current_user, details={"from": opportunity.owner_id, "to": new_owner}, ip_address=client_ip(request))
+            opportunity.owner_id = new_owner
+    for field, value in values.items():
+        setattr(opportunity, field, value)
+    db.commit()
+    db.refresh(opportunity)
     return opportunity

@@ -5,12 +5,13 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.access import apply_owner_scope
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.activity import Activity
 from app.models.lead import Lead, LeadStatus
 from app.models.opportunity import Opportunity, OpportunityStage
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.schemas.dashboard import DashboardSummary
 
 router = APIRouter(prefix="/dashboard")
@@ -21,10 +22,9 @@ def get_summary(db: Annotated[Session, Depends(get_db)], current_user: Annotated
     lead_query = db.query(Lead).filter(Lead.is_archived.is_(False))
     opportunity_query = db.query(Opportunity)
     activity_query = db.query(Activity).filter(Activity.is_completed.is_(False))
-    if current_user.role not in (UserRole.ADMIN, UserRole.SALES_MANAGER):
-        lead_query = lead_query.filter(Lead.owner_id == current_user.id)
-        opportunity_query = opportunity_query.filter(Opportunity.owner_id == current_user.id)
-        activity_query = activity_query.filter(Activity.owner_id == current_user.id)
+    lead_query = apply_owner_scope(lead_query, Lead.owner_id, db, current_user)
+    opportunity_query = apply_owner_scope(opportunity_query, Opportunity.owner_id, db, current_user)
+    activity_query = apply_owner_scope(activity_query, Activity.owner_id, db, current_user)
 
     total_leads = lead_query.count()
     new_leads = lead_query.filter(Lead.status == LeadStatus.NEW).count()
