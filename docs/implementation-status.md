@@ -41,9 +41,21 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 **Migration:** `0005_notification_workflow`.
 
-## Phase D — Role-specific dashboards and professional UI ⏳
+## Phase D — Role-specific dashboards and professional UI ✅
 
-Planned: shared shell, role-based navigation, IT/HR/Sales Admin/Manager/Agent dashboards, charts.
+- Shared responsive sidebar/topbar shell with role-based navigation, global search, a notification centre, and WebSocket-driven in-app updates.
+- IT Admin console (`/admin`): user creation/editing, activation, password resets, session revocation, invitations, teams, territories, security summaries, and audit-log monitoring.
+- HR Admin dashboard: roster, hierarchy, workload indicators, and unassigned-user alerts.
+- Sales Admin dashboard: pipeline, weighted forecast, revenue, win rate, source ROI, team performance, and high-risk deals.
+- Sales Manager dashboard: team workload, follow-up compliance, conversion funnel, stalled deals, and coaching signals.
+- Sales Agent dashboard: today's priorities, personal pipeline, recent customers, and follow-up alerts.
+- Customer detail page with unified timeline, private/shared notes, structured interaction capture, activity completion, and attachment upload/download.
+- Invitation acceptance page (`/accept-invite`) with first-login password setup.
+- Saved lead views, loading skeletons, accessible forms, and mobile navigation.
+
+**API:** `GET /dashboard/workspace`, `GET /dashboard/search`.
+
+**Migration:** `0006_workspace_analytics`.
 
 ## Phase E — Reporting and business intelligence ⏳
 

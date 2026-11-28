@@ -24,6 +24,7 @@ class Opportunity(Base):
     stage = Column(SqlEnum(OpportunityStage), default=OpportunityStage.QUALIFICATION, nullable=False)
     probability = Column(Integer, default=0, nullable=False)
     expected_close_date = Column(DateTime, nullable=True)
+    source = Column(String(100), nullable=True, index=True)
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=True)
     contact_id = Column(Integer, ForeignKey("contacts.id"), nullable=True)
     owner_id = Column(Integer, ForeignKey("users.id"), nullable=True)

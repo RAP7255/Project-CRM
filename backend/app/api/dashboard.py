@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,8 @@ from app.models.activity import Activity
 from app.models.lead import Lead, LeadStatus
 from app.models.opportunity import Opportunity, OpportunityStage
 from app.models.user import User
-from app.schemas.dashboard import DashboardSummary
+from app.schemas.dashboard import DashboardSummary, SearchResponse, WorkspaceDashboard
+from app.services.analytics import build_workspace_dashboard, global_search
 
 router = APIRouter(prefix="/dashboard")
 
@@ -42,3 +43,21 @@ def get_summary(db: Annotated[Session, Depends(get_db)], current_user: Annotated
         won_revenue=won_deals_query.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar() or Decimal("0"),
         pending_follow_ups=activity_query.count(),
     )
+
+
+@router.get("/workspace", response_model=WorkspaceDashboard)
+def get_workspace(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    return build_workspace_dashboard(db, current_user)
+
+
+@router.get("/search", response_model=SearchResponse)
+def search(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    q: str = Query(min_length=2, max_length=80),
+    limit: int = Query(5, ge=1, le=20),
+):
+    return SearchResponse(query=q, hits=global_search(db, current_user, q, limit))
