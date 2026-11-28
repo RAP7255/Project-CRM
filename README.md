@@ -1,37 +1,226 @@
-# AI CRM
+# Clarity AI CRM
 
-An AI-powered CRM for managing leads, contacts, companies, opportunities, sales activities, reminders, and explainable sales assistance.
+Clarity is a full-stack, AI-assisted customer relationship management application. It helps sales teams manage leads, contacts, companies, opportunities, activities, reminders, and sales insights from one workspace.
 
-## Delivered modules
+The project uses a Next.js frontend, FastAPI backend, PostgreSQL database, SQLAlchemy, Alembic migrations, and Docker support.
 
-- JWT authentication and role-based access control
-- Leads, contacts, companies, and opportunity pipeline APIs
-- Lead workspace and pipeline frontend
-- Activities, follow-ups, reminders, and in-app notifications
-- Role-aware dashboard analytics
-- Explainable lead scoring, email drafts, and conversation action extraction
-- PostgreSQL migrations, Docker Compose, automated backend regression tests, and GitHub Actions CI
+## Features
+
+### CRM workspace
+
+- JWT sign-up, sign-in, sign-out, and protected API access
+- Roles for admin, sales manager, sales representative, and viewer
+- Lead creation, search, filtering, status updates, and archiving
+- Contact and company management with contact-to-company linking
+- Opportunity pipeline with deal value, probability, expected close date, and drag-and-drop stages
+- Activities for calls, emails, meetings, notes, tasks, and follow-ups
+- Due-date tracking, completion state, notifications, and overdue reminders
+- Dashboard metrics for leads, pipeline value, won revenue, opportunities, and follow-ups
+
+### AI assistance
+
+- Explainable lead scoring with hot/warm/cold classification
+- Follow-up email drafting
+- Conversation summaries and suggested next actions
+
+Current AI features are deterministic and do not send CRM records to an external LLM provider.
+
+## Architecture
+
+```text
+Next.js + React frontend       http://localhost:3000
+             │ REST API / JWT
+             ▼
+FastAPI backend                http://localhost:8000
+             │
+             ▼
+PostgreSQL + Alembic migrations
+```
+
+## Repository layout
+
+```text
+Project-CRM/
+├── frontend/                 # Next.js CRM interface
+├── backend/
+│   ├── app/                  # FastAPI routes, models, schemas, security
+│   ├── migrations/           # Alembic migrations
+│   └── tests/                # Backend regression tests
+├── docs/                     # Module, Docker, and migration notes
+├── docker-compose.yml        # Full containerized stack
+└── .github/workflows/ci.yml  # GitHub Actions checks
+```
+
+## Prerequisites
+
+- Python 3.11 or newer
+- Node.js 22 or newer with npm
+- PostgreSQL 14 or newer
+- Git
+- Docker Desktop (optional)
 
 ## Run locally
 
-1. Set `DATABASE_URL`, `SECRET_KEY`, and `FRONTEND_URL` in `backend/.env` (use `backend/.env.example` as the template).
-2. Install backend packages:
+### 1. Create the PostgreSQL database
 
-   ```powershell
-   cd backend
-   .\venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-crm.txt
-   .\venv\Scripts\alembic.exe upgrade head
-   .\venv\Scripts\uvicorn.exe app.main:app --reload
-   ```
+Start PostgreSQL, then create a database named `ai-crm`:
 
-3. In another terminal, start the frontend:
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -c "CREATE DATABASE \"ai-crm\";"
+```
 
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
+Skip this command if it already exists.
 
-Open `http://localhost:3000`. API documentation is available at `http://localhost:8000/docs`.
+### 2. Configure the backend
 
-For containerized setup, see [docs/docker.md](docs/docker.md). For migration workflow, see [docs/migrations.md](docs/migrations.md).
+```powershell
+cd E:\Project-CRM\Project-CRM\backend
+Copy-Item .env.example .env
+```
+
+Edit `backend/.env`:
+
+```env
+DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/ai-crm
+FRONTEND_URL=http://localhost:3000
+ENVIRONMENT=development
+SECRET_KEY=replace-with-a-long-random-secret-at-least-32-characters
+ACCESS_TOKEN_EXPIRE_MINUTES=60
+```
+
+If your password includes URL-reserved characters such as `#`, `@`, `:`, `/`, or `%`, URL-encode it. For example, `#` becomes `%23`.
+
+Create a virtual environment and install dependencies:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt -r requirements-crm.txt
+```
+
+### 3. Apply database migrations
+
+For a fresh database:
+
+```powershell
+alembic upgrade head
+```
+
+For an existing database that already has the CRM tables from an earlier setup, register it without recreating tables:
+
+```powershell
+alembic stamp head
+```
+
+### 4. Start the backend
+
+From `backend/` with the virtual environment active:
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+Useful URLs:
+
+- API documentation: `http://localhost:8000/docs`
+- Health check: `http://localhost:8000/api/v1/health`
+- Database check: `http://localhost:8000/db-test`
+
+### 5. Configure and start the frontend
+
+Open a second terminal:
+
+```powershell
+cd E:\Project-CRM\Project-CRM\frontend
+Set-Content .env.local "NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1"
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` and register a sales representative account. For local development, the frontend stores the session token in local storage.
+
+## Frontend routes
+
+| Route | Purpose |
+| --- | --- |
+| `/` | Leads: create, search, filter, and advance leads |
+| `/dashboard` | Live sales KPIs, reminders, and notifications |
+| `/contacts` | Contacts and company records |
+| `/pipeline` | Opportunity Kanban board and deal creation |
+| `/activities` | Tasks, notes, calls, meetings, and follow-ups |
+| `/ai-assist` | Lead scoring, email drafts, and conversation summaries |
+
+## API modules
+
+All application API routes are prefixed with `/api/v1`.
+
+| Module | Base endpoint |
+| --- | --- |
+| Authentication | `/auth` |
+| Leads | `/leads` |
+| Contacts | `/contacts` |
+| Companies | `/companies` |
+| Opportunities | `/opportunities` |
+| Activities | `/activities` |
+| Dashboard | `/dashboard/summary` |
+| Notifications | `/notifications` |
+| AI assistance | `/ai` |
+
+Use `http://localhost:8000/docs` for full request, response, and bearer-token authorization details.
+
+## Verification
+
+Backend:
+
+```powershell
+cd backend
+pytest -q
+alembic current
+```
+
+Frontend:
+
+```powershell
+cd frontend
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+## Docker
+
+Docker Compose starts PostgreSQL, FastAPI, and Next.js together.
+
+```powershell
+cd E:\Project-CRM\Project-CRM
+Copy-Item .env.docker.example .env.docker
+# Edit .env.docker with strong POSTGRES_PASSWORD and SECRET_KEY values.
+Get-Content .env.docker | ForEach-Object {
+  $name, $value = $_ -split '=', 2
+  Set-Item -Path "Env:$name" -Value $value
+}
+docker compose up --build
+```
+
+After startup:
+
+- Frontend: `http://localhost:3000`
+- Backend API docs: `http://localhost:8000/docs`
+
+For production, keep PostgreSQL private, put the frontend and backend behind HTTPS, provide secrets through the deployment platform, and configure PostgreSQL backups.
+
+## Development workflow
+
+1. Create a feature branch.
+2. Add a reviewed Alembic migration for every database schema change.
+3. Run backend tests, frontend linting, type-checking, and production build.
+4. Commit and open a pull request.
+
+GitHub Actions runs backend tests and frontend quality checks for pushes and pull requests.
+
+## Additional documentation
+
+- [Database migrations](docs/migrations.md)
+- [Docker deployment](docs/docker.md)
+- [CRM implementation phases](docs/)

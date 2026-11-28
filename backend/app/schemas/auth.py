@@ -20,6 +20,8 @@ class UserResponse(BaseModel):
     full_name: str
     role: str
     is_active: bool
+    team_id: int | None = None
+    manager_id: int | None = None
 
     model_config = {"from_attributes": True}
 

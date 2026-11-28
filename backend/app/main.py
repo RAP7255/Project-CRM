@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.auth import router as auth_router
 from app.api.activities import router as activities_router
 from app.api.ai import router as ai_router
+from app.api.admin import router as admin_router
 from app.api.companies import router as companies_router
 from app.api.dashboard import router as dashboard_router
 from app.api.contacts import router as contacts_router
@@ -37,6 +38,7 @@ app.include_router(activities_router, prefix=settings.api_prefix, tags=["activit
 app.include_router(dashboard_router, prefix=settings.api_prefix, tags=["dashboard"])
 app.include_router(ai_router, prefix=settings.api_prefix, tags=["ai"])
 app.include_router(notifications_router, prefix=settings.api_prefix, tags=["notifications"])
+app.include_router(admin_router, prefix=settings.api_prefix, tags=["administration"])
 
 @app.get("/")
 def root():

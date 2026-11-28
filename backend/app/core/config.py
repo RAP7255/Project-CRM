@@ -17,6 +17,7 @@ class Settings:
         "SECRET_KEY", "development-secret-key-change-before-production-2026"
     )
     access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+    allow_public_registration: bool = os.getenv("ALLOW_PUBLIC_REGISTRATION", "false").lower() == "true"
 
 
 @lru_cache
