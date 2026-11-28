@@ -55,6 +55,7 @@ const NAV: NavItem[] = [
   { href: "/pipeline", label: "Pipeline", glyph: "◇", roles: SALES_ROLES },
   { href: "/activities", label: "Activities", glyph: "✓", roles: SALES_ROLES },
   { href: "/chat", label: "Internal chat", glyph: "💬", roles: SALES_ROLES },
+  { href: "/mail", label: "Client email", glyph: "✉", roles: SALES_ROLES },
   { href: "/reports", label: "Reports", glyph: "▤", roles: SALES_ROLES },
   { href: "/info", label: "Info & FAQ", glyph: "?" },
   { href: "/ai-assist", label: "AI Assist", glyph: "✦", roles: SALES_ROLES },

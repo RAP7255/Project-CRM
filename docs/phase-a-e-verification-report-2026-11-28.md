@@ -11,7 +11,7 @@ Live PostgreSQL migration and persistent account creation were not performed bec
 
 ## Wave 0 verification (post Phase E)
 
-After the Phase A–E baseline was committed, Wave 0 added the three-role model, employee IDs, request-level audit, scoped reports, and status-reversal alerts; Wave 1 added backend input sanitisation and frontend Zod validation; Wave 2 moved sign-in/sign-out to the top-right account menu and added the time greeting, first-login tour, and role-aware Info/FAQ page; Wave 3 added end-to-end encrypted internal chat. Verification after Wave 3: **25/25 backend tests**, **60/60 live API checks**, frontend lint and production build, and Alembic head `0010_chat`.
+After the Phase A–E baseline was committed, Wave 0 added the three-role model, employee IDs, request-level audit, scoped reports, and status-reversal alerts; Wave 1 added backend input sanitisation and frontend Zod validation; Wave 2 moved sign-in/sign-out to the top-right account menu and added the time greeting, first-login tour, and role-aware Info/FAQ page; Wave 3 added end-to-end encrypted internal chat; Wave 4 added SMTP client email from the portal. Verification after Wave 4: **29/29 backend tests**, **65/65 live API checks**, frontend lint and production build, and Alembic head `0011_email_messages`.
 
 ## Delivered implementation by phase
 

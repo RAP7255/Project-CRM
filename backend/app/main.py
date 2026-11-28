@@ -17,6 +17,7 @@ from app.api.contacts import router as contacts_router
 from app.api.dashboard import router as dashboard_router
 from app.api.health import router as health_router
 from app.api.leads import router as leads_router
+from app.api.mail import router as mail_router
 from app.api.notifications import router as notifications_router
 from app.api.notifications import ws_router as notifications_ws_router
 from app.api.opportunities import router as opportunities_router
@@ -70,6 +71,7 @@ app.include_router(dashboard_router, prefix=settings.api_prefix, tags=["dashboar
 app.include_router(ai_router, prefix=settings.api_prefix, tags=["ai"], dependencies=business_only)
 app.include_router(notifications_router, prefix=settings.api_prefix, tags=["notifications"], dependencies=business_only)
 app.include_router(notifications_ws_router, prefix=settings.api_prefix, tags=["notifications"])
+app.include_router(mail_router, prefix=settings.api_prefix, tags=["mail"], dependencies=business_only)
 app.include_router(chat_router, prefix=settings.api_prefix, tags=["chat"], dependencies=business_only)
 app.include_router(chat_ws_router, prefix=settings.api_prefix, tags=["chat"])
 app.include_router(reports_router, prefix=settings.api_prefix, tags=["reports"], dependencies=business_only)

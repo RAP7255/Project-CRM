@@ -8,6 +8,7 @@ const employeeId = z
   .regex(/^(SUP|MGR|AGT)-\d{4}-\d{5}$/, "Use SUP/MGR/AGT-YYYY-NNNNN, e.g. AGT-2026-00001");
 
 export const emailSchema = z.email("Enter a valid email address");
+export const emailFieldSchema = z.object({ email: emailSchema });
 
 export const authFormSchema = z.object({
   email: emailSchema,

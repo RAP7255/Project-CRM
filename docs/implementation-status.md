@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (28 Nov 2026):** 25/25 backend tests, 60/60 live API checks, frontend lint and production build, Alembic head `0010_chat`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (28 Nov 2026):** 29/29 backend tests, 65/65 live API checks, frontend lint and production build, Alembic head `0011_email_messages`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -51,7 +51,19 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 **Migration:** `0010_chat`.
 
-**Verification:** 25/25 backend tests and 60/60 live API checks pass.
+**Verification:** 25/25 backend tests and 60/60 live API checks passed at this wave.
+
+## Wave 4 — Client email from the portal ✅
+
+- `/mail` compose page and lead-detail "Email client" shortcut; recipient is pre-filled from the linked lead.
+- SMTP mailbox provider (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`) behind an `EmailProvider` interface.
+- Delivery status, provider message ID, error text, and lead/opportunity links stored for future communication analysis. Failed deliveries are recorded, not raised.
+- Email history scoped to the sender (Agent) or visible team (Manager); Superadmin denied. WhatsApp is an explicit disabled stub.
+- Every send is audited with recipient, subject/body lengths, linked lead, employee ID, and status — never the body content.
+
+**Migration:** `0011_email_messages`.
+
+**Verification:** 29/29 backend tests and 65/65 live API checks pass. SMTP is unconfigured in the local test environment, so live sends correctly record `failed` status.
 
 ## Phase A — Secure multi-user administration ✅
 

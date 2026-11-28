@@ -1,7 +1,7 @@
 # Prioritized Change Plan (after Phase E)
 
 **Date:** 28 November 2026
-**Status:** Waves 0–3 are implemented and verified. Waves 4–6 are planned. **Phase F remains pending** until you approve the AI section below.
+**Status:** Waves 0–4 are implemented and verified. Waves 5–6 are planned. **Phase F remains pending** until you approve the AI section below.
 **Verified baseline:** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `docs/phase-a-e-verification-report-2026-11-28.md`.
 
 ## 1. Confirmed role model — three roles
@@ -126,7 +126,7 @@
 
 ---
 
-## Wave 4 — Send client email from the portal via SMTP (P2)
+## Wave 4 — Send client email from the portal via SMTP (P2) ✅ COMPLETE
 
 - Compose emails from the dashboard and lead detail: to/cc/bcc, subject, body, template, attachments (reuse the validated attachment service), send-now/schedule.
 - **SMTP mailbox** is the first provider: env settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`; TLS required; credentials never exposed to the frontend; send rate limiting and retry/backoff. Keep an `EmailProvider` interface so another provider can be added later.
@@ -178,4 +178,4 @@ Refresh-token rotation in HttpOnly/Secure/SameSite cookies, password reset and e
 
 ## 4. Immediate next step
 
-Implement **Wave 4**: send client emails directly from the portal using an SMTP mailbox, with delivery status, scoped access, audit logging, and a WhatsApp-ready interface stub. Waves 0–3 are complete and verified with 25 backend tests and 60 live API checks.
+Wave 5 (expanded AI assist / Phase F) and Wave 6 (Phase G hardening) remain. **Phase F is still pending your approval** of the model strategy and AI scope in section 6. Waves 0–4 are complete and verified with 29 backend tests and 65 live API checks.

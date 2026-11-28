@@ -28,6 +28,12 @@ class Settings:
     attachment_dir: str = os.getenv("ATTACHMENT_DIR", "./uploads")
     attachment_max_mb: int = int(os.getenv("ATTACHMENT_MAX_MB", "10"))
     monthly_revenue_target: float = float(os.getenv("MONTHLY_REVENUE_TARGET", "1000000"))
+    smtp_host: str = os.getenv("SMTP_HOST", "")
+    smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user: str = os.getenv("SMTP_USER", "")
+    smtp_password: str = os.getenv("SMTP_PASSWORD", "")
+    smtp_from: str = os.getenv("SMTP_FROM", "")
+    smtp_tls: bool = os.getenv("SMTP_TLS", "true").lower() == "true"
     enable_scheduler: bool = os.getenv(
         "ENABLE_SCHEDULER", "false" if os.getenv("ENVIRONMENT", "development") == "testing" else "true"
     ).lower() == "true"
