@@ -57,7 +57,7 @@ def upgrade() -> None:
     bind.execute(sa.text("UPDATE users SET role = 'admin' WHERE role = 'sales_admin'"))
     bind.execute(
         sa.text(
-            "UPDATE users SET role = 'sales_representative', is_active = 0 "
+            "UPDATE users SET role = 'sales_representative', is_active = false "
             "WHERE role IN ('hr_admin', 'viewer')"
         )
     )
