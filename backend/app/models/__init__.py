@@ -1,5 +1,13 @@
 from app.models.activity import Activity, Attachment
 from app.models.audit import AuditLog
+from app.models.chat import (
+    Conversation,
+    ConversationKey,
+    ConversationMember,
+    Message,
+    MessageRead,
+    UserChatKey,
+)
 from app.models.company import Company
 from app.models.contact import Contact
 from app.models.employee_id import EmployeeIdSequence
@@ -19,14 +27,20 @@ __all__ = [
     "AuditLog",
     "Company",
     "Contact",
+    "Conversation",
+    "ConversationKey",
+    "ConversationMember",
     "EmployeeIdSequence",
     "Lead",
+    "Message",
+    "MessageRead",
     "Notification",
     "Opportunity",
     "Report",
     "Team",
     "Territory",
     "User",
+    "UserChatKey",
     "UserInvite",
     "UserSession",
     "UserTeam",

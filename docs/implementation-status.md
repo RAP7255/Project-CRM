@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (28 Nov 2026):** 23/23 backend tests, 52/52 live API checks, frontend lint and production build, Alembic head `0009_onboarding`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (28 Nov 2026):** 25/25 backend tests, 60/60 live API checks, frontend lint and production build, Alembic head `0010_chat`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -38,7 +38,20 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 **Migration:** `0009_onboarding`.
 
-**Verification:** 23/23 backend tests and 52/52 live API checks pass.
+**Verification:** 23/23 backend tests and 52/52 live API checks passed at this wave.
+
+## Wave 3 — End-to-end encrypted internal chat ✅
+
+- Manager and Sales Agent accounts can chat directly; Superadmin is denied all chat endpoints and never receives message content.
+- Per-user key derived in the browser from **employee ID + salt** with a browser-held secret; a client-generated RSA key pair protects the private key and each conversation key.
+- Server stores only ciphertext, IVs, wrapped conversation keys, and metadata. Audit entries record participant IDs, employee IDs, and byte counts — never plaintext.
+- REST endpoints for key registration, contacts, conversations, messages, and read receipts; WebSocket delivers new-message events without message content.
+- `/chat` UI with key setup, conversation list, encrypted composer, unread badges, and live refresh.
+- WhatsApp remains out of scope.
+
+**Migration:** `0010_chat`.
+
+**Verification:** 25/25 backend tests and 60/60 live API checks pass.
 
 ## Phase A — Secure multi-user administration ✅
 

@@ -10,6 +10,8 @@ from app.api.activities import router as activities_router
 from app.api.admin import router as admin_router
 from app.api.ai import router as ai_router
 from app.api.auth import router as auth_router
+from app.api.chat import router as chat_router
+from app.api.chat import ws_router as chat_ws_router
 from app.api.companies import router as companies_router
 from app.api.contacts import router as contacts_router
 from app.api.dashboard import router as dashboard_router
@@ -68,6 +70,8 @@ app.include_router(dashboard_router, prefix=settings.api_prefix, tags=["dashboar
 app.include_router(ai_router, prefix=settings.api_prefix, tags=["ai"], dependencies=business_only)
 app.include_router(notifications_router, prefix=settings.api_prefix, tags=["notifications"], dependencies=business_only)
 app.include_router(notifications_ws_router, prefix=settings.api_prefix, tags=["notifications"])
+app.include_router(chat_router, prefix=settings.api_prefix, tags=["chat"], dependencies=business_only)
+app.include_router(chat_ws_router, prefix=settings.api_prefix, tags=["chat"])
 app.include_router(reports_router, prefix=settings.api_prefix, tags=["reports"], dependencies=business_only)
 app.include_router(admin_router, prefix=settings.api_prefix, tags=["administration"])
 

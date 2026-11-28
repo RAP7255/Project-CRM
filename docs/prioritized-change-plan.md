@@ -1,7 +1,7 @@
 # Prioritized Change Plan (after Phase E)
 
 **Date:** 28 November 2026
-**Status:** Waves 0–2 are implemented and verified. Waves 3–6 are planned. **Phase F remains pending** until you approve the AI section below.
+**Status:** Waves 0–3 are implemented and verified. Waves 4–6 are planned. **Phase F remains pending** until you approve the AI section below.
 **Verified baseline:** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `docs/phase-a-e-verification-report-2026-11-28.md`.
 
 ## 1. Confirmed role model — three roles
@@ -110,7 +110,7 @@
 
 ---
 
-## Wave 3 — Internal E2E chat with per-user key (P2)
+## Wave 3 — Internal E2E chat with per-user key (P2) ✅ COMPLETE
 
 - New models: `Conversation`, `ConversationMember`, `Message` (ciphertext, IV, key version, sender, created_at, read receipts) and `user_chat_keys` (public key, key version). Migration `0009_chat`.
 - **Key design as requested:** the per-user key is derived from **employee ID + salt**:
@@ -178,4 +178,4 @@ Refresh-token rotation in HttpOnly/Secure/SameSite cookies, password reset and e
 
 ## 4. Immediate next step
 
-Implement **Wave 3**: end-to-end encrypted internal chat with a per-user key derived from employee ID and a client-held salt, plus metadata-only Superadmin audit logging. Waves 0–2 are complete and verified with 23 backend tests and 52 live API checks.
+Implement **Wave 4**: send client emails directly from the portal using an SMTP mailbox, with delivery status, scoped access, audit logging, and a WhatsApp-ready interface stub. Waves 0–3 are complete and verified with 25 backend tests and 60 live API checks.

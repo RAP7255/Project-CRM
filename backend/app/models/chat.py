@@ -1,0 +1,67 @@
+"""Encrypted internal chat. The server stores only ciphertext and metadata."""
+
+from datetime import datetime
+
+from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+
+from app.core.database import Base
+
+
+class UserChatKey(Base):
+    __tablename__ = "user_chat_keys"
+
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    key_version = Column(Integer, default=1, nullable=False)
+    public_key = Column(Text, nullable=False)
+    encrypted_private_key = Column(Text, nullable=False)
+    private_iv = Column(String(64), nullable=False)
+    salt = Column(String(64), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id = Column(Integer, primary_key=True)
+    type = Column(String(20), default="direct", nullable=False)
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
+class ConversationMember(Base):
+    __tablename__ = "conversation_members"
+
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    joined_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ConversationKey(Base):
+    __tablename__ = "conversation_keys"
+
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    encrypted_key = Column(Text, nullable=False)
+    key_version = Column(Integer, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id = Column(Integer, primary_key=True)
+    conversation_id = Column(Integer, ForeignKey("conversations.id"), nullable=False, index=True)
+    sender_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    ciphertext = Column(Text, nullable=False)
+    iv = Column(String(64), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+class MessageRead(Base):
+    __tablename__ = "message_reads"
+
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    read_at = Column(DateTime, default=datetime.utcnow, nullable=False)

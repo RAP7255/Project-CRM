@@ -1,0 +1,106 @@
+import asyncio
+import os
+
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
+from fastapi import HTTPException
+
+from app.api.auth import get_onboarding  # noqa: F401 - keeps schema import order stable
+from app.api.chat import (
+    create_conversation,
+    list_conversations,
+    list_messages,
+    read_public_chat_key,
+    register_keys,
+    send_message,
+)
+from app.core.database import Base, SessionLocal, engine
+from app.core.security import hash_password
+from app.models import AuditLog, Conversation, Message, User
+from app.models.user import UserRole
+from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, WrappedKey
+
+
+def setup_database():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    superadmin = User(
+        email="it@example.com", full_name="IT Admin", hashed_password=hash_password("superpass1"), role=UserRole.IT_ADMIN
+    )
+    manager = User(
+        email="manager@example.com", full_name="Manager", hashed_password=hash_password("managerpass1"), role=UserRole.ADMIN, employee_id="MGR-2026-00001"
+    )
+    agent = User(
+        email="agent@example.com", full_name="Agent", hashed_password=hash_password("agentpass1"), role=UserRole.SALES_REPRESENTATIVE, employee_id="AGT-2026-00001"
+    )
+    db.add_all([superadmin, manager, agent])
+    db.commit()
+    for user in (superadmin, manager, agent):
+        db.refresh(user)
+    return db, superadmin, manager, agent
+
+
+def register(db, user, marker: str) -> None:
+    register_keys(
+        ChatKeyRegister(
+            public_key=f"public-{marker}-" + "x" * 30,
+            encrypted_private_key=f"private-{marker}-" + "y" * 30,
+            private_iv="a" * 12,
+            salt="b" * 16,
+        ),
+        db,
+        user,
+    )
+
+
+def test_chat_stores_only_ciphertext_and_audits_metadata():
+    db, superadmin, manager, agent = setup_database()
+    register(db, manager, "manager")
+    register(db, agent, "agent")
+
+    # Another participant only receives the public key.
+    public = read_public_chat_key(agent.id, db, manager)
+    assert public.encrypted_private_key is None
+    assert public.salt is None
+
+    conversation = create_conversation(
+        ConversationCreate(
+            member_id=agent.id,
+            wrapped_keys=[
+                WrappedKey(user_id=manager.id, encrypted_key="wrapped-manager-" + "m" * 20),
+                WrappedKey(user_id=agent.id, encrypted_key="wrapped-agent-" + "a" * 20),
+            ],
+        ),
+        db,
+        manager,
+    )
+    assert sorted(conversation.member_ids) == sorted([manager.id, agent.id])
+
+    asyncio.run(
+        send_message(conversation.id, MessageCreate(ciphertext="ENCRYPTED-CIPHERTEXT", iv="c" * 12), db, manager)
+    )
+    stored = db.query(Message).one()
+    assert stored.ciphertext == "ENCRYPTED-CIPHERTEXT"
+    assert "secret" not in stored.ciphertext
+
+    messages = list_messages(conversation.id, db, agent, limit=50, offset=0)
+    assert messages.items[0].ciphertext == "ENCRYPTED-CIPHERTEXT"
+    assert len(list_conversations(db, agent)) == 1
+
+    audit = db.query(AuditLog).filter(AuditLog.action == "chat.message_sent").first()
+    assert audit is not None
+    assert audit.details["employee_id"] == manager.employee_id
+    assert audit.details["ciphertext_bytes"] == len("ENCRYPTED-CIPHERTEXT")
+    assert "ENCRYPTED-CIPHERTEXT" not in str(audit.details)
+    db.close()
+
+
+def test_superadmin_cannot_use_business_role_guard_for_chat():
+    db, superadmin, manager, agent = setup_database()
+    from app.core.access import require_business_access
+
+    with __import__("pytest").raises(HTTPException) as denied:
+        require_business_access(superadmin)
+    assert denied.value.status_code == 403
+    db.close()
