@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (28 Nov 2026):** 29/29 backend tests, 65/65 live API checks, frontend lint and production build, Alembic head `0011_email_messages`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (28 Nov 2026):** 31/31 backend tests, 76/76 live API checks, frontend lint and production build, Alembic head `0012_chat_statuses`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -48,11 +48,18 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 - Server stores only ciphertext, IVs, wrapped conversation keys, and metadata. Audit entries record participant IDs, employee IDs, and byte counts — never plaintext.
 - REST endpoints for key registration, contacts, conversations, messages, and read receipts; WebSocket delivers new-message events without message content.
 - `/chat` UI with key setup, conversation list, encrypted composer, unread badges, and live refresh.
+- Message status tickers (Sent, Delivered, Read, Failed) with per-recipient timestamps; failed decryption is reported back to the sender.
+- Group chat creation with named groups and wrapped conversation keys for every member.
+- In-app notifications for new chat messages and group membership, without any message plaintext in the notification.
 - WhatsApp remains out of scope.
 
-**Migration:** `0010_chat`.
+**Migrations:** `0010_chat`, `0012_chat_statuses`.
 
-**Verification:** 25/25 backend tests and 60/60 live API checks passed at this wave.
+**Verification:** 31/31 backend tests and 76/76 live API checks pass.
+
+### Superadmin customer-data guard
+
+The API already returned 403 for every customer endpoint. A client-side guard was added to the shared shell so a Superadmin opening a business URL (leads, contacts, pipeline, activities, reports, AI Assist, chat, or mail) sees an explicit restriction notice instead of the workspace UI.
 
 ## Wave 4 — Client email from the portal ✅
 

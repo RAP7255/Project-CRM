@@ -13,12 +13,13 @@ from app.api.chat import (
     read_public_chat_key,
     register_keys,
     send_message,
+    update_message_status,
 )
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
-from app.models import AuditLog, Conversation, Message, User
+from app.models import AuditLog, Conversation, Message, MessageStatus, Notification, Team, User
 from app.models.user import UserRole
-from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, WrappedKey
+from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, MessageStatusUpdate, WrappedKey
 
 
 def setup_database():
@@ -93,6 +94,100 @@ def test_chat_stores_only_ciphertext_and_audits_metadata():
     assert audit.details["employee_id"] == manager.employee_id
     assert audit.details["ciphertext_bytes"] == len("ENCRYPTED-CIPHERTEXT")
     assert "ENCRYPTED-CIPHERTEXT" not in str(audit.details)
+    db.close()
+
+
+def test_message_status_tickers_and_chat_notifications():
+    db, superadmin, manager, agent = setup_database()
+    register(db, manager, "manager")
+    register(db, agent, "agent")
+    conversation = create_conversation(
+        ConversationCreate(
+            member_id=agent.id,
+            wrapped_keys=[
+                WrappedKey(user_id=manager.id, encrypted_key="wrapped-manager-" + "m" * 20),
+                WrappedKey(user_id=agent.id, encrypted_key="wrapped-agent-" + "a" * 20),
+            ],
+        ),
+        db,
+        manager,
+    )
+    asyncio.run(send_message(conversation.id, MessageCreate(ciphertext="ENCRYPTED", iv="c" * 12), db, manager))
+
+    statuses = db.query(MessageStatus).all()
+    assert len(statuses) == 2
+    assert {entry.user_id for entry in statuses} == {manager.id, agent.id}
+    assert all(entry.status == "sent" for entry in statuses)
+
+    delivered = update_message_status(
+        conversation.id,
+        statuses[0].message_id,
+        MessageStatusUpdate(status="delivered"),
+        db,
+        agent,
+    )
+    assert delivered.status == "delivered"
+    assert delivered.updated_at is not None
+    read = update_message_status(
+        conversation.id,
+        statuses[0].message_id,
+        MessageStatusUpdate(status="read"),
+        db,
+        agent,
+    )
+    assert read.status == "read"
+
+    notification = (
+        db.query(Notification)
+        .filter(Notification.user_id == agent.id, Notification.event == "chat.message")
+        .first()
+    )
+    assert notification is not None
+    assert notification.link == f"/chat?conversation={conversation.id}"
+    assert "ENCRYPTED" not in (notification.body or "")
+
+    listed = list_messages(conversation.id, db, manager, limit=10, offset=0)
+    assert any(entry.status == "read" for entry in listed.items[0].statuses)
+    db.close()
+
+
+def test_group_chat_creation_and_member_notifications():
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    team = Team(name="Group QA")
+    db.add(team)
+    db.flush()
+    users = [
+        User(email=f"user{index}@example.com", full_name=f"User {index}", hashed_password=hash_password("userpass12"), role=UserRole.ADMIN if index == 0 else UserRole.SALES_REPRESENTATIVE, team_id=team.id, employee_id=f"AGT-2026-0000{index + 1}")
+        for index in range(3)
+    ]
+    db.add_all(users)
+    db.commit()
+    for user in users:
+        db.refresh(user)
+        register(db, user, f"user{user.id}")
+
+    group = create_conversation(
+        ConversationCreate(
+            member_ids=[users[1].id, users[2].id],
+            name="Launch team",
+            wrapped_keys=[
+                WrappedKey(user_id=user.id, encrypted_key="wrapped-" + "x" * 20) for user in users
+            ],
+        ),
+        db,
+        users[0],
+    )
+    assert group.type == "group"
+    assert group.name == "Launch team"
+    assert sorted(group.member_ids) == sorted(user.id for user in users)
+    for user in users[1:]:
+        assert (
+            db.query(Notification)
+            .filter(Notification.user_id == user.id, Notification.event == "chat.group_created")
+            .first()
+        ) is not None
     db.close()
 
 

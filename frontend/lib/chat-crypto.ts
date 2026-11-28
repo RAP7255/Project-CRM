@@ -29,12 +29,14 @@ export type ChatContact = {
 export type ConversationSummary = {
   id: number;
   type: string;
+  name: string | null;
   member_ids: number[];
   member_names: string[];
   last_message_at: string | null;
   message_count: number;
   unread_count: number;
 };
+export type MessageStatus = { user_id: number; status: "sent" | "delivered" | "read" | "failed"; updated_at: string };
 export type EncryptedMessage = {
   id: number;
   conversation_id: number;
@@ -43,6 +45,7 @@ export type EncryptedMessage = {
   ciphertext: string;
   iv: string;
   created_at: string;
+  statuses: MessageStatus[];
 };
 
 function toBase64(bytes: Uint8Array): string {

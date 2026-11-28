@@ -6,6 +6,7 @@ from app.models.chat import (
     ConversationMember,
     Message,
     MessageRead,
+    MessageStatus,
     UserChatKey,
 )
 from app.models.company import Company
@@ -36,6 +37,7 @@ __all__ = [
     "Lead",
     "Message",
     "MessageRead",
+    "MessageStatus",
     "Notification",
     "Opportunity",
     "Report",

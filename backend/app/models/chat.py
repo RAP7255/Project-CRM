@@ -25,6 +25,7 @@ class Conversation(Base):
 
     id = Column(Integer, primary_key=True)
     type = Column(String(20), default="direct", nullable=False)
+    name = Column(String(120), nullable=True)
     created_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -65,3 +66,12 @@ class MessageRead(Base):
     message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     read_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class MessageStatus(Base):
+    __tablename__ = "message_statuses"
+
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    status = Column(String(20), default="sent", nullable=False, index=True)
+    updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)

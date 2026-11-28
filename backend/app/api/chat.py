@@ -20,6 +20,7 @@ from app.models.chat import (
     ConversationMember,
     Message,
     MessageRead,
+    MessageStatus,
     UserChatKey,
 )
 from app.models.user import User, UserRole
@@ -32,8 +33,11 @@ from app.schemas.chat import (
     MessageCreate,
     MessageList,
     MessageResponse,
+    MessageStatusResponse,
+    MessageStatusUpdate,
     WrappedKeyResponse,
 )
+from app.services.notifications import notify
 
 router = APIRouter(prefix="/chat")
 ws_router = APIRouter()
@@ -84,12 +88,29 @@ def summary(db: Session, conversation: Conversation, user: User) -> Conversation
     return ConversationSummary(
         id=conversation.id,
         type=conversation.type,
+        name=conversation.name,
         member_ids=ids,
         member_names=[names.get(member_id, f"User #{member_id}") for member_id in ids],
         last_message_at=last.created_at if last else None,
         message_count=len(messages),
         unread_count=unread,
     )
+
+
+def statuses_for(db: Session, message_ids: list[int]) -> dict[int, list[MessageStatusResponse]]:
+    if not message_ids:
+        return {}
+    rows = (
+        db.query(MessageStatus)
+        .filter(MessageStatus.message_id.in_(message_ids))
+        .all()
+    )
+    result: dict[int, list[MessageStatusResponse]] = defaultdict(list)
+    for row in rows:
+        result[row.message_id].append(
+            MessageStatusResponse(user_id=row.user_id, status=row.status, updated_at=row.updated_at)
+        )
+    return result
 
 
 def key_response(key: UserChatKey, include_private: bool) -> ChatKeyResponse:
@@ -212,28 +233,49 @@ def create_conversation(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
 ):
-    member = db.get(User, payload.member_id)
-    if not member or not member.is_active or member.role not in UserRole.BUSINESS_ROLES:
-        raise HTTPException(status_code=404, detail="Chat contact not found")
-    if member.id == current_user.id:
+    requested = payload.member_ids or ([payload.member_id] if payload.member_id else [])
+    if not requested:
+        raise HTTPException(status_code=422, detail="Select at least one participant")
+    if any(user_id == current_user.id for user_id in requested):
         raise HTTPException(status_code=422, detail="Cannot chat with yourself")
-    ids = {current_user.id, member.id}
-    for wrapped in payload.wrapped_keys:
-        if wrapped.user_id not in ids:
-            raise HTTPException(status_code=422, detail="Wrapped key belongs to a non-member")
-
-    existing = (
-        db.query(Conversation)
-        .join(ConversationMember, ConversationMember.conversation_id == Conversation.id)
-        .filter(ConversationMember.user_id.in_(ids))
-        .group_by(Conversation.id)
-        .having(func.count(ConversationMember.user_id) == 2)
-        .first()
+    members = (
+        db.query(User)
+        .filter(
+            User.id.in_(requested),
+            User.is_active.is_(True),
+            User.role.in_(UserRole.BUSINESS_ROLES),
+        )
+        .all()
     )
-    if existing:
-        return summary(db, existing, current_user)
+    if len(members) != len(set(requested)):
+        raise HTTPException(status_code=404, detail="Chat contact not found")
 
-    conversation = Conversation(type="direct", created_by_id=current_user.id)
+    is_group = payload.member_ids is not None and len(requested) > 1
+    if is_group and not (payload.name or "").strip():
+        raise HTTPException(status_code=422, detail="Group chats need a name")
+    ids = {current_user.id, *requested}
+    if len({wrapped.user_id for wrapped in payload.wrapped_keys}) != len(ids) or any(
+        wrapped.user_id not in ids for wrapped in payload.wrapped_keys
+    ):
+        raise HTTPException(status_code=422, detail="A wrapped key is required for every participant")
+
+    if not is_group:
+        existing = (
+            db.query(Conversation)
+            .join(ConversationMember, ConversationMember.conversation_id == Conversation.id)
+            .filter(ConversationMember.user_id.in_(ids))
+            .group_by(Conversation.id)
+            .having(func.count(ConversationMember.user_id) == 2)
+            .first()
+        )
+        if existing:
+            return summary(db, existing, current_user)
+
+    conversation = Conversation(
+        type="group" if is_group else "direct",
+        name=(payload.name or "").strip() or None,
+        created_by_id=current_user.id,
+    )
     db.add(conversation)
     db.flush()
     for user_id in ids:
@@ -244,8 +286,8 @@ def create_conversation(
         .filter(UserChatKey.user_id.in_(ids))
         .all()
     }
-    if len(versions) != 2:
-        raise HTTPException(status_code=422, detail="Both participants must set up chat keys")
+    if len(versions) != len(ids):
+        raise HTTPException(status_code=422, detail="Every participant must set up chat keys")
     for wrapped in payload.wrapped_keys:
         db.add(
             ConversationKey(
@@ -261,8 +303,24 @@ def create_conversation(
         entity_type="conversation",
         entity_id=conversation.id,
         actor=current_user,
-        details={"participants": sorted(ids), "employee_ids": [current_user.employee_id, member.employee_id]},
+        details={
+            "type": conversation.type,
+            "participants": sorted(ids),
+            "employee_ids": [current_user.employee_id, *[user.employee_id for user in members]],
+        },
     )
+    if is_group:
+        notify(
+            db,
+            requested,
+            event="chat.group_created",
+            title=f"You were added to {conversation.name}",
+            body=f"Started by {current_user.full_name}.",
+            kind="chat",
+            entity_type="conversation",
+            entity_id=conversation.id,
+            link=f"/chat?conversation={conversation.id}",
+        )
     db.commit()
     db.refresh(conversation)
     return summary(db, conversation, current_user)
@@ -312,6 +370,8 @@ def list_messages(
         .filter(MessageRead.user_id == current_user.id)
         .all()
     }
+    ordered = list(reversed(rows))
+    status_map = statuses_for(db, [message.id for message, _ in ordered])
     items = [
         MessageResponse(
             id=message.id,
@@ -322,8 +382,9 @@ def list_messages(
             iv=message.iv,
             created_at=message.created_at,
             read_by=[current_user.id] if message.id in read_ids else [],
+            statuses=status_map.get(message.id, []),
         )
-        for message, sender_name in reversed(rows)
+        for message, sender_name in ordered
     ]
     return MessageList(items=items, limit=limit, offset=offset)
 
@@ -345,6 +406,27 @@ async def send_message(
     db.add(message)
     db.flush()
     conversation.updated_at = datetime.utcnow()
+    recipients = [user_id for user_id in member_ids(db, conversation.id) if user_id != current_user.id]
+    for user_id in [current_user.id, *recipients]:
+        db.add(
+            MessageStatus(
+                message_id=message.id,
+                user_id=user_id,
+                status="sent",
+                updated_at=datetime.utcnow(),
+            )
+        )
+    notify(
+        db,
+        recipients,
+        event="chat.message",
+        title=f"New message from {current_user.full_name}",
+        body="Open secure chat to read the encrypted message.",
+        kind="chat",
+        entity_type="conversation",
+        entity_id=conversation.id,
+        link=f"/chat?conversation={conversation.id}",
+    )
     record_audit(
         db,
         action="chat.message_sent",
@@ -369,12 +451,55 @@ async def send_message(
         iv=message.iv,
         created_at=message.created_at,
         read_by=[],
+        statuses=[MessageStatusResponse(user_id=current_user.id, status="sent", updated_at=message.created_at)],
     )
     await broadcast(
         conversation_id,
         {"type": "chat.message", "conversation_id": conversation_id, "message_id": message.id, "sender_id": current_user.id},
     )
     return response
+
+
+@router.post("/conversations/{conversation_id}/messages/{message_id}/status", response_model=MessageStatusResponse)
+def update_message_status(
+    conversation_id: int,
+    message_id: int,
+    payload: MessageStatusUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    get_conversation(db, current_user, conversation_id)
+    message = (
+        db.query(Message)
+        .filter(Message.id == message_id, Message.conversation_id == conversation_id)
+        .first()
+    )
+    if not message:
+        raise HTTPException(status_code=404, detail="Message not found")
+    if message.sender_id == current_user.id and payload.status != "read":
+        raise HTTPException(status_code=422, detail="Senders cannot mark their own message delivered or failed")
+
+    entry = (
+        db.query(MessageStatus)
+        .filter(MessageStatus.message_id == message_id, MessageStatus.user_id == current_user.id)
+        .first()
+    )
+    if entry is None:
+        entry = MessageStatus(message_id=message_id, user_id=current_user.id)
+        db.add(entry)
+    entry.status = payload.status
+    entry.updated_at = datetime.utcnow()
+    record_audit(
+        db,
+        action="chat.message_status",
+        entity_type="message",
+        entity_id=message_id,
+        actor=current_user,
+        details={"status": payload.status, "conversation_id": conversation_id, "reason": payload.reason},
+    )
+    db.commit()
+    db.refresh(entry)
+    return MessageStatusResponse(user_id=entry.user_id, status=entry.status, updated_at=entry.updated_at)
 
 
 @router.post("/conversations/{conversation_id}/read", status_code=status.HTTP_204_NO_CONTENT)
@@ -395,9 +520,26 @@ def mark_conversation_read(
         .filter(MessageRead.user_id == current_user.id)
         .all()
     }
+    status_rows = {
+        row[0]: row[1]
+        for row in db.query(MessageStatus.message_id, MessageStatus.status)
+        .filter(MessageStatus.user_id == current_user.id)
+        .all()
+    }
     for (message_id,) in unread:
         if message_id not in existing:
             db.add(MessageRead(message_id=message_id, user_id=current_user.id))
+        entry = (
+            db.query(MessageStatus)
+            .filter(MessageStatus.message_id == message_id, MessageStatus.user_id == current_user.id)
+            .first()
+        )
+        if entry is None:
+            entry = MessageStatus(message_id=message_id, user_id=current_user.id)
+            db.add(entry)
+        if entry.status != "read":
+            entry.status = "read"
+            entry.updated_at = datetime.utcnow()
     db.commit()
 
 

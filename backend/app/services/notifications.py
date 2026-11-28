@@ -21,6 +21,8 @@ EVENTS: dict[str, dict] = {
     "lead.updated": {"label": "Lead updated", "severity": "info"},
     "lead.converted": {"label": "Lead converted", "severity": "success"},
     "lead.status_reversed": {"label": "Lead status reversed", "severity": "warning"},
+    "chat.message": {"label": "New secure chat message", "severity": "info"},
+    "chat.group_created": {"label": "Added to a group chat", "severity": "info"},
     "deal.created": {"label": "New opportunity", "severity": "info"},
     "deal.won": {"label": "Deal won", "severity": "success"},
     "deal.lost": {"label": "Deal lost", "severity": "warning"},

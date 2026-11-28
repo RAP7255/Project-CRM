@@ -305,6 +305,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (isPublic) return <>{children}</>;
 
   const nav = NAV.filter((item) => !item.roles || (user && item.roles.includes(user.role)));
+  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/mail"];
+  const superadminBlocked = user?.role === "it_admin" && businessPaths.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  );
 
   return (
     <div className="min-h-screen bg-[#f7f8fc] text-slate-900">
@@ -444,7 +448,19 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
           </header>
-          <main>{children}</main>
+          <main>
+            {superadminBlocked ? (
+              <div className="p-5 md:p-8">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
+                  <h1 className="text-xl font-bold text-amber-900">Customer data is restricted</h1>
+                  <p className="mt-2 text-sm text-amber-800">
+                    Superadmin accounts manage accounts, logs, and monitoring only. They cannot open or create leads, deals, or other customer records.
+                  </p>
+                  <Link href="/dashboard" className="primary-button mt-5 inline-block">Back to monitoring dashboard</Link>
+                </div>
+              </div>
+            ) : children}
+          </main>
         </div>
       </div>
 

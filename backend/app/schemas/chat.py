@@ -36,13 +36,16 @@ class WrappedKey(BaseModel):
 
 
 class ConversationCreate(SanitizedModel):
-    member_id: int
-    wrapped_keys: list[WrappedKey] = Field(min_length=1, max_length=10)
+    member_id: int | None = None
+    member_ids: list[int] | None = Field(default=None, max_length=10)
+    name: str | None = Field(default=None, max_length=120)
+    wrapped_keys: list[WrappedKey] = Field(min_length=1, max_length=12)
 
 
 class ConversationSummary(BaseModel):
     id: int
     type: str
+    name: str | None = None
     member_ids: list[int]
     member_names: list[str]
     last_message_at: datetime | None = None
@@ -60,6 +63,17 @@ class MessageCreate(SanitizedModel):
     iv: str = Field(min_length=8, max_length=64)
 
 
+class MessageStatusResponse(BaseModel):
+    user_id: int
+    status: str
+    updated_at: datetime
+
+
+class MessageStatusUpdate(SanitizedModel):
+    status: str = Field(pattern="^(delivered|read|failed)$")
+    reason: str | None = Field(default=None, max_length=255)
+
+
 class MessageResponse(BaseModel):
     id: int
     conversation_id: int
@@ -69,6 +83,7 @@ class MessageResponse(BaseModel):
     iv: str
     created_at: datetime
     read_by: list[int] = []
+    statuses: list[MessageStatusResponse] = []
 
 
 class MessageList(BaseModel):
