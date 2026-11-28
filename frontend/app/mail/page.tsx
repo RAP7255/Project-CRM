@@ -110,10 +110,18 @@ export default function MailPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold">Compose</h2>
           <form onSubmit={send} className="mt-4 space-y-3">
-            <input value={recipient} onChange={(event) => setRecipient(event.target.value)} type="email" className="input" placeholder="Client email, e.g. ada@example.com" aria-label="Client email" required />
-            <input value={subject} onChange={(event) => setSubject(event.target.value)} className="input" placeholder="Subject, e.g. Proposal for the rollout" aria-label="Subject" required />
-            <input value={leadId} onChange={(event) => setLeadId(event.target.value)} className="input" placeholder="Lead ID (optional), e.g. 12" aria-label="Lead ID" />
-            <textarea value={body} onChange={(event) => setBody(event.target.value)} className="input min-h-40 resize-none" placeholder="Write your message…" aria-label="Message body" required />
+            <label className="field-label">Client email
+              <input value={recipient} onChange={(event) => setRecipient(event.target.value)} type="email" className="input" placeholder="Client email, e.g. ada@example.com" required />
+            </label>
+            <label className="field-label">Subject
+              <input value={subject} onChange={(event) => setSubject(event.target.value)} className="input" placeholder="Subject, e.g. Proposal for the rollout" required />
+            </label>
+            <label className="field-label">Lead ID (optional)
+              <input value={leadId} onChange={(event) => setLeadId(event.target.value)} className="input" placeholder="Lead ID (optional), e.g. 12" />
+            </label>
+            <label className="field-label">Message body
+              <textarea value={body} onChange={(event) => setBody(event.target.value)} className="input min-h-40 resize-none" placeholder="Write your message…" required />
+            </label>
             <button className="primary-button w-full" disabled={busy}>{busy ? "Sending…" : "Send email"}</button>
           </form>
           <button disabled className="mt-3 w-full cursor-not-allowed rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-400">WhatsApp · coming soon</button>

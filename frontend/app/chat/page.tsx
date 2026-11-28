@@ -196,14 +196,16 @@ export default function ChatPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <h2 className="font-semibold">New conversation</h2>
               <form onSubmit={startConversation} className="mt-3 space-y-2">
-                <select value={contactId} onChange={(event) => setContactId(event.target.value)} className="input bg-white" aria-label="Choose a colleague">
-                  <option value="">Choose a colleague…</option>
-                  {contacts.map((contact) => (
-                    <option key={contact.id} value={contact.id} disabled={!contact.has_chat_key}>
-                      {contact.full_name} · {contact.role_label ?? contact.role}{contact.has_chat_key ? "" : " (key not ready)"}
-                    </option>
-                  ))}
-                </select>
+                <label className="field-label">Choose a colleague
+                  <select value={contactId} onChange={(event) => setContactId(event.target.value)} className="input bg-white">
+                    <option value="">Choose a colleague…</option>
+                    {contacts.map((contact) => (
+                      <option key={contact.id} value={contact.id} disabled={!contact.has_chat_key}>
+                        {contact.full_name} · {contact.role_label ?? contact.role}{contact.has_chat_key ? "" : " (key not ready)"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <button className="primary-button w-full" disabled={!contactId}>Start secure chat</button>
               </form>
             </section>
@@ -253,7 +255,9 @@ export default function ChatPage() {
             </div>
             {activeId !== null && (
               <form onSubmit={send} className="flex gap-2 border-t border-slate-100 p-3">
-                <input value={draft} onChange={(event) => setDraft(event.target.value)} className="input" placeholder="Type an encrypted message…" aria-label="Message" />
+                <label className="field-label flex-1">Message
+                  <input value={draft} onChange={(event) => setDraft(event.target.value)} className="input" placeholder="Type an encrypted message…" />
+                </label>
                 <button className="primary-button" disabled={!draft.trim()}>Send</button>
               </form>
             )}

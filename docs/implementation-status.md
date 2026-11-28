@@ -25,6 +25,7 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 - Backend `SanitizedModel` normalises Unicode, strips control characters, trims strings, and rejects script-like markup on all create/update request schemas.
 - Frontend `zod` schemas for auth, lead, activity, user, invite, team, territory, and invitation acceptance with a shared `validateOrReport` helper.
 - Placeholders and examples added to form fields, including employee ID (`AGT-2026-00001`), email, phone, subjects, and outcomes.
+- Visible labels added to every form control; compact search/filter controls use accessible `aria-label` text. Verified with an automated label scan (0 unlabelled controls).
 
 **Verification:** 22/22 backend tests and 47/47 live API checks passed, including a rejected `<script>` payload and valid form submissions.
 

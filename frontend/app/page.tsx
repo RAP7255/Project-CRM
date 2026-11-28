@@ -183,15 +183,21 @@ export default function Home() {
             <p className="mt-1 text-sm text-slate-500">Move people from first touch to conversion.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or email" className="input" aria-label="Search leads" />
-            <select value={filter} onChange={(event) => setFilter(event.target.value as Status | "all")} className="input bg-white" aria-label="Filter by status">
-              <option value="all">All statuses</option>
-              {statuses.map((item) => <option key={item} value={item}>{names[item]}</option>)}
-            </select>
-            <select value={activeView} onChange={(event) => applyView(event.target.value)} className="input bg-white" aria-label="Saved views">
-              <option value="">Saved views</option>
-              {views.map((view) => <option key={view.name} value={view.name}>{view.name}</option>)}
-            </select>
+            <label className="field-label">Search leads
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or email" className="input" />
+            </label>
+            <label className="field-label">Status filter
+              <select value={filter} onChange={(event) => setFilter(event.target.value as Status | "all")} className="input bg-white">
+                <option value="all">All statuses</option>
+                {statuses.map((item) => <option key={item} value={item}>{names[item]}</option>)}
+              </select>
+            </label>
+            <label className="field-label">Saved views
+              <select value={activeView} onChange={(event) => applyView(event.target.value)} className="input bg-white">
+                <option value="">Saved views</option>
+                {views.map((view) => <option key={view.name} value={view.name}>{view.name}</option>)}
+              </select>
+            </label>
             <button type="button" onClick={saveView} className="soft-button">Save view</button>
             {activeView && <button type="button" onClick={deleteView} className="soft-button text-rose-600" aria-label={`Delete ${activeView}`}>Delete</button>}
           </div>
@@ -258,13 +264,25 @@ export default function Home() {
             </div>
             <form onSubmit={createLead} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <input name="first_name" className="input" placeholder="First name" required />
-                <input name="last_name" className="input" placeholder="Last name" required />
+                <label className="field-label">First name
+                  <input name="first_name" className="input" placeholder="First name" required />
+                </label>
+                <label className="field-label">Last name
+                  <input name="last_name" className="input" placeholder="Last name" required />
+                </label>
               </div>
-              <input name="email" type="email" className="input" placeholder="Email, e.g. ada@example.com" />
-              <input name="phone" className="input" placeholder="Phone, e.g. +91 98765 43210" />
-              <input name="source" className="input" placeholder="Source (e.g. Referral)" />
-              <textarea name="notes" className="input min-h-24 resize-none" placeholder="Notes, e.g. Referred by existing customer" />
+              <label className="field-label">Email
+                <input name="email" type="email" className="input" placeholder="Email, e.g. ada@example.com" />
+              </label>
+              <label className="field-label">Phone
+                <input name="phone" className="input" placeholder="Phone, e.g. +91 98765 43210" />
+              </label>
+              <label className="field-label">Source
+                <input name="source" className="input" placeholder="Source (e.g. Referral)" />
+              </label>
+              <label className="field-label">Notes
+                <textarea name="notes" className="input min-h-24 resize-none" placeholder="Notes, e.g. Referred by existing customer" />
+              </label>
               <button className="primary-button w-full">Create lead</button>
             </form>
           </div>

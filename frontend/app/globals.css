@@ -15,6 +15,8 @@ body {
 
 .input { width: 100%; border: 1px solid #e2e8f0; border-radius: .75rem; padding: .7rem .8rem; font-size: .875rem; outline: none; }
 .input:focus { border-color: #818cf8; box-shadow: 0 0 0 3px rgb(199 210 254 / .6); }
+.field-label { display: block; font-size: .75rem; font-weight: 600; color: #475569; }
+.field-label > input, .field-label > select, .field-label > textarea { margin-top: .35rem; }
 .primary-button { border-radius: .75rem; background: #4f46e5; padding: .65rem 1rem; font-size: .875rem; font-weight: 600; color: white; box-shadow: 0 1px 2px rgb(79 70 229 / .25); }
 .primary-button:hover { background: #4338ca; }
 .soft-button { border: 1px solid #e2e8f0; border-radius: .75rem; padding: .6rem .85rem; font-size: .875rem; font-weight: 500; }

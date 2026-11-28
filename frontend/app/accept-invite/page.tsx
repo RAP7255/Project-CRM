@@ -76,9 +76,15 @@ export default function AcceptInvitePage() {
         <p className="mt-2 text-sm text-slate-500">Choose a password to activate your invitation. The link expires automatically and can only be used once.</p>
         {error && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
         <form onSubmit={accept} className="mt-5 space-y-3">
-          <input name="full_name" className="input" placeholder="Full name (optional)" />
-          <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
-          <input name="confirm_password" type="password" minLength={8} className="input" placeholder="Confirm password" required />
+          <label className="field-label">Full name (optional)
+            <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" />
+          </label>
+          <label className="field-label">Password
+            <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
+          </label>
+          <label className="field-label">Confirm password
+            <input name="confirm_password" type="password" minLength={8} className="input" placeholder="Confirm password" required />
+          </label>
           <button className="primary-button w-full" disabled={busy || !token}>{busy ? "Activating…" : "Activate account"}</button>
         </form>
         <p className="mt-4 text-center text-xs text-slate-500">

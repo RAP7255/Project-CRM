@@ -506,9 +506,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             {authError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{authError}</p>}
             <form onSubmit={submitAuth} className="space-y-3">
-              {authMode === "register" && <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />}
-              <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
-              <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
+              {authMode === "register" && (
+                <label className="field-label">Full name
+                  <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
+                </label>
+              )}
+              <label className="field-label">Work email
+                <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
+              </label>
+              <label className="field-label">Password
+                <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
+              </label>
               <button className="primary-button w-full">{authMode === "login" ? "Sign in" : "Create account"}</button>
             </form>
             <button

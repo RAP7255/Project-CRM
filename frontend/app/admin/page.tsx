@@ -445,7 +445,9 @@ export default function AdminPage() {
               <h2 className="font-semibold">Users</h2>
               <p className="mt-1 text-sm text-slate-500">{users.length} accounts · {users.filter((user) => !user.is_active).length} deactivated</p>
             </div>
-            <input value={search} onChange={(event) => setSearch(event.target.value)} className="input max-w-xs" placeholder="Search name, email, or role" aria-label="Search users" />
+            <label className="field-label">Search users
+              <input value={search} onChange={(event) => setSearch(event.target.value)} className="input max-w-xs" placeholder="Search name, email, employee ID, or role" />
+            </label>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1000px] text-left text-sm">
@@ -508,25 +510,37 @@ export default function AdminPage() {
             <h2 className="font-semibold">Invite a teammate</h2>
             <p className="mt-1 text-sm text-slate-500">The invite link is shown once. Share it over a secure channel.</p>
             <form onSubmit={createInvite} className="mt-4 space-y-3">
-              <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
-              <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
-              <select name="role" className="input bg-white" defaultValue="sales_representative" aria-label="Role">
-                {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-              </select>
+              <label className="field-label">Full name
+                <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
+              </label>
+              <label className="field-label">Work email
+                <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
+              </label>
+              <label className="field-label">Role
+                <select name="role" className="input bg-white" defaultValue="sales_representative">
+                  {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+                </select>
+              </label>
               <div className="grid grid-cols-2 gap-3">
-                <select name="team_id" className="input bg-white" aria-label="Team">
-                  <option value="">No team</option>
-                  {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-                </select>
-                <select name="manager_id" className="input bg-white" aria-label="Manager">
-                  <option value="">No manager</option>
-                  {users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
-                </select>
+                <label className="field-label">Team
+                  <select name="team_id" className="input bg-white">
+                    <option value="">No team</option>
+                    {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+                  </select>
+                </label>
+                <label className="field-label">Manager
+                  <select name="manager_id" className="input bg-white">
+                    <option value="">No manager</option>
+                    {users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
+                  </select>
+                </label>
               </div>
-              <select name="territory_id" className="input bg-white" aria-label="Territory">
-                <option value="">No territory</option>
-                {territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}
-              </select>
+              <label className="field-label">Territory
+                <select name="territory_id" className="input bg-white">
+                  <option value="">No territory</option>
+                  {territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}
+                </select>
+              </label>
               <button className="primary-button w-full">Create invitation</button>
             </form>
             {inviteLink && (
@@ -574,13 +588,21 @@ export default function AdminPage() {
             <h2 className="font-semibold">Teams</h2>
             <p className="mt-1 text-sm text-slate-500">Managers see their team&apos;s records. Everyone else sees their own.</p>
             <form onSubmit={createTeam} className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input name="name" className="input" placeholder="Team name" required />
-              <input name="department" className="input" placeholder="Department" />
-              <select name="manager_id" className="input bg-white" aria-label="Team manager">
-                <option value="">No manager</option>
-                {users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
-              </select>
-              <input name="description" className="input" placeholder="Description" />
+              <label className="field-label">Team name
+                <input name="name" className="input" placeholder="Team name" required />
+              </label>
+              <label className="field-label">Department
+                <input name="department" className="input" placeholder="Department" />
+              </label>
+              <label className="field-label">Team manager
+                <select name="manager_id" className="input bg-white">
+                  <option value="">No manager</option>
+                  {users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
+                </select>
+              </label>
+              <label className="field-label">Description
+                <input name="description" className="input" placeholder="Description" />
+              </label>
               <button className="primary-button sm:col-span-2">Create team</button>
             </form>
             <ul className="mt-5 divide-y divide-slate-100">
@@ -599,9 +621,15 @@ export default function AdminPage() {
             <h2 className="font-semibold">Territories</h2>
             <p className="mt-1 text-sm text-slate-500">Assign territories for reporting and coverage.</p>
             <form onSubmit={createTerritory} className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input name="name" className="input" placeholder="Territory name" required />
-              <input name="region" className="input" placeholder="Region" />
-              <input name="description" className="input sm:col-span-2" placeholder="Description" />
+              <label className="field-label">Territory name
+                <input name="name" className="input" placeholder="Territory name" required />
+              </label>
+              <label className="field-label">Region
+                <input name="region" className="input" placeholder="Region" />
+              </label>
+              <label className="field-label sm:col-span-2">Description
+                <input name="description" className="input" placeholder="Description" />
+              </label>
               <button className="primary-button sm:col-span-2">Create territory</button>
             </form>
             <ul className="mt-5 divide-y divide-slate-100">
@@ -626,9 +654,15 @@ export default function AdminPage() {
               <h2 className="font-semibold">Audit log</h2>
               <p className="mt-1 text-sm text-slate-500">Every permission, ownership, and authentication change is recorded.</p>
             </div>
-            <input value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="input max-w-44" placeholder="Action filter" aria-label="Filter by action" />
-            <input value={auditEntity} onChange={(event) => setAuditEntity(event.target.value)} className="input max-w-44" placeholder="Entity filter" aria-label="Filter by entity type" />
-            <input value={auditRequest} onChange={(event) => setAuditRequest(event.target.value)} className="input max-w-44" placeholder="Request ID" aria-label="Filter by request ID" />
+            <label className="field-label">Action
+              <input value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="input max-w-44" placeholder="Action filter" />
+            </label>
+            <label className="field-label">Entity type
+              <input value={auditEntity} onChange={(event) => setAuditEntity(event.target.value)} className="input max-w-44" placeholder="Entity filter" />
+            </label>
+            <label className="field-label">Request ID
+              <input value={auditRequest} onChange={(event) => setAuditRequest(event.target.value)} className="input max-w-44" placeholder="Request ID" />
+            </label>
             <button onClick={() => void refreshAudit()} className="soft-button">Apply</button>
           </div>
           <AuditTable entries={audit} />
@@ -647,35 +681,75 @@ export default function AdminPage() {
             </div>
             {userModal.kind === "create" && (
               <form onSubmit={createUser} className="grid gap-3 sm:grid-cols-2">
-                <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
-                <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
-                <input name="password" type="password" minLength={8} className="input" placeholder="Temporary password (8+ characters)" required />
-                <select name="role" className="input bg-white" defaultValue="sales_representative" aria-label="Role">
-                  {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-                </select>
-                <select name="team_id" className="input bg-white" aria-label="Team"><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
-                <select name="manager_id" className="input bg-white" aria-label="Manager"><option value="">No manager</option>{users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
-                <select name="territory_id" className="input bg-white" aria-label="Territory"><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
-                <input name="job_title" className="input" placeholder="Job title" />
-                <input name="phone" className="input" placeholder="Phone" />
-                <input name="employee_id" className="input" placeholder="Employee ID (auto) e.g. AGT-2026-00001" />
-                <input name="hire_date" type="date" className="input" aria-label="Hire date" />
+                <label className="field-label">Full name
+                  <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
+                </label>
+                <label className="field-label">Work email
+                  <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
+                </label>
+                <label className="field-label">Temporary password
+                  <input name="password" type="password" minLength={8} className="input" placeholder="Temporary password (8+ characters)" required />
+                </label>
+                <label className="field-label">Role
+                  <select name="role" className="input bg-white" defaultValue="sales_representative">
+                    {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+                  </select>
+                </label>
+                <label className="field-label">Team
+                  <select name="team_id" className="input bg-white"><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
+                </label>
+                <label className="field-label">Manager
+                  <select name="manager_id" className="input bg-white"><option value="">No manager</option>{users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
+                </label>
+                <label className="field-label">Territory
+                  <select name="territory_id" className="input bg-white"><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
+                </label>
+                <label className="field-label">Job title
+                  <input name="job_title" className="input" placeholder="Job title" />
+                </label>
+                <label className="field-label">Phone
+                  <input name="phone" className="input" placeholder="Phone" />
+                </label>
+                <label className="field-label">Employee ID
+                  <input name="employee_id" className="input" placeholder="Employee ID (auto) e.g. AGT-2026-00001" />
+                </label>
+                <label className="field-label">Hire date
+                  <input name="hire_date" type="date" className="input" />
+                </label>
                 <button className="primary-button sm:col-span-2">Create user</button>
               </form>
             )}
             {userModal.kind === "edit" && (
               <form onSubmit={(event) => void updateUser(event, userModal.user)} className="grid gap-3 sm:grid-cols-2">
-                <input name="full_name" className="input" defaultValue={userModal.user.full_name} placeholder="Full name, e.g. Ada Lovelace" required />
-                <select name="role" className="input bg-white" defaultValue={userModal.user.role} aria-label="Role">
-                  {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
-                </select>
-                <select name="team_id" className="input bg-white" defaultValue={userModal.user.team_id ?? ""} aria-label="Team"><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
-                <select name="manager_id" className="input bg-white" defaultValue={userModal.user.manager_id ?? ""} aria-label="Manager"><option value="">No manager</option>{users.filter((user) => user.is_active && user.id !== userModal.user.id).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
-                <select name="territory_id" className="input bg-white" defaultValue={userModal.user.territory_id ?? ""} aria-label="Territory"><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
-                <input name="job_title" className="input" defaultValue={userModal.user.job_title ?? ""} placeholder="Job title" />
-                <input name="phone" className="input" defaultValue={userModal.user.phone ?? ""} placeholder="Phone" />
-                <input name="employee_id" className="input" defaultValue={userModal.user.employee_id ?? ""} placeholder="Employee ID" />
-                <input name="hire_date" type="date" className="input" defaultValue={userModal.user.hire_date ?? ""} aria-label="Hire date" />
+                <label className="field-label">Full name
+                  <input name="full_name" className="input" defaultValue={userModal.user.full_name} placeholder="Full name, e.g. Ada Lovelace" required />
+                </label>
+                <label className="field-label">Role
+                  <select name="role" className="input bg-white" defaultValue={userModal.user.role}>
+                    {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+                  </select>
+                </label>
+                <label className="field-label">Team
+                  <select name="team_id" className="input bg-white" defaultValue={userModal.user.team_id ?? ""}><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
+                </label>
+                <label className="field-label">Manager
+                  <select name="manager_id" className="input bg-white" defaultValue={userModal.user.manager_id ?? ""}><option value="">No manager</option>{users.filter((user) => user.is_active && user.id !== userModal.user.id).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
+                </label>
+                <label className="field-label">Territory
+                  <select name="territory_id" className="input bg-white" defaultValue={userModal.user.territory_id ?? ""}><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
+                </label>
+                <label className="field-label">Job title
+                  <input name="job_title" className="input" defaultValue={userModal.user.job_title ?? ""} placeholder="Job title" />
+                </label>
+                <label className="field-label">Phone
+                  <input name="phone" className="input" defaultValue={userModal.user.phone ?? ""} placeholder="Phone" />
+                </label>
+                <label className="field-label">Employee ID
+                  <input name="employee_id" className="input" defaultValue={userModal.user.employee_id ?? ""} placeholder="Employee ID" />
+                </label>
+                <label className="field-label">Hire date
+                  <input name="hire_date" type="date" className="input" defaultValue={userModal.user.hire_date ?? ""} />
+                </label>
                 <button className="primary-button sm:col-span-2">Save changes</button>
               </form>
             )}

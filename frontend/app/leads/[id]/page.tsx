@@ -264,24 +264,44 @@ export default function LeadDetailPage() {
               <h2 className="font-semibold">Log interaction</h2>
               <form onSubmit={addEntry} className="mt-3 space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
-                  <select name="type" className="input bg-white" defaultValue="call" aria-label="Interaction type">
-                    {TYPES.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}
-                  </select>
-                  <select name="visibility" className="input bg-white" defaultValue="shared" aria-label="Visibility">
-                    <option value="shared">Shared</option>
-                    <option value="private">Private (author only)</option>
-                  </select>
+                  <label className="field-label">Interaction type
+                    <select name="type" className="input bg-white" defaultValue="call">
+                      {TYPES.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}
+                    </select>
+                  </label>
+                  <label className="field-label">Visibility
+                    <select name="visibility" className="input bg-white" defaultValue="shared">
+                      <option value="shared">Shared</option>
+                      <option value="private">Private (author only)</option>
+                    </select>
+                  </label>
                 </div>
-                <input name="subject" className="input" placeholder="Subject, e.g. Discovery call with Ada" required />
-                <textarea name="description" className="input min-h-20 resize-none" placeholder="What happened? e.g. Discussed rollout timeline and budget" />
-                <input name="outcome" className="input" placeholder="Outcome, e.g. Interested" />
-                <input name="pain_points" className="input" placeholder="Pain points" />
-                <input name="objections" className="input" placeholder="Objections" />
-                <input name="budget_signal" className="input" placeholder="Budget signal" />
-                <input name="decision_maker" className="input" placeholder="Decision maker" />
-                <input name="next_action" className="input" placeholder="Next action" />
-                <label className="block text-xs font-medium text-slate-500">Follow-up date
-                  <input name="follow_up_at" type="datetime-local" className="input mt-1" />
+                <label className="field-label">Subject
+                  <input name="subject" className="input" placeholder="Subject, e.g. Discovery call with Ada" required />
+                </label>
+                <label className="field-label">Description
+                  <textarea name="description" className="input min-h-20 resize-none" placeholder="What happened? e.g. Discussed rollout timeline and budget" />
+                </label>
+                <label className="field-label">Outcome
+                  <input name="outcome" className="input" placeholder="Outcome, e.g. Interested" />
+                </label>
+                <label className="field-label">Pain points
+                  <input name="pain_points" className="input" placeholder="Pain points, e.g. Manual reporting" />
+                </label>
+                <label className="field-label">Objections
+                  <input name="objections" className="input" placeholder="Objections, e.g. Budget for this quarter" />
+                </label>
+                <label className="field-label">Budget signal
+                  <input name="budget_signal" className="input" placeholder="Budget signal, e.g. ₹25 lakh" />
+                </label>
+                <label className="field-label">Decision maker
+                  <input name="decision_maker" className="input" placeholder="Decision maker, e.g. CFO" />
+                </label>
+                <label className="field-label">Next action
+                  <input name="next_action" className="input" placeholder="Next action, e.g. Send proposal" />
+                </label>
+                <label className="field-label">Follow-up date
+                  <input name="follow_up_at" type="datetime-local" className="input" />
                 </label>
                 <button className="primary-button w-full">Save interaction</button>
               </form>
