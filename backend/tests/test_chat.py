@@ -1,5 +1,6 @@
 import asyncio
 import os
+from datetime import datetime
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
@@ -20,7 +21,7 @@ from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models import AuditLog, Conversation, Message, MessageHidden, MessageStatus, Notification, Team, User
 from app.models.user import UserRole
-from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, MessageStatusUpdate, WrappedKey
+from app.schemas.chat import ChatKeyRegister, ConversationCreate, ConversationSummary, MessageCreate, MessageStatusUpdate, WrappedKey
 
 
 def setup_database():
@@ -96,6 +97,17 @@ def test_chat_stores_only_ciphertext_and_audits_metadata():
     assert audit.details["ciphertext_bytes"] == len("ENCRYPTED-CIPHERTEXT")
     assert "ENCRYPTED-CIPHERTEXT" not in str(audit.details)
     db.close()
+
+
+def test_chat_timestamps_serialise_as_utc_instants():
+    summary = ConversationSummary(
+        id=1,
+        type="direct",
+        member_ids=[1, 2],
+        member_names=["A", "B"],
+        last_message_at=datetime(2026, 12, 1, 7, 10, 17, 793970),
+    )
+    assert '"last_message_at":"2026-12-01T07:10:17.793Z"' in summary.model_dump_json()
 
 
 def test_message_status_tickers_and_chat_notifications():

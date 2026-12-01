@@ -1,8 +1,18 @@
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PlainSerializer
 
 from app.schemas.sanitized import SanitizedModel
+
+
+def _as_utc_iso(value: datetime) -> str:
+    """Emit chat timestamps as an absolute instant so clients render system-local time."""
+    aware = value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+    return aware.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+UtcTimestamp = Annotated[datetime, PlainSerializer(_as_utc_iso, return_type=str)]
 
 
 class ChatKeyRegister(SanitizedModel):
@@ -48,7 +58,7 @@ class ConversationSummary(BaseModel):
     name: str | None = None
     member_ids: list[int]
     member_names: list[str]
-    last_message_at: datetime | None = None
+    last_message_at: UtcTimestamp | None = None
     message_count: int = 0
     unread_count: int = 0
 
@@ -67,7 +77,7 @@ class MessageCreate(SanitizedModel):
 class MessageStatusResponse(BaseModel):
     user_id: int
     status: str
-    updated_at: datetime
+    updated_at: UtcTimestamp
 
 
 class MessageStatusUpdate(SanitizedModel):
@@ -84,8 +94,8 @@ class MessageResponse(BaseModel):
     ciphertext: str
     iv: str
     deleted_for_all: bool = False
-    deleted_at: datetime | None = None
-    created_at: datetime
+    deleted_at: UtcTimestamp | None = None
+    created_at: UtcTimestamp
     read_by: list[int] = []
     statuses: list[MessageStatusResponse] = []
 

@@ -56,6 +56,7 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 - Simplified, Teams-like chat layout: compact chat list, quiet message metadata, and no repeated security taglines.
 - Right-click or the `⋯` menu on any message offers **Message info**, **Delete for me**, and (for the sender) **Delete for everyone**; a WhatsApp-style info sheet lists each recipient with Sent/Delivered/Read/Failed and timestamps.
 - Live read receipts and delivery status updates are pushed over the chat WebSocket (`websockets` is now a declared backend dependency).
+- Chat timestamps are serialised as absolute UTC instants (`Z`) and rendered in the viewer's system time zone, so sent, delivered, and read times always match the device clock.
 - Named groups can include a single participant; the header shows the member count.
 - WhatsApp remains out of scope.
 
