@@ -19,6 +19,7 @@ class EmailDraftRequest(SanitizedModel):
 class EmailDraftResponse(BaseModel):
     subject: str
     body: str
+    source: str = "rules"
 
 
 class ConversationSummaryRequest(SanitizedModel):
@@ -28,3 +29,68 @@ class ConversationSummaryRequest(SanitizedModel):
 class ConversationSummaryResponse(BaseModel):
     summary: str
     next_actions: list[str]
+    source: str = "rules"
+
+
+class NextBestActionResponse(BaseModel):
+    lead_id: int
+    lead_name: str
+    action: str
+    channel: str
+    priority: str
+    reason: str
+    reasons: list[str] = []
+    suggested_due_at: str | None = None
+    status: str
+    days_since_activity: int | None = None
+    source: str = "rules"
+    provider: str | None = None
+    ai_note: str | None = None
+
+
+class DealRiskResponse(BaseModel):
+    opportunity_id: int
+    name: str
+    amount: float
+    stage: str
+    owner_name: str | None = None
+    risk_level: str
+    risk_score: int
+    reasons: list[str] = []
+    recommended_action: str
+    days_since_update: int
+    expected_close_date: str | None = None
+    link: str
+    source: str = "rules"
+    provider: str | None = None
+    ai_note: str | None = None
+
+
+class DealRiskList(BaseModel):
+    items: list[DealRiskResponse]
+    limit: int
+
+
+class TodayItem(BaseModel):
+    key: str
+    kind: str
+    title: str
+    detail: str
+    priority: str
+    link: str
+    due_at: str | None = None
+
+
+class TodayCounts(BaseModel):
+    overdue: int = 0
+    due_soon: int = 0
+    at_risk_deals: int = 0
+    leads_need_attention: int = 0
+
+
+class TodayResponse(BaseModel):
+    role: str
+    role_label: str
+    date: str
+    counts: TodayCounts
+    items: list[TodayItem]

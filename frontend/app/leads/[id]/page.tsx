@@ -52,6 +52,19 @@ type Activity = {
   created_at: string;
 };
 type Attachment = { id: number; activity_id: number; original_name: string; content_type: string | null; size_bytes: number; created_at: string };
+type NextAction = {
+  lead_id: number;
+  lead_name: string;
+  action: string;
+  channel: string;
+  priority: string;
+  reason: string;
+  reasons: string[];
+  suggested_due_at: string | null;
+  days_since_activity: number | null;
+  source: string;
+  ai_note: string | null;
+};
 
 const TYPES = ["call", "email", "meeting", "whatsapp", "demo", "task", "follow_up", "note"];
 type Status = "new" | "contacted" | "qualified" | "lost" | "converted";
@@ -71,6 +84,7 @@ export default function LeadDetailPage() {
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [attachments, setAttachments] = useState<Record<number, Attachment[]>>({});
+  const [nextAction, setNextAction] = useState<NextAction | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("Loading customer timeline…");
   const [showComposer, setShowComposer] = useState(false);
@@ -90,6 +104,11 @@ export default function LeadDetailPage() {
       setTimeline(timelineResult);
       setActivities(activityResult);
       setMessage("");
+      try {
+        setNextAction(await apiFetch<NextAction>(`/ai/leads/${leadId}/next-action`));
+      } catch {
+        setNextAction(null);
+      }
       const attachmentEntries = await Promise.all(
         activityResult.map(async (activity) => [activity.id, await apiFetch<Attachment[]>(`/activities/${activity.id}/attachments`)] as const),
       );
@@ -217,6 +236,34 @@ export default function LeadDetailPage() {
           <button onClick={() => setShowComposer((open) => !open)} className="primary-button">+ Log interaction</button>
         </div>
       </header>
+
+      {nextAction && (
+        <section className="mb-6 overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-indigo-100/70 bg-indigo-50/60 p-5">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Next best action</p>
+              <h2 className="mt-1 text-xl font-bold text-slate-900">{nextAction.action}</h2>
+              <p className="mt-1 text-sm text-slate-600">{nextAction.reason}</p>
+            </div>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${nextAction.priority === "high" ? "bg-rose-100 text-rose-700" : nextAction.priority === "medium" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
+              {nextAction.priority} priority
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+            <div className="space-y-1 text-sm text-slate-500">
+              <p>
+                {nextAction.channel === "none" ? "No channel needed" : `Suggested channel: ${nextAction.channel}`}
+                {nextAction.suggested_due_at ? ` · Due ${formatDate(nextAction.suggested_due_at, true)}` : ""}
+              </p>
+              {nextAction.ai_note && <p className="text-slate-600">{nextAction.ai_note}</p>}
+              {nextAction.days_since_activity !== null && <p className="text-xs text-slate-400">Last interaction {nextAction.days_since_activity} day(s) ago.</p>}
+            </div>
+            {nextAction.channel !== "none" && (
+              <button onClick={() => setShowComposer(true)} className="soft-button">Log follow-up</button>
+            )}
+          </div>
+        </section>
+      )}
 
       {error && <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 

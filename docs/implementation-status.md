@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (1 Dec 2026):** 29/29 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (1 Dec 2026):** 35/35 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -73,6 +73,20 @@ The API already returned 403 for every customer endpoint. A client-side guard wa
 - The portal-to-client email feature (compose page, lead-detail shortcut, SMTP sender, delivery history, `/mail` API) was removed at the product owner's request.
 - Migration `0014_remove_email` drops the `email_messages` table; the earlier `0011_email_messages` migration remains in history for databases that already applied it.
 - Contact and lead email addresses remain normal CRM fields. AI Assist can still draft email text, but nothing sends mail from the application.
+
+## Wave 5 — Today view and explainable AI insights ✅
+
+- New `/today` work queue for Managers and Sales Agents: overdue follow-ups, work due within 24 hours, leads without recent contact, and at-risk deals. Every item links back to the record.
+- `GET /ai/leads/{id}/next-action` returns one recommended action, channel, priority, due date, and the reasons behind it. The lead page shows this as a "Next best action" card with a one-click follow-up shortcut.
+- `GET /ai/deal-risks` and `GET /ai/opportunities/{id}/risk` flag stalled deals, passed close dates, missing next steps, low confidence, and missing values. The pipeline shows "At risk" / "Watch" badges with the reasons in the tooltip.
+- AI suggestions are rules-first, so they work with no model configured and remain explainable. An optional external model can add a short coaching note only.
+- Provider layer in `app/services/ai_provider.py` supports any OpenAI-compatible endpoint (`AI_PROVIDER=openai`) and Ollama (`AI_PROVIDER=ollama`). Failures silently fall back to the rules.
+- When a provider is configured, follow-up email drafts and conversation summaries use it; otherwise the existing deterministic text is returned.
+- Role scoping is unchanged: agents see their own records, managers see their team, private notes are never used for manager-facing insights, and Superadmin still has no customer access.
+
+**Migration:** none.
+
+**Verification:** 35/35 backend tests, frontend lint and production build, and a browser check of the Today queue and lead next-action card.
 
 ## Phase A — Secure multi-user administration ✅
 

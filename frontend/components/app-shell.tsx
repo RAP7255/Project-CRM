@@ -50,6 +50,7 @@ const SALES_ROLES = ["admin", "sales_manager", "sales_representative"];
 
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", glyph: "▦" },
+  { href: "/today", label: "Today", glyph: "☀", roles: SALES_ROLES },
   { href: "/", label: "Leads", glyph: "◉", roles: SALES_ROLES },
   { href: "/contacts", label: "Contacts", glyph: "○", roles: SALES_ROLES },
   { href: "/pipeline", label: "Pipeline", glyph: "◇", roles: SALES_ROLES },
@@ -304,7 +305,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (isPublic) return <>{children}</>;
 
   const nav = NAV.filter((item) => !item.roles || (user && item.roles.includes(user.role)));
-  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat"];
+  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/today"];
   const superadminBlocked = user?.role === "it_admin" && businessPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );

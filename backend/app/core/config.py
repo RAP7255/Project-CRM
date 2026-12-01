@@ -28,6 +28,12 @@ class Settings:
     attachment_dir: str = os.getenv("ATTACHMENT_DIR", "./uploads")
     attachment_max_mb: int = int(os.getenv("ATTACHMENT_MAX_MB", "10"))
     monthly_revenue_target: float = float(os.getenv("MONTHLY_REVENUE_TARGET", "1000000"))
+    # Optional external AI. The CRM works without a provider by using built-in rules.
+    ai_provider: str = os.getenv("AI_PROVIDER", "none")
+    ai_model: str = os.getenv("AI_MODEL", "")
+    ai_api_key: str = os.getenv("AI_API_KEY", "")
+    ai_base_url: str = os.getenv("AI_BASE_URL", "")
+    ai_timeout_seconds: int = int(os.getenv("AI_TIMEOUT_SECONDS", "20"))
     enable_scheduler: bool = os.getenv(
         "ENABLE_SCHEDULER", "false" if os.getenv("ENVIRONMENT", "development") == "testing" else "true"
     ).lower() == "true"

@@ -19,11 +19,14 @@ The project uses a Next.js frontend, FastAPI backend, PostgreSQL database, SQLAl
 
 ### AI assistance
 
+- A role-scoped **Today** queue: overdue follow-ups, work due soon, leads needing contact, and at-risk deals
+- Explainable next-best-action for every lead, with reasons, channel, priority, and due date
+- Deal-risk flags on the pipeline and in the work queue
 - Explainable lead scoring with hot/warm/cold classification
 - Follow-up email drafting
 - Conversation summaries and suggested next actions
 
-Current AI features are deterministic and do not send CRM records to an external LLM provider.
+Recommendations are rules-first and work without an external model. Set `AI_PROVIDER=openai` (any OpenAI-compatible endpoint) or `AI_PROVIDER=ollama` to let a model improve coaching notes, drafts, and summaries. If the provider fails, the CRM silently uses the built-in rules.
 
 ## Architecture
 
@@ -146,6 +149,7 @@ Open `http://localhost:3000` and register a sales representative account. For lo
 | --- | --- |
 | `/` | Leads: create, search, filter, and advance leads |
 | `/dashboard` | Live sales KPIs, reminders, and notifications |
+| `/today` | Role-scoped work queue with next actions and deal risks |
 | `/contacts` | Contacts and company records |
 | `/pipeline` | Opportunity Kanban board and deal creation |
 | `/activities` | Tasks, notes, calls, meetings, and follow-ups |
