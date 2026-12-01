@@ -59,8 +59,13 @@ class WrappedKeyResponse(BaseModel):
 
 
 class MessageCreate(SanitizedModel):
-    ciphertext: str = Field(min_length=1, max_length=100000)
+    ciphertext: str = Field(min_length=1, max_length=20_000_000)
     iv: str = Field(min_length=8, max_length=64)
+    kind: str = Field(default="text", pattern="^(text|file)$")
+
+
+class MessageDeletion(BaseModel):
+    scope: str = Field(pattern="^(me|everyone)$")
 
 
 class MessageStatusResponse(BaseModel):
@@ -79,8 +84,11 @@ class MessageResponse(BaseModel):
     conversation_id: int
     sender_id: int
     sender_name: str | None = None
+    kind: str = "text"
     ciphertext: str
     iv: str
+    deleted_for_all: bool = False
+    deleted_at: datetime | None = None
     created_at: datetime
     read_by: list[int] = []
     statuses: list[MessageStatusResponse] = []

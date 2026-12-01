@@ -42,11 +42,35 @@ export type EncryptedMessage = {
   conversation_id: number;
   sender_id: number;
   sender_name: string | null;
+  kind: "text" | "file";
   ciphertext: string;
   iv: string;
+  deleted_for_all: boolean;
+  deleted_at: string | null;
   created_at: string;
   statuses: MessageStatus[];
 };
+
+export type FilePayload = { name: string; type: string; size: number; data: string };
+
+export async function encryptFile(file: File, key: CryptoKey): Promise<{ ciphertext: string; iv: string }> {
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new Error("Could not read the file"));
+    reader.readAsDataURL(file);
+  });
+  return encryptText(JSON.stringify({ name: file.name, type: file.type, size: file.size, data } satisfies FilePayload), key);
+}
+
+export function parseFilePayload(text: string): FilePayload | null {
+  try {
+    const value = JSON.parse(text) as FilePayload;
+    return value && typeof value.name === "string" && typeof value.data === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";

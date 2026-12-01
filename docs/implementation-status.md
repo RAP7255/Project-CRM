@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (28 Nov 2026):** 31/31 backend tests, 76/76 live API checks, frontend lint and production build, Alembic head `0012_chat_statuses`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (1 Dec 2026):** 32/32 backend tests, 76/76 live API checks, frontend lint and production build, Alembic head `0013_chat_files`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -51,9 +51,12 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 - Message status tickers (Sent, Delivered, Read, Failed) with per-recipient timestamps; failed decryption is reported back to the sender.
 - Group chat creation with named groups and wrapped conversation keys for every member.
 - In-app notifications for new chat messages and group membership, without any message plaintext in the notification.
+- Message deletion: "Delete for me" hides a message only from the current user; "Delete for everyone" is sender-only and replaces the ciphertext with a tombstone.
+- Encrypted file/image messages (up to 8 MB) with inline image previews and download for any file type.
+- Simplified, Teams-like chat layout: compact chat list, quiet message metadata, and no repeated security taglines.
 - WhatsApp remains out of scope.
 
-**Migrations:** `0010_chat`, `0012_chat_statuses`.
+**Migrations:** `0010_chat`, `0012_chat_statuses`, `0013_chat_files`.
 
 **Verification:** 31/31 backend tests and 76/76 live API checks pass.
 

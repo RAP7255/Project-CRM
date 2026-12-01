@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from app.api.auth import get_onboarding  # noqa: F401 - keeps schema import order stable
 from app.api.chat import (
     create_conversation,
+    delete_message,
     list_conversations,
     list_messages,
     read_public_chat_key,
@@ -17,9 +18,9 @@ from app.api.chat import (
 )
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
-from app.models import AuditLog, Conversation, Message, MessageStatus, Notification, Team, User
+from app.models import AuditLog, Conversation, Message, MessageHidden, MessageStatus, Notification, Team, User
 from app.models.user import UserRole
-from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, MessageStatusUpdate, WrappedKey
+from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, MessageDeletion, MessageStatusUpdate, WrappedKey
 
 
 def setup_database():
@@ -188,6 +189,47 @@ def test_group_chat_creation_and_member_notifications():
             .filter(Notification.user_id == user.id, Notification.event == "chat.group_created")
             .first()
         ) is not None
+    db.close()
+
+
+def test_delete_for_me_and_everyone_and_file_messages():
+    db, superadmin, manager, agent = setup_database()
+    register(db, manager, "manager")
+    register(db, agent, "agent")
+    conversation = create_conversation(
+        ConversationCreate(
+            member_id=agent.id,
+            wrapped_keys=[
+                WrappedKey(user_id=manager.id, encrypted_key="wrapped-manager-" + "m" * 20),
+                WrappedKey(user_id=agent.id, encrypted_key="wrapped-agent-" + "a" * 20),
+            ],
+        ),
+        db,
+        manager,
+    )
+    file_message = asyncio.run(send_message(
+        conversation.id,
+        MessageCreate(kind="file", ciphertext="ENCRYPTED-FILE", iv="c" * 12),
+        db,
+        manager,
+    ))
+    assert file_message.kind == "file"
+    assert any(item.kind == "file" for item in list_messages(conversation.id, db, agent, limit=10, offset=0).items)
+
+    asyncio.run(delete_message(conversation.id, file_message.id, MessageDeletion(scope="me"), db, agent))
+    assert db.get(MessageHidden, (file_message.id, agent.id)) is not None
+    assert not any(item.id == file_message.id for item in list_messages(conversation.id, db, agent, limit=10, offset=0).items)
+    assert any(item.id == file_message.id for item in list_messages(conversation.id, db, manager, limit=10, offset=0).items)
+
+    with __import__("pytest").raises(HTTPException) as denied:
+        asyncio.run(delete_message(conversation.id, file_message.id, MessageDeletion(scope="everyone"), db, agent))
+    assert denied.value.status_code == 403
+
+    asyncio.run(delete_message(conversation.id, file_message.id, MessageDeletion(scope="everyone"), db, manager))
+    viewed = next(item for item in list_messages(conversation.id, db, manager, limit=10, offset=0).items if item.id == file_message.id)
+    assert viewed.deleted_for_all is True
+    assert viewed.ciphertext == ""
+    assert viewed.deleted_at is not None
     db.close()
 
 

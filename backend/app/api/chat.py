@@ -19,6 +19,7 @@ from app.models.chat import (
     ConversationKey,
     ConversationMember,
     Message,
+    MessageHidden,
     MessageRead,
     MessageStatus,
     UserChatKey,
@@ -31,6 +32,7 @@ from app.schemas.chat import (
     ConversationCreate,
     ConversationSummary,
     MessageCreate,
+    MessageDeletion,
     MessageList,
     MessageResponse,
     MessageStatusResponse,
@@ -355,15 +357,20 @@ def list_messages(
     offset: int = Query(0, ge=0),
 ):
     get_conversation(db, current_user, conversation_id)
-    rows = (
+    hidden = {
+        row[0]
+        for row in db.query(MessageHidden.message_id)
+        .filter(MessageHidden.user_id == current_user.id)
+        .all()
+    }
+    query = (
         db.query(Message, User.full_name)
         .join(User, User.id == Message.sender_id)
         .filter(Message.conversation_id == conversation_id)
-        .order_by(Message.created_at.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
     )
+    if hidden:
+        query = query.filter(~Message.id.in_(hidden))
+    rows = query.order_by(Message.created_at.desc()).offset(offset).limit(limit).all()
     read_ids = {
         item[0]
         for item in db.query(MessageRead.message_id)
@@ -378,8 +385,11 @@ def list_messages(
             conversation_id=message.conversation_id,
             sender_id=message.sender_id,
             sender_name=sender_name,
+            kind=message.kind,
             ciphertext=message.ciphertext,
             iv=message.iv,
+            deleted_for_all=message.deleted_for_all,
+            deleted_at=message.deleted_at,
             created_at=message.created_at,
             read_by=[current_user.id] if message.id in read_ids else [],
             statuses=status_map.get(message.id, []),
@@ -400,6 +410,7 @@ async def send_message(
     message = Message(
         conversation_id=conversation.id,
         sender_id=current_user.id,
+        kind=payload.kind,
         ciphertext=payload.ciphertext,
         iv=payload.iv,
     )
@@ -447,6 +458,7 @@ async def send_message(
         conversation_id=message.conversation_id,
         sender_id=message.sender_id,
         sender_name=current_user.full_name,
+        kind=message.kind,
         ciphertext=message.ciphertext,
         iv=message.iv,
         created_at=message.created_at,
@@ -458,6 +470,52 @@ async def send_message(
         {"type": "chat.message", "conversation_id": conversation_id, "message_id": message.id, "sender_id": current_user.id},
     )
     return response
+
+
+@router.delete("/conversations/{conversation_id}/messages/{message_id}", status_code=204)
+async def delete_message(
+    conversation_id: int,
+    message_id: int,
+    payload: MessageDeletion,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    get_conversation(db, current_user, conversation_id)
+    message = (
+        db.query(Message)
+        .filter(Message.id == message_id, Message.conversation_id == conversation_id)
+        .first()
+    )
+    if not message:
+        raise HTTPException(status_code=404, detail="Message not found")
+    if message.deleted_for_all:
+        return
+
+    if payload.scope == "me":
+        if not db.get(MessageHidden, (message_id, current_user.id)):
+            db.add(MessageHidden(message_id=message_id, user_id=current_user.id))
+    else:
+        if message.sender_id != current_user.id:
+            raise HTTPException(status_code=403, detail="Only the sender can delete a message for everyone")
+        message.deleted_for_all = True
+        message.deleted_at = datetime.utcnow()
+        message.ciphertext = ""
+        message.iv = ""
+
+    record_audit(
+        db,
+        action="chat.message_deleted",
+        entity_type="message",
+        entity_id=message_id,
+        actor=current_user,
+        details={"scope": payload.scope, "conversation_id": conversation_id},
+    )
+    db.commit()
+    if payload.scope == "everyone":
+        await broadcast(
+            conversation_id,
+            {"type": "chat.message_deleted", "conversation_id": conversation_id, "message_id": message_id},
+        )
 
 
 @router.post("/conversations/{conversation_id}/messages/{message_id}/status", response_model=MessageStatusResponse)
@@ -509,11 +567,20 @@ def mark_conversation_read(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     get_conversation(db, current_user, conversation_id)
-    unread = (
-        db.query(Message.id)
-        .filter(Message.conversation_id == conversation_id, Message.sender_id != current_user.id)
+    hidden = {
+        row[0]
+        for row in db.query(MessageHidden.message_id)
+        .filter(MessageHidden.user_id == current_user.id)
         .all()
+    }
+    unread_query = db.query(Message.id).filter(
+        Message.conversation_id == conversation_id,
+        Message.sender_id != current_user.id,
+        Message.deleted_for_all.is_(False),
     )
+    if hidden:
+        unread_query = unread_query.filter(~Message.id.in_(hidden))
+    unread = unread_query.all()
     existing = {
         row[0]
         for row in db.query(MessageRead.message_id)

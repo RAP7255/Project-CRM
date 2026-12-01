@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 
 from app.core.database import Base
 
@@ -55,8 +55,11 @@ class Message(Base):
     id = Column(Integer, primary_key=True)
     conversation_id = Column(Integer, ForeignKey("conversations.id"), nullable=False, index=True)
     sender_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    kind = Column(String(20), default="text", nullable=False)
     ciphertext = Column(Text, nullable=False)
     iv = Column(String(64), nullable=False)
+    deleted_for_all = Column(Boolean, default=False, nullable=False)
+    deleted_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
 
 
@@ -75,3 +78,10 @@ class MessageStatus(Base):
     user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
     status = Column(String(20), default="sent", nullable=False, index=True)
     updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class MessageHidden(Base):
+    __tablename__ = "message_hidden"
+
+    message_id = Column(Integer, ForeignKey("messages.id"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
