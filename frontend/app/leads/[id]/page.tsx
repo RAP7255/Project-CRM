@@ -215,7 +215,6 @@ export default function LeadDetailPage() {
             {["new", "contacted", "qualified", "lost", "converted"].map((status) => <option key={status} value={status}>{status}</option>)}
           </select>
           <button onClick={() => setShowComposer((open) => !open)} className="primary-button">+ Log interaction</button>
-          <Link href={`/mail?lead=${lead.id}`} className="soft-button">Email client</Link>
         </div>
       </header>
 

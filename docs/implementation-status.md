@@ -2,9 +2,9 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (1 Dec 2026):** 32/32 backend tests, 76/76 live API checks, frontend lint and production build, Alembic head `0013_chat_files`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (1 Dec 2026):** 29/29 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
 
-**Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), SMTP portal email, and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
+**Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
 ## Wave 0 — Three roles, employee IDs, audit, and status alerts ✅
 
@@ -66,19 +66,13 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 
 ### Superadmin customer-data guard
 
-The API already returned 403 for every customer endpoint. A client-side guard was added to the shared shell so a Superadmin opening a business URL (leads, contacts, pipeline, activities, reports, AI Assist, chat, or mail) sees an explicit restriction notice instead of the workspace UI.
+The API already returned 403 for every customer endpoint. A client-side guard was added to the shared shell so a Superadmin opening a business URL (leads, contacts, pipeline, activities, reports, AI Assist, or chat) sees an explicit restriction notice instead of the workspace UI.
 
-## Wave 4 — Client email from the portal ✅
+## Wave 4 — Client email (removed)
 
-- `/mail` compose page and lead-detail "Email client" shortcut; recipient is pre-filled from the linked lead.
-- SMTP mailbox provider (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`) behind an `EmailProvider` interface.
-- Delivery status, provider message ID, error text, and lead/opportunity links stored for future communication analysis. Failed deliveries are recorded, not raised.
-- Email history scoped to the sender (Agent) or visible team (Manager); Superadmin denied. WhatsApp is an explicit disabled stub.
-- Every send is audited with recipient, subject/body lengths, linked lead, employee ID, and status — never the body content.
-
-**Migration:** `0011_email_messages`.
-
-**Verification:** 29/29 backend tests and 65/65 live API checks pass. SMTP is unconfigured in the local test environment, so live sends correctly record `failed` status.
+- The portal-to-client email feature (compose page, lead-detail shortcut, SMTP sender, delivery history, `/mail` API) was removed at the product owner's request.
+- Migration `0014_remove_email` drops the `email_messages` table; the earlier `0011_email_messages` migration remains in history for databases that already applied it.
+- Contact and lead email addresses remain normal CRM fields. AI Assist can still draft email text, but nothing sends mail from the application.
 
 ## Phase A — Secure multi-user administration ✅
 

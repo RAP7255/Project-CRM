@@ -12,7 +12,6 @@ from app.models.chat import (
 )
 from app.models.company import Company
 from app.models.contact import Contact
-from app.models.email import EmailMessageRecord
 from app.models.employee_id import EmployeeIdSequence
 from app.models.invite import UserInvite
 from app.models.lead import Lead
@@ -33,7 +32,6 @@ __all__ = [
     "Conversation",
     "ConversationKey",
     "ConversationMember",
-    "EmailMessageRecord",
     "EmployeeIdSequence",
     "Lead",
     "Message",

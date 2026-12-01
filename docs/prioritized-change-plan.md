@@ -31,7 +31,7 @@
 | **P0** | 1 | Input sanitisation, Zod validation, placeholders/examples on every field | Amend A–E + UI |
 | **P1** | 2 | Top-right-only auth, time greeting, first-login tour, Info/FAQ | Amend D |
 | **P2** | 3 | E2E per-user-key chat (employee ID + client-held salt); metadata-only Superadmin logging | New migrations |
-| **P2** | 4 | Send client email from the portal via SMTP; WhatsApp-ready interface | New migrations |
+| **P2** | 4 | Client email from the portal (removed at product owner's request) | Dropped by migration `0014_remove_email` |
 | **P3** | 5 | Expanded AI assist + per-deal suggestions + model provider strategy | **Phase F — pending** |
 | **P3** | 6 | Production security and reliability | Phase G |
 
@@ -44,7 +44,7 @@
 ### 0.1 Enforce the three roles in code
 
 - Extend `app/core/access.py` with capability groups: `SYSTEM_ADMIN` (`it_admin`), `TEAM_MANAGER` (`admin`, `sales_manager`), `OWN_RECORDS_ONLY` (`sales_representative`).
-- Add a dependency `deny_business_data` to every `/leads`, `/opportunities`, `/activities`, `/timeline`, `/dashboard`, `/reports`, `/ai`, `/chat`, `/mail` endpoint so a Superadmin gets **403 even when calling the API directly**. Hiding menu items alone is not enough.
+- Add a dependency `deny_business_data` to every `/leads`, `/opportunities`, `/activities`, `/timeline`, `/dashboard`, `/reports`, `/ai`, `/chat` endpoint so a Superadmin gets **403 even when calling the API directly**. Hiding menu items alone is not enough.
 - Manager scope: `visible_owner_ids` returns self + assigned agents + same-team members. Private notes stay author-only — a Manager cannot read an agent's private notes.
 - Agent scope: self only.
 - Superadmin account management:
@@ -126,15 +126,9 @@
 
 ---
 
-## Wave 4 — Send client email from the portal via SMTP (P2) ✅ COMPLETE
+## Wave 4 — Client email from the portal (removed)
 
-- Compose emails from the dashboard and lead detail: to/cc/bcc, subject, body, template, attachments (reuse the validated attachment service), send-now/schedule.
-- **SMTP mailbox** is the first provider: env settings `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TLS`; TLS required; credentials never exposed to the frontend; send rate limiting and retry/backoff. Keep an `EmailProvider` interface so another provider can be added later.
-- Store sent messages with delivery status, owner, lead/opportunity link, and timestamps for future communication analytics. Unlike chat, this store is not E2E encrypted; access is limited to sender and their Manager under a documented policy.
-- Audit every send; notify the sender on delivery failure.
-- WhatsApp: disabled "Coming soon" action and interface stub only — no external calls now.
-- Migration `0010_email_messages`.
-- Tests: template rendering, SMTP failure handling, scoped access, audit entry.
+This wave was delivered and then removed at the product owner's request. The `/mail` page, lead-detail shortcut, SMTP sender, delivery history, and backend endpoints no longer exist. Migration `0014_remove_email` drops the `email_messages` table. Contact and lead email addresses remain normal CRM fields, and AI Assist can still draft email text without sending it.
 
 ---
 
