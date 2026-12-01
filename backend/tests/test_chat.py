@@ -20,7 +20,7 @@ from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models import AuditLog, Conversation, Message, MessageHidden, MessageStatus, Notification, Team, User
 from app.models.user import UserRole
-from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, MessageDeletion, MessageStatusUpdate, WrappedKey
+from app.schemas.chat import ChatKeyRegister, ConversationCreate, MessageCreate, MessageStatusUpdate, WrappedKey
 
 
 def setup_database():
@@ -120,22 +120,22 @@ def test_message_status_tickers_and_chat_notifications():
     assert {entry.user_id for entry in statuses} == {manager.id, agent.id}
     assert all(entry.status == "sent" for entry in statuses)
 
-    delivered = update_message_status(
+    delivered = asyncio.run(update_message_status(
         conversation.id,
         statuses[0].message_id,
         MessageStatusUpdate(status="delivered"),
         db,
         agent,
-    )
+    ))
     assert delivered.status == "delivered"
     assert delivered.updated_at is not None
-    read = update_message_status(
+    read = asyncio.run(update_message_status(
         conversation.id,
         statuses[0].message_id,
         MessageStatusUpdate(status="read"),
         db,
         agent,
-    )
+    ))
     assert read.status == "read"
 
     notification = (
@@ -189,6 +189,18 @@ def test_group_chat_creation_and_member_notifications():
             .filter(Notification.user_id == user.id, Notification.event == "chat.group_created")
             .first()
         ) is not None
+
+    solo_group = create_conversation(
+        ConversationCreate(
+            member_ids=[users[1].id],
+            name="Solo group",
+            wrapped_keys=[WrappedKey(user_id=user.id, encrypted_key="wrapped-" + "y" * 20) for user in users[:2]],
+        ),
+        db,
+        users[0],
+    )
+    assert solo_group.type == "group"
+    assert solo_group.name == "Solo group"
     db.close()
 
 
@@ -216,16 +228,25 @@ def test_delete_for_me_and_everyone_and_file_messages():
     assert file_message.kind == "file"
     assert any(item.kind == "file" for item in list_messages(conversation.id, db, agent, limit=10, offset=0).items)
 
-    asyncio.run(delete_message(conversation.id, file_message.id, MessageDeletion(scope="me"), db, agent))
+    failed = asyncio.run(update_message_status(
+        conversation.id,
+        file_message.id,
+        MessageStatusUpdate(status="failed", reason="Unable to decrypt"),
+        db,
+        manager,
+    ))
+    assert failed.status == "failed"
+
+    asyncio.run(delete_message(conversation.id, file_message.id, db, agent, scope="me"))
     assert db.get(MessageHidden, (file_message.id, agent.id)) is not None
     assert not any(item.id == file_message.id for item in list_messages(conversation.id, db, agent, limit=10, offset=0).items)
     assert any(item.id == file_message.id for item in list_messages(conversation.id, db, manager, limit=10, offset=0).items)
 
     with __import__("pytest").raises(HTTPException) as denied:
-        asyncio.run(delete_message(conversation.id, file_message.id, MessageDeletion(scope="everyone"), db, agent))
+        asyncio.run(delete_message(conversation.id, file_message.id, db, agent, scope="everyone"))
     assert denied.value.status_code == 403
 
-    asyncio.run(delete_message(conversation.id, file_message.id, MessageDeletion(scope="everyone"), db, manager))
+    asyncio.run(delete_message(conversation.id, file_message.id, db, manager, scope="everyone"))
     viewed = next(item for item in list_messages(conversation.id, db, manager, limit=10, offset=0).items if item.id == file_message.id)
     assert viewed.deleted_for_all is True
     assert viewed.ciphertext == ""

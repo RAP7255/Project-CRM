@@ -114,6 +114,10 @@ export async function ensureChatKeys(employeeId: string): Promise<void> {
   } catch {
     // First time on this device: create a key pair and register the public key.
   }
+  await registerChatKeys(employeeId);
+}
+
+export async function registerChatKeys(employeeId: string): Promise<void> {
   const salt = toBase64(crypto.getRandomValues(new Uint8Array(16)));
   const userKey = await deriveUserKey(employeeId, salt);
   const pair = await crypto.subtle.generateKey(

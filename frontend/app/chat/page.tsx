@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- chat images are in-memory data URLs, not optimisable assets */
 
-import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, type MouseEvent as ReactMouseEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { apiBase, apiFetch, authToken, initials } from "@/lib/api";
 import {
@@ -22,25 +22,126 @@ import {
 
 type Profile = { id: number; full_name: string; employee_id: string | null; role: string; role_label?: string | null };
 type DecryptedMessage = EncryptedMessage & { text: string; failed?: boolean };
+type MenuState = { messageId: number; x: number; y: number } | null;
+
+const STATUS_LABEL: Record<string, string> = {
+  sent: "Sent",
+  delivered: "Delivered",
+  read: "Read",
+  failed: "Failed",
+};
 
 function shortTime(value: string) {
   return new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-function ticker(message: DecryptedMessage, meId: number) {
-  if (message.deleted_for_all) return "";
-  if (message.sender_id !== meId) return shortTime(message.created_at);
+function longTime(value: string) {
+  return new Date(value).toLocaleString([], {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function outgoingStatus(message: DecryptedMessage, meId: number) {
+  if (message.failed) return "failed";
   const relevant = message.statuses.filter((entry) => entry.user_id !== meId);
-  const state = message.failed
-    ? "failed"
-    : relevant.some((entry) => entry.status === "read")
-      ? "read"
-      : relevant.some((entry) => entry.status === "delivered")
-        ? "delivered"
-        : "sent";
-  const mark = state === "failed" ? "!" : state === "sent" ? "✓" : "✓✓";
-  const stamp = relevant.find((entry) => entry.status === state)?.updated_at ?? message.created_at;
-  return `${mark} ${shortTime(stamp)}`;
+  if (relevant.some((entry) => entry.status === "read")) return "read";
+  if (relevant.some((entry) => entry.status === "delivered")) return "delivered";
+  if (relevant.some((entry) => entry.status === "failed")) return "failed";
+  return "sent";
+}
+
+function ticker(message: DecryptedMessage, meId: number) {
+  if (message.deleted_for_all) return shortTime(message.created_at);
+  if (message.sender_id !== meId) return shortTime(message.created_at);
+  const state = outgoingStatus(message, meId);
+  const stamp =
+    message.statuses.find((entry) => entry.user_id !== meId && entry.status === state)?.updated_at ??
+    message.created_at;
+  return shortTime(stamp);
+}
+
+function PaperclipIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48" />
+    </svg>
+  );
+}
+
+function CheckIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="m5 12 5 5L20 7" />
+    </svg>
+  );
+}
+
+function DoubleCheckIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="m1 12 5 5L16 7" />
+      <path d="m9 15 2 2L21 7" />
+    </svg>
+  );
+}
+
+function InfoIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5" />
+      <path d="M12 8h.01" />
+    </svg>
+  );
+}
+
+function MoreIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+      <circle cx="5" cy="12" r="1.7" />
+      <circle cx="12" cy="12" r="1.7" />
+      <circle cx="19" cy="12" r="1.7" />
+    </svg>
+  );
+}
+
+function CloseIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+function SendIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="m22 2-7 20-4-9-9-4Z" />
+      <path d="M22 2 11 13" />
+    </svg>
+  );
+}
+
+function DownloadIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <path d="M7 10l5 5 5-5" />
+      <path d="M12 15V3" />
+    </svg>
+  );
+}
+
+function StatusMark({ status, className = "" }: { status: string; className?: string }) {
+  if (status === "failed") return <span className={`text-sm font-bold leading-none text-rose-400 ${className}`}>!</span>;
+  if (status === "read") return <DoubleCheckIcon className={`h-3.5 w-3.5 text-sky-400 ${className}`} />;
+  if (status === "delivered") return <DoubleCheckIcon className={`h-3.5 w-3.5 ${className}`} />;
+  return <CheckIcon className={`h-3.5 w-3.5 ${className}`} />;
 }
 
 export default function ChatPage() {
@@ -55,11 +156,15 @@ export default function ChatPage() {
   const [groupName, setGroupName] = useState("");
   const [contactId, setContactId] = useState("");
   const [memberIds, setMemberIds] = useState<number[]>([]);
-  const [menuId, setMenuId] = useState<number | null>(null);
+  const [menu, setMenu] = useState<MenuState>(null);
+  const [infoId, setInfoId] = useState<number | null>(null);
+  const [sending, setSending] = useState(false);
+  const [keyMismatch, setKeyMismatch] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const privateKeyRef = useRef<CryptoKey | null>(null);
   const conversationKeyRef = useRef<CryptoKey | null>(null);
+  const activeIdRef = useRef<number | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -68,6 +173,10 @@ export default function ChatPage() {
     setConversations(items);
     return items;
   }, []);
+
+  useEffect(() => {
+    activeIdRef.current = activeId;
+  }, [activeId]);
 
   useEffect(() => {
     let disposed = false;
@@ -82,7 +191,12 @@ export default function ChatPage() {
         setMe(profile);
         await ensureChatKeys(profile.employee_id ?? "");
         if (disposed) return;
-        privateKeyRef.current = await loadPrivateKey(profile.employee_id ?? "");
+        try {
+          privateKeyRef.current = await loadPrivateKey(profile.employee_id ?? "");
+        } catch {
+          privateKeyRef.current = null;
+          setKeyMismatch(true);
+        }
         const [contactList, conversationList] = await Promise.all([
           apiFetch<ChatContact[]>("/chat/contacts"),
           loadConversations(),
@@ -93,64 +207,55 @@ export default function ChatPage() {
         const target = conversationList.find((item) => item.id === requested) ?? conversationList[0];
         if (target) setActiveId(target.id);
       } catch (reason) {
-        if (!disposed) setError(reason instanceof Error ? reason.message : "Could not open chat.");
+        if (!disposed) {
+          setError(
+            reason instanceof Error
+              ? `${reason.message} Reload once in this browser to finish setting up chat.`
+              : "Could not open chat.",
+          );
+        }
       } finally {
         if (!disposed) setLoading(false);
       }
     }
     void boot();
-    return () => { disposed = true; };
+    return () => {
+      disposed = true;
+    };
   }, [loadConversations]);
 
-  async function setStatus(conversationId: number, messageId: number, status: string, reason?: string) {
-    try {
-      await apiFetch(`/chat/conversations/${conversationId}/messages/${messageId}/status`, {
-        method: "POST",
-        body: JSON.stringify({ status, reason }),
-      });
-    } catch {
-      // Best-effort ticker update.
-    }
-  }
-
-  const openConversation = useCallback(async (conversationId: number) => {
-    setError("");
-    setActiveId(conversationId);
-    try {
-      const wrapped = await apiFetch<{ encrypted_key: string; key_version: number }>(
-        `/chat/conversations/${conversationId}/keys/me`,
-      );
-      if (!privateKeyRef.current) return;
-      const key = await unwrapConversationKey(wrapped.encrypted_key, privateKeyRef.current);
-      conversationKeyRef.current = key;
-      const result = await apiFetch<{ items: EncryptedMessage[] }>(`/chat/conversations/${conversationId}/messages?limit=150`);
-      const decrypted: DecryptedMessage[] = await Promise.all(result.items.map(async (item): Promise<DecryptedMessage> => {
-        if (item.deleted_for_all) return { ...item, text: "", failed: false };
-        try {
-          return { ...item, text: await decryptText(item.ciphertext, item.iv, key), failed: false };
-        } catch {
-          return { ...item, text: "", failed: true };
-        }
-      }));
-      await apiFetch(`/chat/conversations/${conversationId}/read`, { method: "POST" });
-      for (const item of decrypted) {
-        if (item.failed) {
-          await setStatus(conversationId, item.id, "failed", "Unable to decrypt");
-          continue;
-        }
-        if (item.sender_id !== me?.id) await setStatus(conversationId, item.id, "read");
+  const openConversation = useCallback(
+    async (conversationId: number) => {
+      setError("");
+      setActiveId(conversationId);
+      try {
+        const wrapped = await apiFetch<{ encrypted_key: string; key_version: number }>(
+          `/chat/conversations/${conversationId}/keys/me`,
+        );
+        if (!privateKeyRef.current) return;
+        const key = await unwrapConversationKey(wrapped.encrypted_key, privateKeyRef.current);
+        conversationKeyRef.current = key;
+        const result = await apiFetch<{ items: EncryptedMessage[] }>(`/chat/conversations/${conversationId}/messages?limit=150`);
+        await apiFetch(`/chat/conversations/${conversationId}/read`, { method: "POST" });
+        const decrypted: DecryptedMessage[] = await Promise.all(
+          result.items.map(async (item): Promise<DecryptedMessage> => {
+            if (item.deleted_for_all) return { ...item, text: "", failed: false };
+            try {
+              return { ...item, text: await decryptText(item.ciphertext, item.iv, key), failed: false };
+            } catch {
+              return { ...item, text: "", failed: true };
+            }
+          }),
+        );
+        setMessages(decrypted);
+        await loadConversations();
+        window.setTimeout(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight }), 0);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not open this conversation.");
       }
-      const refreshed = await apiFetch<{ items: EncryptedMessage[] }>(`/chat/conversations/${conversationId}/messages?limit=150`);
-      setMessages(refreshed.items.map((item) => {
-        const original = decrypted.find((entry) => entry.id === item.id);
-        return { ...item, text: original?.text ?? "", failed: original?.failed };
-      }));
-      await loadConversations();
-      window.setTimeout(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight }), 0);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not open this conversation.");
-    }
-  }, [loadConversations, me?.id]);
+    },
+    [loadConversations],
+  );
 
   useEffect(() => {
     if (activeId === null || !me) return;
@@ -160,19 +265,72 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (!me || !authToken()) return;
-    const wsBase = apiBase.replace(/^http/, "ws");
-    const socket = new WebSocket(`${wsBase}/ws/chat?token=${encodeURIComponent(authToken() ?? "")}`);
-    socket.onmessage = (event) => {
-      try {
-        const payload = JSON.parse(event.data) as { type: string; conversation_id: number };
-        if (payload.conversation_id === activeId) void openConversation(activeId);
-        void loadConversations();
-      } catch {
-        // Ignore malformed frames.
-      }
+    let socket: WebSocket | null = null;
+    let retry: number | undefined;
+    let disposed = false;
+    const connect = () => {
+      const wsBase = apiBase.replace(/^http/, "ws");
+      socket = new WebSocket(`${wsBase}/ws/chat?token=${encodeURIComponent(authToken() ?? "")}`);
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data) as { type: string; conversation_id: number; actor_id?: number };
+          if (payload.actor_id === me.id) return;
+          const current = activeIdRef.current;
+          if (current !== null && payload.conversation_id === current) void openConversation(current);
+          void loadConversations();
+        } catch {
+          // Ignore malformed frames.
+        }
+      };
+      socket.onclose = () => {
+        if (!disposed) retry = window.setTimeout(connect, 3000);
+      };
     };
-    return () => socket.close();
-  }, [me, activeId, openConversation, loadConversations]);
+    connect();
+    return () => {
+      disposed = true;
+      if (retry) window.clearTimeout(retry);
+      socket?.close();
+    };
+  }, [me, openConversation, loadConversations]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(null);
+    };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", escape);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [menu]);
+
+  useEffect(() => {
+    if (infoId === null) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setInfoId(null);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [infoId]);
+
+  function openMenuAt(event: ReactMouseEvent<HTMLElement>, messageId: number) {
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX || rect.left;
+    const y = event.clientY || rect.bottom;
+    setMenu({
+      messageId,
+      x: Math.max(8, Math.min(x, window.innerWidth - 208)),
+      y: Math.max(8, Math.min(y, window.innerHeight - 176)),
+    });
+  }
 
   async function startConversation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -206,7 +364,9 @@ export default function ChatPage() {
             : { member_id: participants[0].id, wrapped_keys: wrapped },
         ),
       });
-      conversationKeyRef.current = conversationKey;
+      const stored = await apiFetch<{ encrypted_key: string }>(`/chat/conversations/${conversation.id}/keys/me`);
+      if (!privateKeyRef.current) throw new Error("Chat keys are not ready on this browser.");
+      conversationKeyRef.current = await unwrapConversationKey(stored.encrypted_key, privateKeyRef.current);
       setShowNew(false);
       setContactId("");
       setMemberIds([]);
@@ -220,16 +380,21 @@ export default function ChatPage() {
 
   async function publish(payload: { ciphertext: string; iv: string; kind: "text" | "file" }) {
     if (activeId === null) return;
-    await apiFetch(`/chat/conversations/${activeId}/messages`, { method: "POST", body: JSON.stringify(payload) });
-    void openConversation(activeId);
+    setSending(true);
+    try {
+      await apiFetch(`/chat/conversations/${activeId}/messages`, { method: "POST", body: JSON.stringify(payload) });
+      await openConversation(activeId);
+    } finally {
+      setSending(false);
+    }
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (!draft.trim() || !conversationKeyRef.current) return;
+    if (!draft.trim() || !conversationKeyRef.current || sending) return;
     try {
-      await publish({ ...await encryptText(draft.trim(), conversationKeyRef.current), kind: "text" });
+      await publish({ ...(await encryptText(draft.trim(), conversationKeyRef.current)), kind: "text" });
       setDraft("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not send the message.");
@@ -246,7 +411,7 @@ export default function ChatPage() {
       return;
     }
     try {
-      await publish({ ...await encryptFile(file, conversationKeyRef.current), kind: "file" });
+      await publish({ ...(await encryptFile(file, conversationKeyRef.current)), kind: "file" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not attach the file.");
     }
@@ -254,16 +419,27 @@ export default function ChatPage() {
 
   async function remove(messageId: number, scope: "me" | "everyone") {
     if (activeId === null) return;
-    setMenuId(null);
+    setMenu(null);
+    const previous = messages;
+    if (scope === "me") {
+      setMessages((current) => current.filter((item) => item.id !== messageId));
+    } else {
+      setMessages((current) =>
+        current.map((item) =>
+          item.id === messageId ? { ...item, deleted_for_all: true, text: "", ciphertext: "", iv: "" } : item,
+        ),
+      );
+    }
     try {
       await apiFetch(`/chat/conversations/${activeId}/messages/${messageId}?scope=${scope}`, { method: "DELETE" });
-      void openConversation(activeId);
+      void loadConversations();
     } catch (reason) {
+      setMessages(previous);
       setError(reason instanceof Error ? reason.message : "Could not delete the message.");
     }
   }
 
-  async function downloadFile(message: DecryptedMessage) {
+  function downloadFile(message: DecryptedMessage) {
     const payload = parseFilePayload(message.text);
     if (!payload) return;
     const link = document.createElement("a");
@@ -272,20 +448,38 @@ export default function ChatPage() {
     link.click();
   }
 
-  function renderBody(message: DecryptedMessage) {
-    if (message.deleted_for_all) return <p className="text-sm italic text-slate-400">This message was deleted</p>;
-    if (message.failed) return <p className="text-sm italic text-slate-400">Message unavailable</p>;
+  function renderBody(message: DecryptedMessage, mine: boolean) {
+    if (message.deleted_for_all) {
+      return <p className={`text-sm italic ${mine ? "text-indigo-200" : "text-slate-400"}`}>This message was deleted</p>;
+    }
+    if (message.failed) {
+      return <p className={`text-sm italic ${mine ? "text-indigo-200" : "text-slate-400"}`}>Message unavailable</p>;
+    }
     if (message.kind === "file") {
       const payload = parseFilePayload(message.text);
       if (!payload) return <p className="text-sm">Attachment unavailable</p>;
       const image = payload.type.startsWith("image/");
       return (
-        <button onClick={() => void downloadFile(message)} className="block w-full text-left">
-          {image && <img src={`data:${payload.type};base64,${payload.data}`} alt={payload.name} className="mb-2 max-h-64 w-full rounded-lg object-cover" />}
-          <span className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-sm">
-            <span aria-hidden className="text-indigo-500">⌁</span>
-            <span className="truncate font-medium">{payload.name}</span>
-            <span className="ml-auto text-xs text-slate-400">{Math.max(1, Math.round(payload.size / 1024))} KB</span>
+        <button type="button" onClick={() => downloadFile(message)} className="block w-full text-left" title={`Download ${payload.name}`}>
+          {image && (
+            <img
+              src={`data:${payload.type};base64,${payload.data}`}
+              alt={payload.name}
+              className="mb-2 max-h-64 max-w-full rounded-lg object-cover"
+            />
+          )}
+          <span
+            className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${
+              mine ? "bg-white/15" : "border border-slate-200 bg-white"
+            }`}
+          >
+            <DownloadIcon className={`h-4 w-4 shrink-0 ${mine ? "text-indigo-100" : "text-indigo-500"}`} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{payload.name}</span>
+              <span className={`block text-[11px] ${mine ? "text-indigo-200" : "text-slate-400"}`}>
+                {Math.max(1, Math.round(payload.size / 1024))} KB
+              </span>
+            </span>
           </span>
         </button>
       );
@@ -294,34 +488,89 @@ export default function ChatPage() {
   }
 
   const active = conversations.find((conversation) => conversation.id === activeId) ?? null;
-  const activeName = active?.name || active?.member_names.filter((_, index) => active.member_ids[index] !== me?.id).join(", ") || "Chat";
+  const activeName =
+    active?.name ||
+    active?.member_names.filter((_, index) => active.member_ids[index] !== me?.id).join(", ") ||
+    "Chat";
+  const infoMessage = infoId === null ? null : messages.find((item) => item.id === infoId) ?? null;
+  const menuMessage = menu === null ? null : messages.find((item) => item.id === menu.messageId) ?? null;
+
+  function memberName(userId: number) {
+    if (userId === me?.id) return me?.full_name ?? "You";
+    const index = active?.member_ids.indexOf(userId) ?? -1;
+    return (index >= 0 ? active?.member_names[index] : null) ?? `User #${userId}`;
+  }
 
   if (loading) {
-    return <div className="p-5 md:p-8"><div className="h-[70vh] animate-pulse rounded-2xl bg-white" /></div>;
+    return (
+      <div className="p-5 md:p-8">
+        <div className="h-[70vh] animate-pulse rounded-2xl bg-white" />
+      </div>
+    );
   }
 
   return (
     <div className="p-4 md:p-6">
       {error && <p className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</p>}
+      {keyMismatch && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+          This browser can’t unlock your chat key. Open chat in the browser you used before, or send a message to make a new
+          conversation.
+        </p>
+      )}
       <div className="grid h-[calc(100vh-9rem)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[300px_1fr]">
         <aside className="hidden flex-col border-r border-slate-200 md:flex">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h2 className="text-sm font-semibold">Chats</h2>
-            <button onClick={() => setShowNew((open) => !open)} className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-lg leading-none text-indigo-600" aria-label="New conversation">+</button>
+            <button
+              onClick={() => setShowNew((open) => !open)}
+              className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-lg leading-none text-indigo-600 hover:bg-indigo-100"
+              aria-label="New conversation"
+              title="New conversation"
+            >
+              +
+            </button>
           </div>
           {showNew && (
             <form onSubmit={startConversation} className="space-y-2 border-b border-slate-100 bg-slate-50 p-3">
               <div className="flex gap-1">
-                <button type="button" onClick={() => setChatMode("direct")} className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "direct" ? "bg-indigo-600 text-white" : "bg-white text-slate-600"}`}>Person</button>
-                <button type="button" onClick={() => setChatMode("group")} className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "group" ? "bg-indigo-600 text-white" : "bg-white text-slate-600"}`}>Group</button>
+                <button
+                  type="button"
+                  onClick={() => setChatMode("direct")}
+                  className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "direct" ? "bg-indigo-600 text-white" : "bg-white text-slate-600"}`}
+                >
+                  Person
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChatMode("group")}
+                  className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "group" ? "bg-indigo-600 text-white" : "bg-white text-slate-600"}`}
+                >
+                  Group
+                </button>
               </div>
               {chatMode === "group" ? (
                 <>
-                  <input value={groupName} onChange={(event) => setGroupName(event.target.value)} className="input text-xs" placeholder="Group name" aria-label="Group name" />
+                  <input
+                    value={groupName}
+                    onChange={(event) => setGroupName(event.target.value)}
+                    className="input text-xs"
+                    placeholder="Group name"
+                    aria-label="Group name"
+                  />
                   <div className="max-h-28 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
                     {contacts.map((contact) => (
                       <label key={contact.id} className="flex items-center gap-2 text-xs text-slate-600">
-                        <input type="checkbox" disabled={!contact.has_chat_key} checked={memberIds.includes(contact.id)} onChange={(event) => setMemberIds((current) => event.target.checked ? [...current, contact.id] : current.filter((id) => id !== contact.id))} />
+                        <input
+                          type="checkbox"
+                          disabled={!contact.has_chat_key}
+                          checked={memberIds.includes(contact.id)}
+                          onChange={(event) =>
+                            setMemberIds((current) =>
+                              event.target.checked ? [...current, contact.id] : current.filter((id) => id !== contact.id),
+                            )
+                          }
+                        />
                         {contact.full_name}
                       </label>
                     ))}
@@ -331,28 +580,46 @@ export default function ChatPage() {
                 <select value={contactId} onChange={(event) => setContactId(event.target.value)} className="input text-xs" aria-label="Person">
                   <option value="">Select a person</option>
                   {contacts.map((contact) => (
-                    <option key={contact.id} value={contact.id} disabled={!contact.has_chat_key}>{contact.full_name}</option>
+                    <option key={contact.id} value={contact.id} disabled={!contact.has_chat_key}>
+                      {contact.full_name}
+                    </option>
                   ))}
                 </select>
               )}
-              <button className="primary-button w-full text-xs" disabled={chatMode === "direct" ? !contactId : !groupName.trim() || memberIds.length === 0}>Start</button>
+              <button className="primary-button w-full text-xs" disabled={chatMode === "direct" ? !contactId : !groupName.trim() || memberIds.length === 0}>
+                Start
+              </button>
             </form>
           )}
           <div className="flex-1 overflow-y-auto">
             {conversations.map((conversation) => {
-              const name = conversation.name || conversation.member_names.filter((_, index) => conversation.member_ids[index] !== me?.id).join(", ");
+              const name =
+                conversation.name ||
+                conversation.member_names.filter((_, index) => conversation.member_ids[index] !== me?.id).join(", ");
               return (
                 <button
                   key={conversation.id}
                   onClick={() => setActiveId(conversation.id)}
                   className={`flex w-full items-center gap-3 px-4 py-3 text-left ${activeId === conversation.id ? "bg-indigo-50" : "hover:bg-slate-50"}`}
                 >
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${conversation.type === "group" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"}`}>{initials(name)}</span>
+                  <span
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+                      conversation.type === "group" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {initials(name)}
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{name}</span>
-                    <span className="block truncate text-xs text-slate-400">{conversation.last_message_at ? shortTime(conversation.last_message_at) : "No messages yet"}</span>
+                    <span className="block truncate text-xs text-slate-400">
+                      {conversation.last_message_at ? shortTime(conversation.last_message_at) : "No messages yet"}
+                    </span>
                   </span>
-                  {conversation.unread_count > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[10px] font-semibold text-white">{conversation.unread_count}</span>}
+                  {conversation.unread_count > 0 && (
+                    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1 text-[10px] font-semibold text-white">
+                      {conversation.unread_count}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -362,51 +629,233 @@ export default function ChatPage() {
 
         <section className="flex min-w-0 flex-col">
           <header className="flex items-center gap-3 border-b border-slate-100 px-5 py-3">
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">{initials(activeName)}</span>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+              {initials(activeName)}
+            </span>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold">{activeName}</h2>
-              <p className="text-xs text-slate-400">{active?.type === "group" ? `${active.member_ids.length} members` : "Direct message"}</p>
+              <p className="text-xs text-slate-400">
+                {active?.type === "group" ? `${active.member_ids.length} members` : "Direct message"}
+              </p>
             </div>
           </header>
 
-          <div ref={scrollRef} className="flex-1 space-y-1 overflow-y-auto bg-slate-50/50 px-5 py-4">
+          <div ref={scrollRef} className="flex-1 space-y-1 overflow-y-auto bg-slate-50/50 px-4 py-4 md:px-5">
             {messages.map((item) => {
               const mine = item.sender_id === me?.id;
+              const status = mine ? outgoingStatus(item, me?.id ?? 0) : null;
               return (
-                <div key={item.id} className={`group flex ${mine ? "justify-end" : "justify-start"}`} onMouseLeave={() => setMenuId(null)}>
-                  <div className={`relative flex max-w-[70%] flex-col ${mine ? "items-end" : "items-start"}`}>
-                    <div className={`rounded-2xl px-3.5 py-2 ${mine ? "rounded-br-md bg-indigo-600 text-white" : "rounded-bl-md bg-white text-slate-700 shadow-sm"}`}>
-                      {renderBody(item)}
+                <div
+                  key={item.id}
+                  className={`group flex ${mine ? "justify-end" : "justify-start"}`}
+                  onContextMenu={(event) => openMenuAt(event, item.id)}
+                >
+                  <div className={`flex max-w-[75%] flex-col ${mine ? "items-end" : "items-start"}`}>
+                    {!mine && active?.type === "group" && (
+                      <span className="mb-0.5 px-1 text-[11px] font-medium text-slate-500">{item.sender_name}</span>
+                    )}
+                    <div
+                      className={`rounded-2xl px-3.5 py-2 ${
+                        mine ? "rounded-br-md bg-indigo-600 text-white" : "rounded-bl-md bg-white text-slate-700 shadow-sm"
+                      }`}
+                    >
+                      {renderBody(item, mine)}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2 px-1">
-                      <span className="text-[10px] text-slate-400">{ticker(item, me?.id ?? 0)}</span>
+                    <div className={`mt-1 flex items-center gap-1.5 px-1 text-[11px] ${mine ? "text-slate-400" : "text-slate-400"}`}>
+                      <span className="flex items-center gap-1">
+                        {mine && status && <StatusMark status={status} className={status === "read" ? "" : "text-slate-400"} />}
+                        {ticker(item, me?.id ?? 0)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setInfoId(item.id)}
+                        className="rounded p-0.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                        aria-label="Message info"
+                        title="Message info"
+                      >
+                        <InfoIcon className="h-3.5 w-3.5" />
+                      </button>
                       {!item.deleted_for_all && (
-                        <button onClick={() => setMenuId(menuId === item.id ? null : item.id)} className="text-xs text-slate-300 opacity-0 transition group-hover:opacity-100" aria-label="Message options">⋯</button>
+                        <button
+                          type="button"
+                          onClick={(event) => openMenuAt(event, item.id)}
+                          className="rounded p-0.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                          aria-label="Message options"
+                          title="Message options"
+                        >
+                          <MoreIcon className="h-3.5 w-3.5" />
+                        </button>
                       )}
                     </div>
-                    {menuId === item.id && (
-                      <div className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-xs shadow-lg">
-                        <button onClick={() => void remove(item.id, "me")} className="block w-full px-3 py-1.5 text-left text-slate-600 hover:bg-slate-50">Delete for me</button>
-                        {mine && <button onClick={() => void remove(item.id, "everyone")} className="block w-full px-3 py-1.5 text-left text-rose-600 hover:bg-slate-50">Delete for everyone</button>}
-                      </div>
-                    )}
                   </div>
                 </div>
               );
             })}
-            {activeId !== null && messages.length === 0 && <p className="py-16 text-center text-sm text-slate-400">No messages yet.</p>}
+            {activeId !== null && messages.length === 0 && (
+              <p className="py-16 text-center text-sm text-slate-400">No messages yet.</p>
+            )}
           </div>
 
           {activeId !== null && (
-            <form onSubmit={send} className="flex items-center gap-2 border-t border-slate-100 px-4 py-3">
-              <input ref={fileRef} type="file" className="hidden" onChange={(event) => void attach(event)} aria-label="Attach a file" />
-              <button type="button" onClick={() => fileRef.current?.click()} className="grid h-9 w-9 place-items-center rounded-lg text-lg text-slate-400 hover:bg-slate-100" aria-label="Attach a file">⌁</button>
-              <input value={draft} onChange={(event) => setDraft(event.target.value)} className="input flex-1" placeholder="Write a message…" aria-label="Message" />
-              <button className="primary-button" disabled={!draft.trim()}>Send</button>
+            <form onSubmit={send} className="flex items-center gap-2 border-t border-slate-100 px-3 py-3 md:px-4">
+              <input
+                ref={fileRef}
+                type="file"
+                className="hidden"
+                onChange={(event) => void attach(event)}
+                aria-label="Attach a file"
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={sending}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50"
+                aria-label="Attach file or image"
+                title="Attach file or image"
+              >
+                <PaperclipIcon className="h-5 w-5" />
+              </button>
+              <input
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                className="input flex-1"
+                placeholder="Write a message…"
+                aria-label="Message"
+              />
+              <button
+                className="primary-button flex items-center gap-2"
+                disabled={!draft.trim() || sending}
+                aria-label="Send message"
+              >
+                <SendIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">Send</span>
+              </button>
             </form>
           )}
         </section>
       </div>
+
+      {menu && menuMessage && (
+        <div
+          role="menu"
+          style={{ left: menu.x, top: menu.y }}
+          className="fixed z-50 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setInfoId(menuMessage.id);
+              setMenu(null);
+            }}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50"
+          >
+            <InfoIcon className="h-4 w-4 text-slate-400" />
+            Message info
+          </button>
+          <button
+            type="button"
+            onClick={() => void remove(menuMessage.id, "me")}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50"
+          >
+            <CloseIcon className="h-4 w-4 text-slate-400" />
+            Delete for me
+          </button>
+          {menuMessage.sender_id === me?.id && !menuMessage.deleted_for_all && (
+            <button
+              type="button"
+              onClick={() => void remove(menuMessage.id, "everyone")}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-rose-600 hover:bg-rose-50"
+            >
+              <CloseIcon className="h-4 w-4" />
+              Delete for everyone
+            </button>
+          )}
+        </div>
+      )}
+
+      {infoMessage && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-4"
+          onPointerDown={() => setInfoId(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Message info"
+        >
+          <div
+            className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:max-w-md sm:rounded-2xl"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Message info</h3>
+                <p className="text-xs text-slate-500">{longTime(infoMessage.created_at)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInfoId(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Close message info"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mb-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+              <span className="grid h-9 w-9 place-items-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+                {initials(memberName(infoMessage.sender_id))}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-slate-800">{memberName(infoMessage.sender_id)}</p>
+                <p className="text-xs text-slate-500">
+                  {infoMessage.deleted_for_all ? "Message deleted" : infoMessage.failed ? "Could not decrypt on this device" : "Sent"}
+                </p>
+              </div>
+            </div>
+
+            {!infoMessage.deleted_for_all && (
+              <>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Delivered to</p>
+                <ul className="divide-y divide-slate-100">
+                  {active?.member_ids
+                    .filter((userId) => userId !== infoMessage.sender_id)
+                    .map((userId) => {
+                      const entry = infoMessage.statuses.find((status) => status.user_id === userId);
+                      const state = entry?.status ?? "sent";
+                      const shownAt = entry?.updated_at ?? infoMessage.created_at;
+                      return (
+                        <li key={userId} className="flex items-center gap-3 py-2.5">
+                          <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">
+                            {initials(memberName(userId))}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm text-slate-700">{memberName(userId)}</p>
+                            <p className="text-[11px] text-slate-400">{longTime(shownAt)}</p>
+                          </div>
+                          <span
+                            className={`flex items-center gap-1.5 text-xs font-medium ${
+                              state === "read"
+                                ? "text-sky-600"
+                                : state === "failed"
+                                  ? "text-rose-500"
+                                  : "text-slate-500"
+                            }`}
+                          >
+                            <StatusMark status={state} />
+                            {STATUS_LABEL[state] ?? "Sent"}
+                          </span>
+                        </li>
+                      );
+                    })}
+                </ul>
+                {(active?.member_ids.filter((userId) => userId !== infoMessage.sender_id).length ?? 0) === 0 && (
+                  <p className="py-4 text-center text-xs text-slate-400">No recipients.</p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

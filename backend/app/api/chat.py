@@ -32,7 +32,6 @@ from app.schemas.chat import (
     ConversationCreate,
     ConversationSummary,
     MessageCreate,
-    MessageDeletion,
     MessageList,
     MessageResponse,
     MessageStatusResponse,
@@ -252,7 +251,7 @@ def create_conversation(
     if len(members) != len(set(requested)):
         raise HTTPException(status_code=404, detail="Chat contact not found")
 
-    is_group = payload.member_ids is not None and len(requested) > 1
+    is_group = payload.member_ids is not None
     if is_group and not (payload.name or "").strip():
         raise HTTPException(status_code=422, detail="Group chats need a name")
     ids = {current_user.id, *requested}
@@ -432,7 +431,7 @@ async def send_message(
         recipients,
         event="chat.message",
         title=f"New message from {current_user.full_name}",
-        body="Open secure chat to read the encrypted message.",
+        body="Open chat to read the message.",
         kind="chat",
         entity_type="conversation",
         entity_id=conversation.id,
@@ -476,9 +475,9 @@ async def send_message(
 async def delete_message(
     conversation_id: int,
     message_id: int,
-    payload: MessageDeletion,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    scope: str = Query("me", pattern="^(me|everyone)$"),
 ):
     get_conversation(db, current_user, conversation_id)
     message = (
@@ -491,7 +490,7 @@ async def delete_message(
     if message.deleted_for_all:
         return
 
-    if payload.scope == "me":
+    if scope == "me":
         if not db.get(MessageHidden, (message_id, current_user.id)):
             db.add(MessageHidden(message_id=message_id, user_id=current_user.id))
     else:
@@ -508,10 +507,10 @@ async def delete_message(
         entity_type="message",
         entity_id=message_id,
         actor=current_user,
-        details={"scope": payload.scope, "conversation_id": conversation_id},
+        details={"scope": scope, "conversation_id": conversation_id},
     )
     db.commit()
-    if payload.scope == "everyone":
+    if scope == "everyone":
         await broadcast(
             conversation_id,
             {"type": "chat.message_deleted", "conversation_id": conversation_id, "message_id": message_id},
@@ -519,7 +518,7 @@ async def delete_message(
 
 
 @router.post("/conversations/{conversation_id}/messages/{message_id}/status", response_model=MessageStatusResponse)
-def update_message_status(
+async def update_message_status(
     conversation_id: int,
     message_id: int,
     payload: MessageStatusUpdate,
@@ -534,8 +533,8 @@ def update_message_status(
     )
     if not message:
         raise HTTPException(status_code=404, detail="Message not found")
-    if message.sender_id == current_user.id and payload.status != "read":
-        raise HTTPException(status_code=422, detail="Senders cannot mark their own message delivered or failed")
+    if message.sender_id == current_user.id and payload.status == "delivered":
+        raise HTTPException(status_code=422, detail="Senders cannot mark their own message delivered")
 
     entry = (
         db.query(MessageStatus)
@@ -557,11 +556,20 @@ def update_message_status(
     )
     db.commit()
     db.refresh(entry)
+    await broadcast(
+        conversation_id,
+        {
+            "type": "chat.status",
+            "conversation_id": conversation_id,
+            "message_id": message_id,
+            "actor_id": current_user.id,
+        },
+    )
     return MessageStatusResponse(user_id=entry.user_id, status=entry.status, updated_at=entry.updated_at)
 
 
 @router.post("/conversations/{conversation_id}/read", status_code=status.HTTP_204_NO_CONTENT)
-def mark_conversation_read(
+async def mark_conversation_read(
     conversation_id: int,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
@@ -593,9 +601,11 @@ def mark_conversation_read(
         .filter(MessageStatus.user_id == current_user.id)
         .all()
     }
+    newly_read = 0
     for (message_id,) in unread:
         if message_id not in existing:
             db.add(MessageRead(message_id=message_id, user_id=current_user.id))
+            newly_read += 1
         entry = (
             db.query(MessageStatus)
             .filter(MessageStatus.message_id == message_id, MessageStatus.user_id == current_user.id)
@@ -608,6 +618,15 @@ def mark_conversation_read(
             entry.status = "read"
             entry.updated_at = datetime.utcnow()
     db.commit()
+    if newly_read:
+        await broadcast(
+            conversation_id,
+            {
+                "type": "chat.read",
+                "conversation_id": conversation_id,
+                "actor_id": current_user.id,
+            },
+        )
 
 
 @router.get("/unread-count")

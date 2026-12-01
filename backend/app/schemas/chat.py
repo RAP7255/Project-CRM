@@ -64,10 +64,6 @@ class MessageCreate(SanitizedModel):
     kind: str = Field(default="text", pattern="^(text|file)$")
 
 
-class MessageDeletion(BaseModel):
-    scope: str = Field(pattern="^(me|everyone)$")
-
-
 class MessageStatusResponse(BaseModel):
     user_id: int
     status: str

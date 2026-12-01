@@ -54,11 +54,14 @@ Tracking delivery against `consolidated-product-roadmap.md`.
 - Message deletion: "Delete for me" hides a message only from the current user; "Delete for everyone" is sender-only and replaces the ciphertext with a tombstone.
 - Encrypted file/image messages (up to 8 MB) with inline image previews and download for any file type.
 - Simplified, Teams-like chat layout: compact chat list, quiet message metadata, and no repeated security taglines.
+- Right-click or the `⋯` menu on any message offers **Message info**, **Delete for me**, and (for the sender) **Delete for everyone**; a WhatsApp-style info sheet lists each recipient with Sent/Delivered/Read/Failed and timestamps.
+- Live read receipts and delivery status updates are pushed over the chat WebSocket (`websockets` is now a declared backend dependency).
+- Named groups can include a single participant; the header shows the member count.
 - WhatsApp remains out of scope.
 
 **Migrations:** `0010_chat`, `0012_chat_statuses`, `0013_chat_files`.
 
-**Verification:** 31/31 backend tests and 76/76 live API checks pass.
+**Verification:** 32/32 backend tests, frontend lint and production build, and a browser smoke test of send, delete-for-me, delete-for-everyone, info sheet, and file attachment.
 
 ### Superadmin customer-data guard
 
