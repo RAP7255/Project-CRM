@@ -52,6 +52,18 @@ type Activity = {
   created_at: string;
 };
 type Attachment = { id: number; activity_id: number; original_name: string; content_type: string | null; size_bytes: number; created_at: string };
+type DuplicateLead = {
+  id: number;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  phone: string | null;
+  status: string;
+  owner_name: string | null;
+  score: number;
+  confidence: string;
+  reasons: string[];
+};
 type NextAction = {
   lead_id: number;
   lead_name: string;
@@ -85,6 +97,9 @@ export default function LeadDetailPage() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [attachments, setAttachments] = useState<Record<number, Attachment[]>>({});
   const [nextAction, setNextAction] = useState<NextAction | null>(null);
+  const [duplicates, setDuplicates] = useState<DuplicateLead[]>([]);
+  const [selectedDuplicates, setSelectedDuplicates] = useState<number[]>([]);
+  const [merging, setMerging] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("Loading customer timeline…");
   const [showComposer, setShowComposer] = useState(false);
@@ -108,6 +123,14 @@ export default function LeadDetailPage() {
         setNextAction(await apiFetch<NextAction>(`/ai/leads/${leadId}/next-action`));
       } catch {
         setNextAction(null);
+      }
+      try {
+        const duplicateResult = await apiFetch<{ items: DuplicateLead[] }>(`/leads/${leadId}/duplicates`);
+        setDuplicates(duplicateResult.items);
+        setSelectedDuplicates((current) => current.filter((id) => duplicateResult.items.some((item) => item.id === id)));
+      } catch {
+        setDuplicates([]);
+        setSelectedDuplicates([]);
       }
       const attachmentEntries = await Promise.all(
         activityResult.map(async (activity) => [activity.id, await apiFetch<Attachment[]>(`/activities/${activity.id}/attachments`)] as const),
@@ -216,6 +239,33 @@ export default function LeadDetailPage() {
     }
   }
 
+  function toggleDuplicate(id: number) {
+    setSelectedDuplicates((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  }
+
+  async function mergeSelectedDuplicates() {
+    if (!lead || selectedDuplicates.length === 0) return;
+    const names = duplicates
+      .filter((item) => selectedDuplicates.includes(item.id))
+      .map((item) => `${item.first_name} ${item.last_name}`)
+      .join(", ");
+    if (!window.confirm(`Merge ${names} into ${lead.first_name} ${lead.last_name}? Their activities and attachments will move to this lead, and the duplicate records will be archived.`)) return;
+    setMerging(true);
+    setError("");
+    try {
+      await apiFetch(`/leads/${lead.id}/merge`, {
+        method: "POST",
+        body: JSON.stringify({ duplicate_ids: selectedDuplicates }),
+      });
+      setSelectedDuplicates([]);
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not merge these leads.");
+    } finally {
+      setMerging(false);
+    }
+  }
+
   if (message) {
     return <div className="p-5 md:p-8"><div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div></div>;
   }
@@ -266,6 +316,52 @@ export default function LeadDetailPage() {
       )}
 
       {error && <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
+
+      {duplicates.length > 0 && (
+        <section className="mb-6 overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-amber-100 bg-amber-50/70 p-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Possible duplicates</p>
+              <h2 className="mt-1 text-lg font-bold text-slate-900">
+                {duplicates.length} lead{duplicates.length === 1 ? "" : "s"} may be the same person
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Pick the records to merge into this lead. Their activities move here and the duplicate records are archived, never deleted.
+              </p>
+            </div>
+            <button onClick={() => void mergeSelectedDuplicates()} className="primary-button" disabled={merging || selectedDuplicates.length === 0}>
+              {merging ? "Merging…" : `Merge selected${selectedDuplicates.length ? ` (${selectedDuplicates.length})` : ""}`}
+            </button>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {duplicates.map((candidate) => (
+              <li key={candidate.id} className="flex flex-wrap items-start gap-3 p-4">
+                <input
+                  type="checkbox"
+                  id={`duplicate-${candidate.id}`}
+                  checked={selectedDuplicates.includes(candidate.id)}
+                  onChange={() => toggleDuplicate(candidate.id)}
+                  className="mt-1 h-4 w-4 accent-indigo-600"
+                />
+                <label htmlFor={`duplicate-${candidate.id}`} className="min-w-0 flex-1 cursor-pointer">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-slate-900">{candidate.first_name} {candidate.last_name}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${candidate.confidence === "high" ? "bg-rose-100 text-rose-700" : candidate.confidence === "medium" ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
+                      {candidate.confidence} match · {candidate.score}
+                    </span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">{candidate.status}</span>
+                  </span>
+                  <span className="mt-1 block text-sm text-slate-500">
+                    {candidate.email ?? "No email"} · {candidate.phone ?? "No phone"}{candidate.owner_name ? ` · Owner: ${candidate.owner_name}` : ""}
+                  </span>
+                  <span className="mt-1 block text-xs text-slate-500">{candidate.reasons.join(" · ")}</span>
+                </label>
+                <Link href={`/leads/${candidate.id}`} className="soft-button">Open</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <section className="space-y-4">

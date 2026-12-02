@@ -9,7 +9,15 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles
 from app.models.lead import Lead, LeadStatus
 from app.models.user import User
-from app.schemas.lead import LeadCreate, LeadResponse, LeadUpdate
+from app.schemas.lead import (
+    DuplicateLeadList,
+    LeadCreate,
+    LeadMergeRequest,
+    LeadMergeResponse,
+    LeadResponse,
+    LeadUpdate,
+)
+from app.services.lead_duplicates import find_duplicate_leads, merge_leads
 from app.services.notifications import manager_ids, notify_assignment, notify_client_created, notify
 
 router = APIRouter(prefix="/leads")
@@ -109,6 +117,58 @@ def get_lead(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     return get_lead_for_user(lead_id, db, current_user)
+
+
+@router.get("/{lead_id}/duplicates", response_model=DuplicateLeadList)
+def get_lead_duplicates(
+    lead_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    lead = get_lead_for_user(lead_id, db, current_user)
+    return DuplicateLeadList(
+        items=find_duplicate_leads(db, lead, current_user),
+        checked_lead_id=lead.id,
+    )
+
+
+@router.post("/{lead_id}/merge", response_model=LeadMergeResponse)
+def merge_lead(
+    lead_id: int,
+    payload: LeadMergeRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))],
+    request: Request,
+):
+    lead = get_lead_for_user(lead_id, db, current_user)
+    duplicate_ids = list(dict.fromkeys(payload.duplicate_ids))
+    if lead.id in duplicate_ids:
+        raise HTTPException(status_code=422, detail="A lead cannot be merged into itself")
+    duplicates = [get_lead_for_user(duplicate_id, db, current_user) for duplicate_id in duplicate_ids]
+    if not duplicates:
+        raise HTTPException(status_code=422, detail="Choose at least one duplicate lead")
+
+    moved_activity_count, archived_count = merge_leads(db, lead, duplicates)
+    record_audit(
+        db,
+        action="lead.merged",
+        entity_type="lead",
+        entity_id=lead.id,
+        actor=current_user,
+        details={
+            "merged_ids": [duplicate.id for duplicate in duplicates],
+            "moved_activity_count": moved_activity_count,
+        },
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(lead)
+    return LeadMergeResponse(
+        target=lead,
+        merged_ids=[duplicate.id for duplicate in duplicates],
+        moved_activity_count=moved_activity_count,
+        archived_count=archived_count,
+    )
 
 
 @router.patch("/{lead_id}", response_model=LeadResponse)

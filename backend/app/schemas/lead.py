@@ -45,3 +45,37 @@ class LeadResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class DuplicateLead(BaseModel):
+    id: int
+    first_name: str
+    last_name: str
+    email: str | None
+    phone: str | None
+    source: str | None
+    status: LeadStatus
+    company_id: int | None
+    owner_id: int | None
+    owner_name: str | None = None
+    score: int
+    confidence: str
+    reasons: list[str] = []
+    created_at: datetime
+    updated_at: datetime
+
+
+class DuplicateLeadList(BaseModel):
+    items: list[DuplicateLead]
+    checked_lead_id: int
+
+
+class LeadMergeRequest(SanitizedModel):
+    duplicate_ids: list[int] = Field(min_length=1, max_length=10)
+
+
+class LeadMergeResponse(BaseModel):
+    target: LeadResponse
+    merged_ids: list[int]
+    moved_activity_count: int
+    archived_count: int

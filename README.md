@@ -24,6 +24,7 @@ The project uses a Next.js frontend, FastAPI backend, PostgreSQL database, SQLAl
 - Deal-risk flags on the pipeline and in the work queue
 - **Team cockpit** for managers: forecast, team workload, pipeline hygiene, coaching signals, and recent wins
 - **Call notes** that turn a transcript into a summary, objections, next actions, and follow-up tasks
+- **Duplicate lead detection** with an explained confidence score and a safe merge that keeps activity history
 - Explainable lead scoring with hot/warm/cold classification
 - Follow-up email drafting
 - Conversation summaries and suggested next actions
@@ -150,6 +151,7 @@ Open `http://localhost:3000` and register a sales representative account. For lo
 | Route | Purpose |
 | --- | --- |
 | `/` | Leads: create, search, filter, and advance leads |
+| `/leads/[id]` | Lead detail: timeline, next best action, duplicate detection and merge |
 | `/dashboard` | Live sales KPIs, reminders, and notifications |
 | `/cockpit` | Manager view of forecast, team workload, hygiene, and coaching |
 | `/today` | Role-scoped work queue with next actions and deal risks |
@@ -166,7 +168,7 @@ All application API routes are prefixed with `/api/v1`.
 | Module | Base endpoint |
 | --- | --- |
 | Authentication | `/auth` |
-| Leads | `/leads` |
+| Leads | `/leads` (including `/{id}/duplicates` and `/{id}/merge`) |
 | Contacts | `/contacts` |
 | Companies | `/companies` |
 | Opportunities | `/opportunities` |

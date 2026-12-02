@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (2 Dec 2026):** 37/37 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (2 Dec 2026):** 39/39 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -100,6 +100,18 @@ The API already returned 403 for every customer endpoint. A client-side guard wa
 **Migration:** none.
 
 **Verification:** 37/37 backend tests, frontend lint and production build, and live API checks of the cockpit and call-summary endpoints.
+
+## Wave 7 — Duplicate lead detection and merge ✅
+
+- `GET /leads/{id}/duplicates` finds likely duplicates using explainable signals: same email, same phone number, same full name, and same company.
+- Each candidate carries a score, a high/medium/low confidence label, and the reasons it matched. Detection is scoped exactly like the leads list.
+- `POST /leads/{id}/merge` merges selected duplicates into the chosen lead. Activities and attachments move across, empty fields are filled, notes are appended, and duplicates are archived rather than deleted.
+- The lead detail page shows a duplicate panel with per-record selection, a confirm step, and a link to open the candidate.
+- Merges are audited with the merged IDs and the number of activities moved.
+
+**Migration:** none.
+
+**Verification:** 39/39 backend tests, frontend lint and production build.
 
 ## Phase A — Secure multi-user administration ✅
 
