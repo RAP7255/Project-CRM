@@ -4,6 +4,8 @@ from decimal import Decimal
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
+import pytest
+from fastapi import HTTPException
 from starlette.requests import Request
 
 from app.api.admin import (
@@ -141,18 +143,32 @@ def add_agent_records(db, agent):
     return lead, won, open_deal, lost
 
 
-def test_self_service_profile_and_session_revocation():
-    db, _, _, agent = setup_database()
+def test_only_superadmin_can_update_profile_details():
+    db, admin, _, agent = setup_database()
+    with pytest.raises(HTTPException) as error:
+        update_me(
+            ProfileUpdate(full_name="Ada Lovelace", phone="+91 90000 00000", job_title="Account Executive"),
+            db,
+            agent,
+            fake_request(),
+        )
+    assert error.value.status_code == 403
+    assert "only change your password" in error.value.detail
+
     updated = update_me(
         ProfileUpdate(full_name="Ada Lovelace", phone="+91 90000 00000", job_title="Account Executive"),
         db,
-        agent,
+        admin,
         fake_request(),
     )
     assert updated.full_name == "Ada Lovelace"
     assert updated.phone == "+91 90000 00000"
     assert updated.job_title == "Account Executive"
+    db.close()
 
+
+def test_self_service_session_revocation():
+    db, _, _, agent = setup_database()
     current = create_user_session(db, agent, fake_request())
     other = create_user_session(db, agent, fake_request())
     db.commit()

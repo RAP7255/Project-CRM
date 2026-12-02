@@ -1,0 +1,1387 @@
+{
+  "generated_at": "2026-12-02T14:16:02.386087Z",
+  "api": "http://localhost:8000/api/v1",
+  "summary": {
+    "total": 196,
+    "passed": 196,
+    "failed": 0
+  },
+  "context": {
+    "agents": {
+      "aarav": {
+        "name": "Aarav Sharma",
+        "email": "aarav.sharma@clarity.com",
+        "id": 20
+      },
+      "priya": {
+        "name": "Priya Patel",
+        "email": "priya.patel@clarity.com",
+        "id": 21
+      },
+      "rohan": {
+        "name": "Rohan Mehta",
+        "email": "rohan.mehta@clarity.com",
+        "id": 22
+      },
+      "sneha": {
+        "name": "Sneha Iyer",
+        "email": "sneha.iyer@clarity.com",
+        "id": 23
+      },
+      "vikram": {
+        "name": "Vikram Nair",
+        "email": "vikram.nair@clarity.com",
+        "id": 24
+      },
+      "ananya": {
+        "name": "Ananya Gupta",
+        "email": "ananya.gupta@clarity.com",
+        "id": 25
+      },
+      "kabir": {
+        "name": "Kabir Singh",
+        "email": "kabir.singh@clarity.com",
+        "id": 26
+      },
+      "meera": {
+        "name": "Meera Joshi",
+        "email": "meera.joshi@clarity.com",
+        "id": 27
+      },
+      "arjun": {
+        "name": "Arjun Rao",
+        "email": "arjun.rao@clarity.com",
+        "id": 28
+      },
+      "ishita": {
+        "name": "Ishita Bose",
+        "email": "ishita.bose@clarity.com",
+        "id": 29
+      }
+    },
+    "managers": {
+      "ritesh.deshpande@clarity.com": {
+        "name": "Ritesh Deshpande",
+        "id": 18,
+        "team": "Ritesh Sales Team"
+      },
+      "karan.khabale@clarity.com": {
+        "name": "Karan Khabale",
+        "id": 19,
+        "team": "Karan Sales Team"
+      }
+    },
+    "scenarios": {
+      "everest": {
+        "name": "Everest Manufacturing \u2014 250 Laptop Refresh",
+        "agent": "Aarav Sharma",
+        "lead_id": 17,
+        "opportunity_id": 6,
+        "company": "Everest Manufacturing Pvt Ltd"
+      },
+      "nova": {
+        "name": "Nova Bank \u2014 Microsoft 365 800-Seat Renewal",
+        "agent": "Aarav Sharma",
+        "lead_id": 18,
+        "opportunity_id": 7,
+        "company": "Nova Bank"
+      },
+      "apex": {
+        "name": "Apex Health \u2014 Endpoint Security & SOC Bundle",
+        "agent": "Priya Patel",
+        "lead_id": 19,
+        "opportunity_id": 8,
+        "company": "Apex Health Systems"
+      },
+      "skyline": {
+        "name": "Skyline Logistics \u2014 Cloud Migration (40 workloads)",
+        "agent": "Aarav Sharma",
+        "lead_id": 20,
+        "opportunity_id": 9,
+        "company": "Skyline Logistics"
+      },
+      "tender": {
+        "name": "State Education Board \u2014 5,000 Chromebook Tender",
+        "agent": "Rohan Mehta",
+        "lead_id": 21,
+        "opportunity_id": 10,
+        "company": "State Education Board"
+      },
+      "vertex": {
+        "name": "Vertex Media \u2014 Autodesk 120-Seat Subscription",
+        "agent": "Ananya Gupta",
+        "lead_id": 22,
+        "opportunity_id": 11,
+        "company": "Vertex Media"
+      },
+      "blueriver": {
+        "name": "BlueRiver Textiles \u2014 Hardware AMC Renewal",
+        "agent": "Priya Patel",
+        "lead_id": 23,
+        "opportunity_id": 12,
+        "company": "BlueRiver Textiles"
+      },
+      "helios": {
+        "name": "Helios Data Centers \u2014 Server & Storage Expansion",
+        "agent": "Rohan Mehta",
+        "lead_id": 24,
+        "opportunity_id": 13,
+        "company": "Helios Data Centers"
+      },
+      "finpeak": {
+        "name": "FinPeak \u2014 Annual SaaS Plan (50 seats)",
+        "agent": "Ananya Gupta",
+        "lead_id": 25,
+        "opportunity_id": 14,
+        "company": "FinPeak Technologies"
+      },
+      "metro": {
+        "name": "Metro Clinic \u2014 Firewall Replacement",
+        "agent": "Kabir Singh",
+        "lead_id": 26,
+        "opportunity_id": 15,
+        "company": "Metro Clinic"
+      }
+    },
+    "ai_summary": [
+      [
+        "everest",
+        "low",
+        0,
+        "Confirm budget and decision maker"
+      ],
+      [
+        "nova",
+        "low",
+        0,
+        "Confirm budget and decision maker"
+      ],
+      [
+        "apex",
+        "low",
+        0,
+        "Schedule the next follow-up"
+      ],
+      [
+        "skyline",
+        "low",
+        0,
+        "Confirm budget and decision maker"
+      ],
+      [
+        "tender",
+        "low",
+        0,
+        "Schedule the next follow-up"
+      ],
+      [
+        "vertex",
+        "low",
+        0,
+        "Confirm budget and decision maker"
+      ],
+      [
+        "blueriver",
+        "low",
+        10,
+        "Schedule the next follow-up"
+      ],
+      [
+        "helios",
+        "high",
+        70,
+        "Schedule the next follow-up"
+      ],
+      [
+        "finpeak",
+        "low",
+        0,
+        "Confirm budget and decision maker"
+      ],
+      [
+        "metro",
+        "low",
+        0,
+        "No action needed"
+      ]
+    ]
+  },
+  "results": [
+    {
+      "phase": "Setup",
+      "name": "Bootstrap demo Superadmin sign-in",
+      "ok": true,
+      "detail": "role=it_admin"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision nexus@clarity.com",
+      "ok": true,
+      "detail": "updated role=it_admin team=None manager=None"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision ritesh.deshpande@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_manager team=5 manager=None"
+    },
+    {
+      "phase": "Setup",
+      "name": "Team Ritesh Sales Team",
+      "ok": true,
+      "detail": "updated id=5"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision karan.khabale@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_manager team=6 manager=None"
+    },
+    {
+      "phase": "Setup",
+      "name": "Team Karan Sales Team",
+      "ok": true,
+      "detail": "updated id=6"
+    },
+    {
+      "phase": "Setup",
+      "name": "Territory West India",
+      "ok": true,
+      "detail": "existing id=1"
+    },
+    {
+      "phase": "Setup",
+      "name": "Territory South India",
+      "ok": true,
+      "detail": "existing id=2"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision aarav.sharma@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=5 manager=18"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision priya.patel@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=5 manager=18"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision rohan.mehta@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=5 manager=18"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision sneha.iyer@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=5 manager=18"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision vikram.nair@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=5 manager=18"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision ananya.gupta@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=6 manager=19"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision kabir.singh@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=6 manager=19"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision meera.joshi@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=6 manager=19"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision arjun.rao@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=6 manager=19"
+    },
+    {
+      "phase": "Setup",
+      "name": "Provision ishita.bose@clarity.com",
+      "ok": true,
+      "detail": "updated role=sales_representative team=6 manager=19"
+    },
+    {
+      "phase": "Setup",
+      "name": "10 Sales Agents provisioned",
+      "ok": true,
+      "detail": "count=10"
+    },
+    {
+      "phase": "Setup",
+      "name": "Two managers provisioned",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "phase": "Setup",
+      "name": "Nexus Superadmin provisioned",
+      "ok": true,
+      "detail": "SUP-2026-00003"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Aarav Sharma",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Priya Patel",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Rohan Mehta",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Sneha Iyer",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Vikram Nair",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Ananya Gupta",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Kabir Singh",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Meera Joshi",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Arjun Rao",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Agent sign in Ishita Bose",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Manager sign in Ritesh Deshpande",
+      "ok": true,
+      "detail": "role=sales_manager"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Manager sign in Karan Khabale",
+      "ok": true,
+      "detail": "role=sales_manager"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Nexus Superadmin sign in",
+      "ok": true,
+      "detail": "role=it_admin"
+    },
+    {
+      "phase": "Authentication",
+      "name": "Unauthenticated request rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authentication",
+      "name": "Invalid bearer token rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authentication",
+      "name": "Public registration disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authentication",
+      "name": "Forgot-password endpoint absent (no public reset)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authentication",
+      "name": "Nexus profile reports Superadmin",
+      "ok": true,
+      "detail": "role=it_admin employee=SUP-2026-00003"
+    },
+    {
+      "phase": "Authorization",
+      "name": "Agent blocked from admin console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authorization",
+      "name": "Agent blocked from manager cockpit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authorization",
+      "name": "Manager blocked from admin console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authorization",
+      "name": "Manager blocked from system health",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authorization",
+      "name": "Superadmin blocked from customer data",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Authorization",
+      "name": "Superadmin blocked from cockpit",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Create company",
+      "ok": true,
+      "detail": "{'id': 6, 'name': 'Zenith Tech Distribution', 'website': 'zenithtech.in', 'industry': 'IT Distribution', 'phone': None, 'address': 'Pune, Maharashtra, India', 'created_at': '2026-12-02T08:30:41.999019', 'updated_at': '2026-12-02T08:30:41.999019'}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Create contact linked to company",
+      "ok": true,
+      "detail": "{'id': 7, 'first_name': 'Rahul', 'last_name': 'Verma', 'email': 'rahul.verma@zenithtech.in', 'phone': '+91 98765 43210', 'title': 'Procurement Manager', 'company_id': 6, 'owner_id': 20, 'created_at': '2026-12-02T08:30:44.101581', 'updated_at': '2026-12-02T08:30:44.101581'}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Create lead",
+      "ok": true,
+      "detail": "{'id': 15, 'first_name': 'Rahul', 'last_name': 'Verma', 'email': 'rahul.verma@zenithtech.in', 'phone': '+91 98765 43210', 'source': 'Inbound', 'status': 'new', 'notes': 'Interested in 300 laptops and Microsoft 365\\n\\nMerged from Rahul Verma:\\nDuplicate record created by an import', 'company_id': 6, 'owner_id': 20, 'created_at': '2026-12-02T08:30:46.197952', 'updated_at': '2026-12-02T14:00:47.201848'}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Advance lead status",
+      "ok": true,
+      "detail": "{'id': 15, 'first_name': 'Rahul', 'last_name': 'Verma', 'email': 'rahul.verma@zenithtech.in', 'phone': '+91 98765 43210', 'source': 'Inbound', 'status': 'contacted', 'notes': 'Interested in 300 laptops and Microsoft 365\\n\\nMerged from Rahul Verma:\\nDuplicate record created by an import', 'company_id': 6, 'owner_id': 20, 'created_at': '2026-12-02T08:30:46.197952', 'updated_at': '2026-12-02T14:08:18.200535'}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Qualify lead",
+      "ok": true,
+      "detail": "{'id': 15, 'first_name': 'Rahul', 'last_name': 'Verma', 'email': 'rahul.verma@zenithtech.in', 'phone': '+91 98765 43210', 'source': 'Inbound', 'status': 'qualified', 'notes': 'Interested in 300 laptops and Microsoft 365\\n\\nMerged from Rahul Verma:\\nDuplicate record created by an import', 'company_id': 6, 'owner_id': 20, 'created_at': '2026-12-02T08:30:46.197952', 'updated_at': '2026-12-02T14:08:20.289835'}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Status reversal requires a reason",
+      "ok": true,
+      "detail": "{'detail': 'A reason is required when reversing a lead status'}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Status reversal with reason succeeds",
+      "ok": true,
+      "detail": "{'id': 15, 'first_name': 'Rahul', 'last_name': 'Verma', 'email': 'rahul.verma@zenithtech.in', 'phone': '+91 98765 43210', 'source': 'Inbound', 'status': 'new', 'notes': 'Interested in 300 laptops and Microsoft 365\\n\\nMerged from Rahul Verma:\\nDuplicate record created by an import', 'company_id': 6, 'owner_id': 20, 'created_at': '2026-12-02T08:30:46.197952', 'updated_at': '2026-12-02T14:08:24.446002'}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Lead search finds record",
+      "ok": true,
+      "detail": "hits=1"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Global search returns company/lead hits",
+      "ok": true,
+      "detail": "hits=3"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Duplicate detection finds same email/phone",
+      "ok": true,
+      "detail": "items=1"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Merge archives duplicate and moves activity",
+      "ok": true,
+      "detail": "{'target': {'id': 15, 'first_name': 'Rahul', 'last_name': 'Verma', 'email': 'rahul.verma@zenithtech.in', 'phone': '+91 98765 43210', 'source': 'Inbound', 'status': 'new', 'notes': 'Interested in 300 laptops and Microsoft 365\\n\\nMerged from Rahul Verma:\\nDuplicate record created by an import', 'company_id': 6, 'owner_id': 20, 'created_at': '2026-12-02T08:30:46.197952', 'updated_at': '2026-12-02T14:08:37.007122'}, 'merged_ids': [32], 'moved_activity_count': 1, 'archived_count': 1}"
+    },
+    {
+      "phase": "Lead, Contact & Pipeline",
+      "name": "Merged duplicate no longer readable",
+      "ok": true,
+      "detail": "{'detail': 'Lead not found'}"
+    },
+    {
+      "phase": "Authorization",
+      "name": "Other team agent cannot read this lead",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "phase": "Authorization",
+      "name": "Manager can read own team's lead",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "phase": "Activities & Timeline",
+      "name": "Create structured call activity",
+      "ok": true,
+      "detail": "{'id': 12, 'type': 'call', 'subject': 'Qualification call', 'description': 'Confirmed budget and device count.', 'due_at': None, 'completed_at': '2026-12-02T08:31:17.393859', 'is_completed': True, 'lead_id': 15, 'contact_id': None, 'opportunity_id': None, 'company_id': None, 'owner_id': 20, 'visibility': 'shared', 'outcome': 'Qualified', 'pain_points': 'Old hardware', 'objections': 'Price', 'budget_signal': 'Approved', 'decision_maker': 'Rahul Verma', 'next_action': 'Send quote', 'follow_up_at': '2026-12-04T08:31:13', 'interaction_at': '2026-12-02T08:31:13', 'attachment_count': 0, 'created_at': '2026-12-02T08:31:15.286656', 'updated_at': '2026-12-02T08:31:17.395296'}"
+    },
+    {
+      "phase": "Activities & Timeline",
+      "name": "Complete activity",
+      "ok": true,
+      "detail": "{'id': 12, 'type': 'call', 'subject': 'Qualification call', 'description': 'Confirmed budget and device count.', 'due_at': None, 'completed_at': '2026-12-02T08:31:17.393859', 'is_completed': True, 'lead_id': 15, 'contact_id': None, 'opportunity_id': None, 'company_id': None, 'owner_id': 20, 'visibility': 'shared', 'outcome': 'Qualified', 'pain_points': 'Old hardware', 'objections': 'Price', 'budget_signal': 'Approved', 'decision_maker': 'Rahul Verma', 'next_action': 'Send quote', 'follow_up_at': '2026-12-04T08:31:13', 'interaction_at': '2026-12-02T08:31:13', 'attachment_count': 0, 'created_at': '2026-12-02T08:31:15.286656', 'updated_at': '2026-12-02T08:31:17.395296'}"
+    },
+    {
+      "phase": "Activities & Timeline",
+      "name": "Unified lead timeline",
+      "ok": true,
+      "detail": "events=28"
+    },
+    {
+      "phase": "Activities & Timeline",
+      "name": "Create private note",
+      "ok": true,
+      "detail": "{'id': 13, 'type': 'note', 'subject': 'Private coaching note', 'description': 'Only the author may read this.', 'due_at': None, 'completed_at': None, 'is_completed': False, 'lead_id': 15, 'contact_id': None, 'opportunity_id': None, 'company_id': None, 'owner_id': 20, 'visibility': 'private', 'outcome': None, 'pain_points': None, 'objections': None, 'budget_signal': None, 'decision_maker': None, 'next_action': None, 'follow_up_at': None, 'interaction_at': None, 'attachment_count': 0, 'created_at': '2026-12-02T08:31:21.544018', 'updated_at': '2026-12-02T08:31:21.544018'}"
+    },
+    {
+      "phase": "Activities & Timeline",
+      "name": "Private note hidden from another agent",
+      "ok": true,
+      "detail": "visible=False"
+    },
+    {
+      "phase": "Activities & Timeline",
+      "name": "Private note hidden from manager",
+      "ok": true,
+      "detail": "visible=False"
+    },
+    {
+      "phase": "Dashboards",
+      "name": "Agent dashboard summary",
+      "ok": true,
+      "detail": "leads=4 pipeline=29200000.00"
+    },
+    {
+      "phase": "Dashboards",
+      "name": "Role-scoped workspace dashboard",
+      "ok": true,
+      "detail": "cards=4"
+    },
+    {
+      "phase": "Dashboards",
+      "name": "Agent personal performance",
+      "ok": true,
+      "detail": "momentum=73"
+    },
+    {
+      "phase": "Dashboards",
+      "name": "Manager personal performance",
+      "ok": true,
+      "detail": "metrics=8"
+    },
+    {
+      "phase": "Authorization",
+      "name": "Superadmin blocked from personal performance",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "phase": "AI Assistance",
+      "name": "Deterministic lead score",
+      "ok": true,
+      "detail": "{'score': 65, 'classification': 'warm', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded'], 'recommendation': 'Schedule a discovery follow-up'}"
+    },
+    {
+      "phase": "AI Assistance",
+      "name": "Next best action with explanation",
+      "ok": true,
+      "detail": "{'lead_id': 15, 'lead_name': 'Rahul Verma', 'action': 'Qualify the lead', 'channel': 'call', 'priority': 'medium', 'reason': 'The lead is still in the new stage.', 'reasons': ['The lead is still in the new stage.', 'Confirm budget, need, and decision maker.'], 'suggested_due_at': '2026-12-03T14:09:10Z', 'status': 'new', 'days_since_activity': 0, 'source': 'rules', 'provider': None, 'ai_note': None}"
+    },
+    {
+      "phase": "AI Assistance",
+      "name": "Rules-based email draft",
+      "ok": true,
+      "detail": "{'subject': 'Following up: the 300-laptop and Microsoft 365 proposal'}"
+    },
+    {
+      "phase": "AI Assistance",
+      "name": "Conversation summary and actions",
+      "ok": true,
+      "detail": "{'summary': 'Rahul asked for a quote for 300 laptops. The budget is approved. We will send the quote on Friday.', 'next_actions': ['We will send the quote on Friday.', 'Next step is a technical review with the IT team.'], 'source': 'rules'}"
+    },
+    {
+      "phase": "AI Assistance",
+      "name": "Today queue with counts",
+      "ok": true,
+      "detail": "{'overdue': 0, 'due_soon': 4, 'at_risk_deals': 0, 'leads_need_attention': 0}"
+    },
+    {
+      "phase": "AI Assistance",
+      "name": "Call notes summary creates linked tasks",
+      "ok": true,
+      "detail": "{'summary': 'Client needs 300 laptops before March. Budget is approved at 1.5 crore. Security and Windows 11 are important.', 'tasks': 2, 'source': 'rules'}"
+    },
+    {
+      "phase": "AI Assistance",
+      "name": "Generated follow-up task is linked to lead",
+      "ok": true,
+      "detail": "task=14 linked=True"
+    },
+    {
+      "phase": "Reports",
+      "name": "Generate weekly report",
+      "ok": true,
+      "detail": "id=17 keys=['period', 'period_start', 'period_end', 'generated_at', 'scope', 'metrics', 'funnel', 'agents', 'sources', 'lost_reasons', 'risks', 'recommendations']"
+    },
+    {
+      "phase": "Reports",
+      "name": "Generate monthly report",
+      "ok": true,
+      "detail": "id=18 keys=['period', 'period_start', 'period_end', 'generated_at', 'scope', 'metrics', 'funnel', 'agents', 'sources', 'lost_reasons', 'risks', 'recommendations']"
+    },
+    {
+      "phase": "Reports",
+      "name": "Generate quarterly report",
+      "ok": true,
+      "detail": "id=19 keys=['period', 'period_start', 'period_end', 'generated_at', 'scope', 'metrics', 'funnel', 'agents', 'sources', 'lost_reasons', 'risks', 'recommendations']"
+    },
+    {
+      "phase": "Reports",
+      "name": "List own reports",
+      "ok": true,
+      "detail": "count=11"
+    },
+    {
+      "phase": "Reports",
+      "name": "Download report CSV",
+      "ok": true,
+      "detail": "chars=1112"
+    },
+    {
+      "phase": "Reports",
+      "name": "Delete own report",
+      "ok": true,
+      "detail": "status=204"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "List notifications",
+      "ok": true,
+      "detail": "count=8"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "Unread notification count",
+      "ok": true,
+      "detail": "{'unread': 4}"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "Mark notification read",
+      "ok": true,
+      "detail": "{'id': 205, 'user_id': 20, 'title': 'New client: Rahul Verma', 'body': 'Source: Referral', 'kind': 'lead', 'event': 'client.created', 'channel': 'in_app', 'severity': 'info', 'entity_type': 'lead', 'entity_id': 32, 'link': '/leads/32', 'is_read': True, 'created_at': '2026-12-02T14:08:30.740361'}"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "Notification preference matrix",
+      "ok": true,
+      "detail": "prefs=32"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "Update notification preference",
+      "ok": true,
+      "detail": "[{'event': 'client.created', 'channel': 'in_app', 'enabled': False}]"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "Create shared reminder",
+      "ok": true,
+      "detail": "{'activity_id': 33, 'owner_id': 20, 'notified': 1}"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "Due reminders list",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "phase": "Notifications & Reminders",
+      "name": "Manager overdue/stalled scan",
+      "ok": true,
+      "detail": "{'overdue_reminders': 2, 'stalled_deals': 1, 'notifications_created': 0}"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Register chat key Aarav Sharma",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Register chat key Priya Patel",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Chat contact directory excludes Superadmin",
+      "ok": true,
+      "detail": "count=23"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Create direct conversation with wrapped keys",
+      "ok": true,
+      "detail": "{'id': 5, 'type': 'direct', 'name': None, 'member_ids': [20, 21], 'member_names': ['Aarav Sharma', 'Priya Patel'], 'last_message_at': '2026-12-02T13:59:54.751Z', 'message_count': 2, 'unread_count': 0}"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Send encrypted message",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Recipient reads ciphertext only",
+      "ok": true,
+      "detail": "messages=3"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Chat unread count",
+      "ok": true,
+      "detail": "{'unread': 1}"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Mark conversation read",
+      "ok": true,
+      "detail": "status=204"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Recipient can fetch own wrapped conversation key",
+      "ok": true,
+      "detail": "{'encrypted_key': 'wrapped-for-priya', 'key_version': 1}"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Outsider cannot read conversation",
+      "ok": true,
+      "detail": "status=404"
+    },
+    {
+      "phase": "Encrypted Chat",
+      "name": "Superadmin cannot read chat messages",
+      "ok": true,
+      "detail": "status=403"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "Update own profile",
+      "ok": true,
+      "detail": "{'id': 20, 'email': 'aarav.sharma@clarity.com', 'full_name': 'Aarav Sharma', 'role': 'sales_representative', 'role_label': 'Sales Agent', 'is_active': True, 'team_id': 5, 'manager_id': 18, 'territory_id': 1, 'job_title': 'Senior Account Executive', 'phone': '+91 90000 55555', 'employee_id': 'AGT-2026-00010', 'hire_date': None, 'last_login_at': '2026-12-02T14:07:20.447604', 'onboarding_completed_at': None}"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "List own sessions",
+      "ok": true,
+      "detail": "count=9"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "Sign out all other devices",
+      "ok": true,
+      "detail": "{'revoked': 1}"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "Revoked session token stops working",
+      "ok": true,
+      "detail": "status=401"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "Change own password",
+      "ok": true,
+      "detail": "status=204"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "New password signs in",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "Superadmin can reset a forgotten password",
+      "ok": true,
+      "detail": "status=204"
+    },
+    {
+      "phase": "Profile & Sessions",
+      "name": "Restored agent sign-in",
+      "ok": true,
+      "detail": "role=sales_representative"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "System health endpoint",
+      "ok": true,
+      "detail": "{'status': 'ok', 'latency': 1.11, 'counts': {'users': 28, 'active_users': 27, 'managers': 4, 'agents': 21, 'teams': 4, 'territories': 2, 'leads': 27, 'contacts': 19, 'companies': 18, 'opportunities': 17, 'activities': 31, 'notifications': 201, 'chat_messages': 11, 'reports': 13, 'audit_logs': 1169, 'active_sessions': 39, 'pending_invites': 0}}"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Security summary",
+      "ok": true,
+      "detail": "{'active_users': 27, 'deactivated_users': 1, 'pending_invites': 0, 'active_sessions': 39, 'failed_logins_7d': 19, 'successful_logins_7d': 127, 'failed_logins_24h': 18, 'locked_accounts': 0, 'stale_accounts': 0, 'sessions_expiring_24h': 0, 'recent_events': [{'id': 1214, 'actor_id': None, 'actor_name': None, 'actor_employee_id': None, 'action': 'http.post', 'entity_type': 'request', 'entity_id': None, 'details': {'path': '/api/v1/auth/login', 'method': 'POST', 'status': 200, 'actor_employee_id': None}, 'changes': {'email': {'type': 'str', 'length': 23}, 'password': '[redacted]'}, 'request_id': '0d545862bcbf46cfab0b6129', 'ip_address': '127.0.0.1', 'success': True, 'created_at': '2026-12-02T14:10:32.977018'}, {'id': 1213, 'actor_id': 29, 'actor_name': 'Ishita Bose', 'actor_employee_id': 'AGT-2026-00019', 'action': 'auth.login', 'entity_type': 'user', 'entity_id': 29, 'details': {'email': 'ishita.bose@clarity.com', 'session_id': 133}, 'changes': None, 'request_id': None, 'ip_address': '127.0.0.1', 'success': True, 'created_at': '2026-12-02T14:10:32.961261'}, {'id': 1212, 'actor_id': 11, 'actor_name': 'Demo Superadmin', 'actor_employee_id': 'SUP-2026-00002', 'action': 'http.post', 'entity_type': 'request', 'entity_id': None, 'details': {'path': '/api/v1/admin/users/29/reset-password', 'method': 'POST', 'status': 204, 'actor_employee_id': 'SUP-2026-00002'}, 'changes': {'new_password': '[redacted]'}, 'request_id': '394b2b865f1a4bd49ec449b5', 'ip_address': '127.0.0.1', 'success': Tru"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Organisation summary",
+      "ok": true,
+      "detail": "{'users': 28, 'teams': 4, 'territories': 2, 'managers': 2, 'unassigned_users': 8}"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Audit log captures admin and CRM actions",
+      "ok": true,
+      "detail": "actions=['auth.login', 'auth.password_changed', 'auth.sessions_revoked', 'chat.key_registered', 'chat.message_sent', 'http.delete', 'http.patch', 'http.post']"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Live active-session monitor",
+      "ok": true,
+      "detail": "sessions=39"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Create one-time invitation",
+      "ok": true,
+      "detail": "status=201 url=yes"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Accept invitation creates account",
+      "ok": true,
+      "detail": "status=201"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Invitation cannot be reused",
+      "ok": true,
+      "detail": "status=400"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Manager reassigns a team record",
+      "ok": true,
+      "detail": "{'entity_type': 'lead', 'entity_id': 15, 'owner_id': 21}"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Team management",
+      "ok": true,
+      "detail": "teams=4"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Territory management",
+      "ok": true,
+      "detail": "territories=2"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Account locks after repeated failed sign-ins",
+      "ok": true,
+      "detail": "status=423"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Locked account appears in monitoring",
+      "ok": true,
+      "detail": "locked=1"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Superadmin unlocks an account",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Unlocked account can sign in",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "phase": "Superadmin Monitoring",
+      "name": "Superadmin signs out all user sessions",
+      "ok": true,
+      "detail": "{'revoked': 2}"
+    },
+    {
+      "phase": "Manager Cockpit",
+      "name": "Cockpit loads for manager",
+      "ok": true,
+      "detail": "metrics=6"
+    },
+    {
+      "phase": "Manager Cockpit",
+      "name": "Cockpit team load is scoped to own team",
+      "ok": true,
+      "detail": "team=['Aarav Sharma', 'Priya Patel', 'Ritesh Deshpande', 'Rohan Mehta', 'Sneha Iyer', 'Vikram Nair']"
+    },
+    {
+      "phase": "Manager Cockpit",
+      "name": "Cockpit forecast and hygiene",
+      "ok": true,
+      "detail": "forecast=3 hygiene=1"
+    },
+    {
+      "phase": "Manager Cockpit",
+      "name": "Cockpit coaching signals field",
+      "ok": true,
+      "detail": "coaching=3"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "everest: Everest Manufacturing \u2014 250 Laptop Refresh",
+      "ok": true,
+      "detail": "lead=17 opp=6 activity=17"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "nova: Nova Bank \u2014 Microsoft 365 800-Seat Renewal",
+      "ok": true,
+      "detail": "lead=18 opp=7 activity=18"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "apex: Apex Health \u2014 Endpoint Security & SOC Bundle",
+      "ok": true,
+      "detail": "lead=19 opp=8 activity=19"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "skyline: Skyline Logistics \u2014 Cloud Migration (40 workloads)",
+      "ok": true,
+      "detail": "lead=20 opp=9 activity=20"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "tender: State Education Board \u2014 5,000 Chromebook Tender",
+      "ok": true,
+      "detail": "lead=21 opp=10 activity=21"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "vertex: Vertex Media \u2014 Autodesk 120-Seat Subscription",
+      "ok": true,
+      "detail": "lead=22 opp=11 activity=22"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "blueriver: BlueRiver Textiles \u2014 Hardware AMC Renewal",
+      "ok": true,
+      "detail": "lead=23 opp=12 activity=23"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "helios: Helios Data Centers \u2014 Server & Storage Expansion",
+      "ok": true,
+      "detail": "lead=24 opp=13 activity=None"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "finpeak: FinPeak \u2014 Annual SaaS Plan (50 seats)",
+      "ok": true,
+      "detail": "lead=25 opp=14 activity=24"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "metro: Metro Clinic \u2014 Firewall Replacement",
+      "ok": true,
+      "detail": "lead=26 opp=15 activity=25"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "closed deal: Acme Software \u2014 60 AutoCAD Licenses",
+      "ok": true,
+      "detail": "opp=16"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "closed deal: Horizon Retail \u2014 POS Rollout",
+      "ok": true,
+      "detail": "opp=17"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "everest: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 95, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Lead has been qualified']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "everest: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Confirm budget and decision maker', 'priority': 'medium', 'reason': 'The lead is qualified; confirm the buying path before quoting.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "everest: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal has recent movement and no blocking signals.'], 'action': 'Keep the next step booked and log the outcome.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "everest: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Sanjay confirmed the company needs 250 business laptops before March. The budget is approved at 1.2 crore. They are also evaluating a Dell quote.', 'objections': ['The budget is approved at 1.2 crore.', 'Security and Windows 11 Pro manageability are important.'], 'next_actions': ['They are also evaluating a Dell quote.', 'We will send a commercial quote and a side-by-side device comparison.', 'Next step is a technical validation with their IT team.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "everest: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: Everest Manufacturing \u2014 250 Laptop Refresh"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "nova: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 95, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Lead has been qualified']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "nova: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Confirm budget and decision maker', 'priority': 'medium', 'reason': 'The lead is qualified; confirm the buying path before quoting.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "nova: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal has recent movement and no blocking signals.'], 'action': 'Keep the next step booked and log the outcome.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "nova: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Neha said the renewal is due in January for 800 seats. Pricing is a concern because the competitor offered a 12 percent discount. Legal needs to review the contract.', 'objections': ['Neha said the renewal is due in January for 800 seats.', 'Pricing is a concern because the competitor offered a 12 percent discount.', 'Legal needs to review the contract.', 'We will share a renewal proposal and confirm the approval path.', 'Next step is a pricing review with procurement on Friday.'], 'next_actions': ['Legal needs to review the contract.', 'We will share a renewal proposal and confirm the approval path.', 'Next step is a pricing review with procurement on Friday.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "nova: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: Nova Bank \u2014 Microsoft 365 800-Seat Renewal"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "apex: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 75, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Initial contact has been made']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "apex: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Schedule the next follow-up', 'priority': 'medium', 'reason': 'The lead has been contacted, but no next step is scheduled.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "apex: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal has recent movement and no blocking signals.'], 'action': 'Keep the next step booked and log the outcome.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "apex: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Kavita needs endpoint protection for 1,200 devices and a managed SOC. Security integration with their existing SIEM is the main concern. They need approval from the CFO before the next quarter.', 'objections': ['Security integration with their existing SIEM is the main concern.', 'They need approval from the CFO before the next quarter.', 'We will schedule a technical demo and share the security architecture.', 'Next step is a demo with the security team.'], 'next_actions': ['We will schedule a technical demo and share the security architecture.', 'Next step is a demo with the security team.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "apex: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: Apex Health \u2014 Endpoint Security & SOC Bundle"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "skyline: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 95, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Lead has been qualified']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "skyline: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Confirm budget and decision maker', 'priority': 'medium', 'reason': 'The lead is qualified; confirm the buying path before quoting.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "skyline: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal has recent movement and no blocking signals.'], 'action': 'Keep the next step booked and log the outcome.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "skyline: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Arvind plans to migrate 40 workloads to Azure before the festive season peak. The timeline is tight. Security and data residency are priorities.', 'objections': ['Security and data residency are priorities.', 'Budget is approved.'], 'next_actions': ['He will introduce the cloud platform team.', 'Next step is a migration workshop and a detailed statement of work.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "skyline: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: Skyline Logistics \u2014 Cloud Migration (40 workloads)"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "tender: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 75, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Initial contact has been made']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "tender: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Schedule the next follow-up', 'priority': 'medium', 'reason': 'The lead has been contacted, but no next step is scheduled.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "tender: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal has recent movement and no blocking signals.'], 'action': 'Keep the next step booked and log the outcome.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "tender: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'The tender requires 5,000 Chromebooks with a three-year warranty. Price is the primary evaluation criterion. Approval depends on the state budget committee.', 'objections': ['Price is the primary evaluation criterion.', 'Approval depends on the state budget committee.'], 'next_actions': ['We will prepare the compliance matrix and submit the bid documents.', 'Next step is a bid review.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "tender: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: State Education Board \u2014 5,000 Chromebook Tender"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "vertex: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 95, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Lead has been qualified']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "vertex: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Confirm budget and decision maker', 'priority': 'medium', 'reason': 'The lead is qualified; confirm the buying path before quoting.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "vertex: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal has recent movement and no blocking signals.'], 'action': 'Keep the next step booked and log the outcome.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "vertex: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Ritu confirmed 120 Autodesk seats renew next month. Pricing is acceptable but they need approval from finance. The competitor is offering a bundle.', 'objections': ['Pricing is acceptable but they need approval from finance.', 'The competitor is offering a bundle.', 'We will send the renewal quote today and schedule a short call with finance.', 'Next step is the finance approval.'], 'next_actions': ['We will send the renewal quote today and schedule a short call with finance.', 'Next step is the finance approval.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "vertex: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: Vertex Media \u2014 Autodesk 120-Seat Subscription"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "blueriver: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 75, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Initial contact has been made']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "blueriver: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Schedule the next follow-up', 'priority': 'medium', 'reason': 'The lead has been contacted, but no next step is scheduled.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "blueriver: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 10, 'reasons': ['The close date is within a week and confidence is below 60%.'], 'action': 'Log the next step and keep the deal moving'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "blueriver: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Manoj said the AMC renewal is delayed because the plant budget is under review. He is concerned about the response time SLA. We need to send the revised SLA and confirm the renewal date.', 'objections': ['Manoj said the AMC renewal is delayed because the plant budget is under review.', 'We need to send the revised SLA and confirm the renewal date.'], 'next_actions': ['Manoj said the AMC renewal is delayed because the plant budget is under review.', 'We need to send the revised SLA and confirm the renewal date.', 'Next step is a call with the plant manager on Monday.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "blueriver: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: BlueRiver Textiles \u2014 Hardware AMC Renewal"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "helios: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 75, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Initial contact has been made']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "helios: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Schedule the next follow-up', 'priority': 'medium', 'reason': 'The lead has been contacted, but no next step is scheduled.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "helios: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'high', 'score': 70, 'reasons': ['The close date passed 10 day(s) ago.', 'No customer interaction is logged for this deal.', 'Negotiation confidence is below 50%.'], 'action': 'Reconfirm the close date or move the stage forward'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "helios: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: Helios Data Centers \u2014 Server & Storage Expansion"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "finpeak: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 95, 'class': 'hot', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded', 'Lead has been qualified']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "finpeak: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'Confirm budget and decision maker', 'priority': 'medium', 'reason': 'The lead is qualified; confirm the buying path before quoting.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "finpeak: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal has recent movement and no blocking signals.'], 'action': 'Keep the next step booked and log the outcome.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "finpeak: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Zoya wants a 50-seat annual plan. Budget is approved and the decision maker is the founder. She needs a security questionnaire completed.', 'objections': ['Budget is approved and the decision maker is the founder.', 'She needs a security questionnaire completed.'], 'next_actions': ['We will send the questionnaire and the annual invoice.', 'Next step is signature this week.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "finpeak: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: FinPeak \u2014 Annual SaaS Plan (50 seats)"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "metro: lead score is explainable",
+      "ok": true,
+      "detail": "{'score': 65, 'class': 'warm', 'reasons': ['Baseline score for a new prospect', 'Email address is available', 'Phone number is available', 'Lead source is recorded']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "metro: next action is specific",
+      "ok": true,
+      "detail": "{'action': 'No action needed', 'priority': 'low', 'reason': 'The lead is marked lost.'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "metro: deal risk is explained",
+      "ok": true,
+      "detail": "{'risk': 'low', 'score': 0, 'reasons': ['The deal is already lost.'], 'action': 'No action needed'}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "metro: call summary and objections",
+      "ok": true,
+      "detail": "{'summary': 'Anil said the competitor offered a lower price and the clinic selected them. The main objection was cost. We will keep in touch for the next renewal.', 'objections': ['Anil said the competitor offered a lower price and the clinic selected them.', 'The main objection was cost.', 'We will keep in touch for the next renewal.'], 'next_actions': ['Next step is a quarterly check-in.']}"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "metro: follow-up email draft",
+      "ok": true,
+      "detail": "Following up: Metro Clinic \u2014 Firewall Replacement"
+    },
+    {
+      "phase": "Domain AI",
+      "name": "Deal-risk list surfaces high-risk deals",
+      "ok": true,
+      "detail": "items=1 high=1"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "Manager list includes Ritesh team domain leads",
+      "ok": true,
+      "detail": "visible=9"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "Cockpit hygiene includes at-risk domain deals",
+      "ok": true,
+      "detail": "hygiene=1"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "All 10 core IT-distribution scenarios created",
+      "ok": true,
+      "detail": "count=10"
+    },
+    {
+      "phase": "Domain Scenarios",
+      "name": "12 domain opportunities in total",
+      "ok": true,
+      "detail": "10 open/lost scenarios plus 2 won deals"
+    }
+  ]
+}

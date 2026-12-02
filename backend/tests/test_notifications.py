@@ -7,7 +7,8 @@ from starlette.requests import Request
 
 from app.api.leads import create_lead, update_lead
 from app.api.notifications import create_shared_reminder, update_preferences
-from app.api.opportunities import create_opportunity, update_opportunity
+from app.api.opportunities import create_opportunity, list_opportunities, update_opportunity
+from app.core.access import visible_owner_ids
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models import Activity, Lead, Notification, Opportunity, Team, User
@@ -50,7 +51,12 @@ def test_automatic_notifications_for_client_and_deal_events():
     db, admin, manager, agent = setup_database()
     lead = create_lead(LeadCreate(first_name="Ada", last_name="Lovelace", email="ada@example.com"), db, agent, fake_request())
     created = db.query(Notification).filter(Notification.event == "client.created").all()
-    assert {item.user_id for item in created} == {admin.id, manager.id, agent.id}
+    assert {item.user_id for item in created} == {manager.id, agent.id}
+    assert admin.id not in {item.user_id for item in created}
+    owner_notification = next(item for item in created if item.user_id == agent.id)
+    manager_notification = next(item for item in created if item.user_id == manager.id)
+    assert owner_notification.title == "New lead added: Ada Lovelace"
+    assert manager_notification.title == "Agent added a lead: Ada Lovelace"
 
     update_lead(lead.id, LeadUpdate(status=LeadStatus.CONVERTED), db, manager, fake_request())
     converted = db.query(Notification).filter(Notification.event == "lead.converted").all()
@@ -61,6 +67,65 @@ def test_automatic_notifications_for_client_and_deal_events():
     won = db.query(Notification).filter(Notification.event == "deal.won").all()
     assert {item.user_id for item in won} >= {admin.id, manager.id, agent.id}
     assert all("Rollout" in item.title for item in won)
+    db.close()
+
+
+def test_it_solution_opportunity_metadata_and_filters():
+    db, _, _, agent = setup_database()
+    renewal = create_opportunity(
+        OpportunityCreate(
+            name="Microsoft 365 renewal",
+            amount=720000,
+            solution_type="software_licensing",
+            oem_vendor="Microsoft",
+            sku_reference="M365-E3",
+            license_seats=800,
+            contract_term_months=12,
+            renewal_date=datetime.utcnow() + timedelta(days=30),
+            quote_reference="QT-2026-101",
+            gross_margin_percent=14.5,
+        ),
+        db,
+        agent,
+        fake_request(),
+    )
+    assert renewal.solution_type == "software_licensing"
+    assert renewal.oem_vendor == "Microsoft"
+    assert renewal.license_seats == 800
+    assert float(renewal.gross_margin_percent) == 14.5
+
+    results = list_opportunities(db, agent, solution_type="software_licensing", oem_vendor="micro", limit=50, offset=0)
+    assert [deal.id for deal in results] == [renewal.id]
+    db.close()
+
+
+def test_manager_cannot_see_another_teams_records_even_if_direct_report_is_misconfigured():
+    db, _, manager, _ = setup_database()
+    other_team = Team(name="Other team")
+    db.add(other_team)
+    db.flush()
+    other_manager = User(
+        email="other-manager@example.com",
+        full_name="Other Manager",
+        hashed_password=hash_password("otherpass1"),
+        role=UserRole.SALES_MANAGER,
+        team_id=other_team.id,
+    )
+    db.add(other_manager)
+    db.flush()
+    other_agent = User(
+        email="other-agent@example.com",
+        full_name="Other Agent",
+        hashed_password=hash_password("otheragent1"),
+        role=UserRole.SALES_REPRESENTATIVE,
+        team_id=other_team.id,
+        # Simulates an incorrect hierarchy assignment that must not leak data.
+        manager_id=manager.id,
+    )
+    db.add(other_agent)
+    db.commit()
+
+    assert other_agent.id not in visible_owner_ids(db, manager)
     db.close()
 
 

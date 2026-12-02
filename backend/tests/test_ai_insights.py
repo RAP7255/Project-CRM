@@ -108,6 +108,29 @@ def test_deal_risk_uses_close_date_and_recent_movement():
     db.close()
 
 
+def test_opportunity_risk_endpoint_uses_logged_activity():
+    db, manager, agent, outsider = setup_database()
+    now = datetime.utcnow()
+    deal = Opportunity(
+        name="Active deal",
+        amount=100000,
+        stage=OpportunityStage.PROPOSAL,
+        probability=70,
+        owner_id=agent.id,
+        expected_close_date=now + timedelta(days=20),
+        updated_at=now - timedelta(days=1),
+    )
+    db.add(deal)
+    db.commit()
+    db.add(Activity(type=ActivityType.CALL, subject="Discovery call", owner_id=agent.id, opportunity_id=deal.id, interaction_at=now, created_at=now))
+    db.commit()
+
+    risk = opportunity_risk(deal.id, db, agent)
+    assert not any("No customer interaction" in reason for reason in risk.reasons)
+    assert risk.risk_level == "low"
+    db.close()
+
+
 def test_today_queue_is_role_scoped_and_prioritised():
     db, manager, agent, outsider = setup_database()
     now = datetime.utcnow()

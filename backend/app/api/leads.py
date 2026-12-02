@@ -104,7 +104,7 @@ def create_lead(
             details={"owner_id": owner_id},
             ip_address=client_ip(request),
         )
-    notify_client_created(db, lead)
+    notify_client_created(db, lead, current_user)
     db.commit()
     db.refresh(lead)
     return lead

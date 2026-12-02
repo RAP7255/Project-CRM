@@ -123,24 +123,51 @@ def notify(
     return created
 
 
-def notify_client_created(db: Session, lead: Lead) -> list[Notification]:
-    recipients = admin_ids(db) | {lead.owner_id} if lead.owner_id else admin_ids(db)
-    if lead.owner_id:
-        owner = db.get(User, lead.owner_id)
-        if owner:
-            recipients |= manager_ids(db, owner)
-    return notify(
-        db,
-        recipients,
-        event="client.created",
-        title=f"New client: {lead.first_name} {lead.last_name}",
-        body=f"Source: {lead.source or 'not recorded'}",
-        kind="lead",
-        entity_type="lead",
-        entity_id=lead.id,
-        link=f"/leads/{lead.id}",
-        dedupe_hours=1,
+def notify_client_created(db: Session, lead: Lead, actor: User) -> list[Notification]:
+    """Notify only the lead owner and their own Manager with relevant wording.
+
+    Lead notifications are deliberately not broadcast to every manager. That
+    avoids exposing one manager's client activity to another manager's team.
+    """
+
+    if not lead.owner_id:
+        return []
+    owner = db.get(User, lead.owner_id)
+    if not owner:
+        return []
+
+    lead_name = f"{lead.first_name} {lead.last_name}"
+    common = {
+        "event": "client.created",
+        "kind": "lead",
+        "entity_type": "lead",
+        "entity_id": lead.id,
+        "link": f"/leads/{lead.id}",
+        "dedupe_hours": 1,
+    }
+    created: list[Notification] = []
+    owner_title = f"New lead added: {lead_name}" if actor.id == owner.id else f"New lead assigned by {actor.full_name}: {lead_name}"
+    created.extend(
+        notify(
+            db,
+            {owner.id},
+            title=owner_title,
+            body=f"Source: {lead.source or 'not recorded'}. Review and schedule the next step.",
+            **common,
+        )
     )
+    manager_recipients = manager_ids(db, owner)
+    if manager_recipients:
+        created.extend(
+            notify(
+                db,
+                manager_recipients,
+                title=f"{owner.full_name} added a lead: {lead_name}",
+                body=f"Source: {lead.source or 'not recorded'}. This lead belongs to your team.",
+                **common,
+            )
+        )
+    return created
 
 
 def notify_assignment(db: Session, entity_type: str, entity_id: int, owner: User, previous_owner_id: int | None) -> list[Notification]:

@@ -242,6 +242,11 @@ def update_me(
     current_user: Annotated[User, Depends(get_current_user)],
     request: Request,
 ):
+    if current_user.role != UserRole.IT_ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Profile details are managed by your Superadmin. You may only change your password.",
+        )
     values = payload.model_dump(exclude_unset=True)
     changes: dict[str, dict] = {}
     for field, value in values.items():

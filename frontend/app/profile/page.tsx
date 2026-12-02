@@ -158,6 +158,7 @@ export default function ProfilePage() {
   }
 
   if (!profile) return null;
+  const isSuperadmin = profile.role === "it_admin";
 
   return (
     <div className="p-5 md:p-8">
@@ -186,7 +187,7 @@ export default function ProfilePage() {
       {saved && <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{saved}</p>}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+        {isSuperadmin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
           <h2 className="text-lg font-semibold">Your details</h2>
           <p className="mt-1 text-sm text-slate-500">Email, role, and employee ID are managed by your Superadmin.</p>
           <form onSubmit={saveProfile} className="mt-5 space-y-4">
@@ -211,7 +212,7 @@ export default function ProfilePage() {
             </div>
             <button className="primary-button" disabled={working}>{working ? "Saving…" : "Save details"}</button>
           </form>
-        </section>
+        </section>}
 
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
           <h2 className="text-lg font-semibold">Change password</h2>
@@ -233,7 +234,7 @@ export default function ProfilePage() {
         </section>
       </div>
 
-      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {isSuperadmin && <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-5">
           <div>
             <h2 className="font-semibold">Active sessions</h2>
@@ -257,7 +258,7 @@ export default function ProfilePage() {
             <p className="px-5 py-8 text-center text-sm text-slate-500">No active sessions.</p>
           )}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

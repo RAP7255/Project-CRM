@@ -48,6 +48,8 @@ def list_opportunities(
     current_user: Annotated[User, Depends(get_current_user)],
     stage: OpportunityStage | None = None,
     owner_id: int | None = None,
+    solution_type: str | None = Query(default=None, max_length=40),
+    oem_vendor: str | None = Query(default=None, max_length=120),
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
@@ -57,6 +59,10 @@ def list_opportunities(
         query = query.filter(Opportunity.stage == stage)
     if owner_id is not None:
         query = query.filter(Opportunity.owner_id == owner_id)
+    if solution_type:
+        query = query.filter(Opportunity.solution_type == solution_type.strip())
+    if oem_vendor:
+        query = query.filter(Opportunity.oem_vendor.ilike(f"%{oem_vendor.strip()}%"))
     return query.order_by(Opportunity.updated_at.desc()).offset(offset).limit(limit).all()
 
 

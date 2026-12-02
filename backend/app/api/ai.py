@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.access import apply_owner_scope
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.models.activity import Activity
 from app.models.lead import Lead, LeadStatus
 from app.models.opportunity import Opportunity
 from app.models.user import User
@@ -23,7 +24,13 @@ from app.schemas.ai import (
     NextBestActionResponse,
     TodayResponse,
 )
-from app.services.ai_insights import build_today, deal_risk_for_opportunity, deal_risks, next_action_for_lead
+from app.services.ai_insights import (
+    build_today,
+    deal_risk_for_opportunity,
+    deal_risks,
+    last_activity_map,
+    next_action_for_lead,
+)
 from app.services.ai_provider import generate_json
 from app.services.meeting_summary import summarize_call
 
@@ -81,7 +88,8 @@ def opportunity_risk(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     deal = accessible_opportunity(opportunity_id, db, current_user)
-    return deal_risk_for_opportunity(db, deal, current_user)
+    last_activity = last_activity_map(db, current_user, Activity.opportunity_id, [deal.id]).get(deal.id)
+    return deal_risk_for_opportunity(db, deal, current_user, last_activity=last_activity)
 
 
 @router.get("/leads/{lead_id}/score", response_model=LeadScoreResponse)

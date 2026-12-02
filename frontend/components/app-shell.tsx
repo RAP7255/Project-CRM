@@ -497,7 +497,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {tourOpen && user && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-7 shadow-2xl">
-            <p className="text-sm font-semibold text-indigo-600">Welcome to Clarity CRM</p>
+            <p className="text-sm font-semibold text-indigo-600">Clarity CRM for IT Solutions</p>
             <p className="mt-1 text-xs text-slate-500">{greeting(user.full_name)} · a quick tour of your workspace</p>
             <h2 className="mt-5 text-2xl font-bold">{tourFor(user.role)[tourStep]?.title}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">{tourFor(user.role)[tourStep]?.body}</p>

@@ -46,14 +46,22 @@ def has_business_access(user: User) -> bool:
 
 
 def team_member_ids(db: Session, user: User) -> list[int]:
-    """Ids visible to a manager: self, direct reports, and same-team members."""
+    """Ids visible to a manager: their own record and their assigned team only.
+
+    A direct-report relationship alone must not bridge teams. This prevents a
+    manager who is accidentally selected as a user's manager from seeing
+    customer records owned by another manager's team.
+    """
 
     from sqlalchemy import or_
 
     conditions = [User.id == user.id]
     if user.team_id is not None:
         conditions.append(User.team_id == user.team_id)
-    conditions.append(User.manager_id == user.id)
+    else:
+        # Legacy managers without a team retain direct-report visibility until
+        # a Superadmin assigns them to a team.
+        conditions.append(User.manager_id == user.id)
     return [row[0] for row in db.query(User.id).filter(or_(*conditions)).all()]
 
 
