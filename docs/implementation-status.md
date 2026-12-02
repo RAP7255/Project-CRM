@@ -2,7 +2,7 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (1 Dec 2026):** 35/35 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (2 Dec 2026):** 37/37 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
 
 **Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
 
@@ -86,7 +86,20 @@ The API already returned 403 for every customer endpoint. A client-side guard wa
 
 **Migration:** none.
 
-**Verification:** 35/35 backend tests, frontend lint and production build, and a browser check of the Today queue and lead next-action card.
+**Verification:** 37/37 backend tests, frontend lint and production build, and a browser check of the Today queue and lead next-action card.
+
+## Wave 6 — Manager cockpit and call notes ✅
+
+- New manager-only `/cockpit` page and `GET /cockpit` endpoint: forecast buckets, team workload, deal hygiene, coaching signals, and recent wins.
+- The cockpit uses the same role scoping as the rest of the CRM. Managers see themselves, direct reports, and same-team members; private notes are excluded.
+- New `/call-notes` page and `POST /ai/meetings/summarize` endpoint. A transcript becomes a short summary, key points, objections, and next actions.
+- Follow-up tasks are optional. When the user asks for them, each task is assigned to the current user, linked to the selected lead or deal, and deduplicated against open tasks.
+- The raw transcript is not stored. Only the tasks the user approves are written to the CRM.
+- Rules remain the source of truth. An external model can improve the wording, but a failure silently falls back to the built-in rules.
+
+**Migration:** none.
+
+**Verification:** 37/37 backend tests, frontend lint and production build, and live API checks of the cockpit and call-summary endpoints.
 
 ## Phase A — Secure multi-user administration ✅
 

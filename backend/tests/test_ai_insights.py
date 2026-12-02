@@ -7,13 +7,14 @@ os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 import pytest
 from fastapi import HTTPException
 
-from app.api.ai import lead_next_action, list_deal_risks, opportunity_risk, today
+from app.api.ai import lead_next_action, list_deal_risks, opportunity_risk, summarize_meeting, today
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from app.models import Activity, Lead, Opportunity, Team, User
 from app.models.activity import ActivityType
 from app.models.opportunity import OpportunityStage
 from app.models.user import UserRole
+from app.schemas.ai import MeetingSummaryRequest
 from app.services.ai_insights import build_today, deal_risk_for_opportunity, deal_risks, next_action_for_lead
 from app.services.ai_provider import OllamaProvider, OpenAICompatibleProvider, extract_json
 
@@ -179,3 +180,55 @@ def test_ollama_provider_parses_chat_response(monkeypatch):
     monkeypatch.setattr("app.services.ai_provider.request.urlopen", fake_urlopen)
     provider = OllamaProvider("http://localhost:11434", "llama-test", 9)
     assert provider.generate("system", "prompt") == "local answer"
+
+
+def test_meeting_summary_extracts_objections_and_creates_tasks(monkeypatch):
+    db, manager, agent, outsider = setup_database()
+    now = datetime.utcnow()
+    monkeypatch.setattr("app.services.meeting_summary.generate_json", lambda *args, **kwargs: (None, None))
+    lead = Lead(
+        first_name="Sarah",
+        last_name="Connor",
+        email="sarah@example.com",
+        status="contacted",
+        owner_id=agent.id,
+    )
+    db.add(lead)
+    db.commit()
+    payload = MeetingSummaryRequest(
+        transcript=(
+            "Sarah said the pricing feels too expensive for the current budget. "
+            "We will send a revised proposal with a smaller package on Friday. "
+            "She needs approval from her finance director before signing. "
+            "I will call her next Tuesday to confirm the next step."
+        ),
+        lead_id=lead.id,
+        create_tasks=True,
+        task_due_at=now + timedelta(days=1),
+    )
+
+    result = summarize_meeting(payload, db, agent)
+    db.commit()
+
+    assert result.source == "rules"
+    assert result.lead_id == lead.id
+    assert "expensive" in result.summary.lower()
+    assert any("budget" in objection.lower() for objection in result.objections)
+    assert any("send" in action.lower() for action in result.next_actions)
+    assert result.recommended_follow_up
+    assert result.tasks
+    task = db.get(Activity, result.tasks[0].id)
+    assert task is not None
+    assert task.type == ActivityType.TASK
+    assert task.owner_id == agent.id
+    assert task.lead_id == lead.id
+    assert task.due_at is not None
+
+    repeated = summarize_meeting(payload, db, agent)
+    assert repeated.tasks
+    assert all(item.created is False for item in repeated.tasks)
+
+    with pytest.raises(HTTPException) as error:
+        summarize_meeting(payload, db, outsider)
+    assert error.value.status_code == 404
+    db.close()

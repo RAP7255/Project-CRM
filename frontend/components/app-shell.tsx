@@ -46,10 +46,12 @@ type SearchHit = {
 
 type NavItem = { href: string; label: string; glyph: string; roles?: string[] };
 
-const SALES_ROLES = ["admin", "sales_manager", "sales_representative"];
+const SALES_ROLES = ["admin", "sales_manager", "sales_admin", "sales_representative"];
+const MANAGER_ROLES = ["admin", "sales_manager", "sales_admin"];
 
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", glyph: "▦" },
+  { href: "/cockpit", label: "Team cockpit", glyph: "▥", roles: MANAGER_ROLES },
   { href: "/today", label: "Today", glyph: "☀", roles: SALES_ROLES },
   { href: "/", label: "Leads", glyph: "◉", roles: SALES_ROLES },
   { href: "/contacts", label: "Contacts", glyph: "○", roles: SALES_ROLES },
@@ -59,6 +61,7 @@ const NAV: NavItem[] = [
   { href: "/reports", label: "Reports", glyph: "▤", roles: SALES_ROLES },
   { href: "/info", label: "Info & FAQ", glyph: "?" },
   { href: "/ai-assist", label: "AI Assist", glyph: "✦", roles: SALES_ROLES },
+  { href: "/call-notes", label: "Call notes", glyph: "✎", roles: SALES_ROLES },
   { href: "/admin", label: "Admin console", glyph: "⚙", roles: ["it_admin"] },
 ];
 
@@ -305,7 +308,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (isPublic) return <>{children}</>;
 
   const nav = NAV.filter((item) => !item.roles || (user && item.roles.includes(user.role)));
-  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/today"];
+  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/today", "/cockpit", "/call-notes"];
   const superadminBlocked = user?.role === "it_admin" && businessPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );

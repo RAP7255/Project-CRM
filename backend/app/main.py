@@ -12,6 +12,7 @@ from app.api.ai import router as ai_router
 from app.api.auth import router as auth_router
 from app.api.chat import router as chat_router
 from app.api.chat import ws_router as chat_ws_router
+from app.api.cockpit import router as cockpit_router
 from app.api.companies import router as companies_router
 from app.api.contacts import router as contacts_router
 from app.api.dashboard import router as dashboard_router
@@ -67,6 +68,7 @@ app.include_router(opportunities_router, prefix=settings.api_prefix, tags=["oppo
 app.include_router(activities_router, prefix=settings.api_prefix, tags=["activities"], dependencies=business_only)
 app.include_router(timeline_router, prefix=settings.api_prefix, tags=["timeline"], dependencies=business_only)
 app.include_router(dashboard_router, prefix=settings.api_prefix, tags=["dashboard"])
+app.include_router(cockpit_router, prefix=settings.api_prefix, tags=["cockpit"], dependencies=business_only)
 app.include_router(ai_router, prefix=settings.api_prefix, tags=["ai"], dependencies=business_only)
 app.include_router(notifications_router, prefix=settings.api_prefix, tags=["notifications"], dependencies=business_only)
 app.include_router(notifications_ws_router, prefix=settings.api_prefix, tags=["notifications"])

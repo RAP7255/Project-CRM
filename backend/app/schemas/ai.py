@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 from app.schemas.sanitized import SanitizedModel
@@ -30,6 +32,35 @@ class ConversationSummaryResponse(BaseModel):
     summary: str
     next_actions: list[str]
     source: str = "rules"
+
+
+class MeetingSummaryRequest(SanitizedModel):
+    transcript: str = Field(min_length=20, max_length=20000)
+    lead_id: int | None = None
+    opportunity_id: int | None = None
+    create_tasks: bool = False
+    task_due_at: datetime | None = None
+
+
+class TaskLink(BaseModel):
+    id: int
+    subject: str
+    due_at: str | None = None
+    link: str
+    created: bool = True
+
+
+class MeetingSummaryResponse(BaseModel):
+    summary: str
+    key_points: list[str] = []
+    objections: list[str] = []
+    next_actions: list[str] = []
+    recommended_follow_up: str
+    tasks: list[TaskLink] = []
+    lead_id: int | None = None
+    opportunity_id: int | None = None
+    source: str = "rules"
+    provider: str | None = None
 
 
 class NextBestActionResponse(BaseModel):

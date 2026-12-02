@@ -18,11 +18,14 @@ from app.schemas.ai import (
     EmailDraftRequest,
     EmailDraftResponse,
     LeadScoreResponse,
+    MeetingSummaryRequest,
+    MeetingSummaryResponse,
     NextBestActionResponse,
     TodayResponse,
 )
 from app.services.ai_insights import build_today, deal_risk_for_opportunity, deal_risks, next_action_for_lead
 from app.services.ai_provider import generate_json
+from app.services.meeting_summary import summarize_call
 
 router = APIRouter(prefix="/ai")
 
@@ -137,3 +140,29 @@ def summarize_conversation(payload: ConversationSummaryRequest, _: Annotated[Use
     summary = " ".join(sentences[:3])
     actions = [sentence.strip() for sentence in sentences if re.search(r"\b(follow up|send|schedule|call|share|next step)\b", sentence, re.IGNORECASE)]
     return ConversationSummaryResponse(summary=summary, next_actions=actions[:5] or ["Review the conversation and define the next follow-up."])
+
+
+@router.post("/meetings/summarize", response_model=MeetingSummaryResponse)
+def summarize_meeting(
+    payload: MeetingSummaryRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    lead = accessible_lead(payload.lead_id, db, current_user) if payload.lead_id else None
+    opportunity = (
+        accessible_opportunity(payload.opportunity_id, db, current_user)
+        if payload.opportunity_id
+        else None
+    )
+    result = summarize_call(
+        db,
+        current_user,
+        payload.transcript,
+        lead=lead,
+        opportunity=opportunity,
+        create_tasks=payload.create_tasks,
+        task_due_at=payload.task_due_at,
+    )
+    if payload.create_tasks:
+        db.commit()
+    return result

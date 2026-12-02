@@ -44,6 +44,14 @@ export const activityFormSchema = z.object({
   follow_up_at: trimmed.optional(),
 });
 
+export const meetingSummarySchema = z.object({
+  transcript: trimmed.min(20, "Paste at least a few sentences from the call").max(20000),
+  lead_id: trimmed.optional(),
+  opportunity_id: trimmed.optional(),
+  task_due_at: trimmed.optional(),
+  create_tasks: z.boolean(),
+});
+
 export const userCreateSchema = z.object({
   email: emailSchema,
   full_name: trimmed.min(2, "Full name must be at least 2 characters"),

@@ -22,6 +22,8 @@ The project uses a Next.js frontend, FastAPI backend, PostgreSQL database, SQLAl
 - A role-scoped **Today** queue: overdue follow-ups, work due soon, leads needing contact, and at-risk deals
 - Explainable next-best-action for every lead, with reasons, channel, priority, and due date
 - Deal-risk flags on the pipeline and in the work queue
+- **Team cockpit** for managers: forecast, team workload, pipeline hygiene, coaching signals, and recent wins
+- **Call notes** that turn a transcript into a summary, objections, next actions, and follow-up tasks
 - Explainable lead scoring with hot/warm/cold classification
 - Follow-up email drafting
 - Conversation summaries and suggested next actions
@@ -149,11 +151,13 @@ Open `http://localhost:3000` and register a sales representative account. For lo
 | --- | --- |
 | `/` | Leads: create, search, filter, and advance leads |
 | `/dashboard` | Live sales KPIs, reminders, and notifications |
+| `/cockpit` | Manager view of forecast, team workload, hygiene, and coaching |
 | `/today` | Role-scoped work queue with next actions and deal risks |
 | `/contacts` | Contacts and company records |
 | `/pipeline` | Opportunity Kanban board and deal creation |
 | `/activities` | Tasks, notes, calls, meetings, and follow-ups |
 | `/ai-assist` | Lead scoring, email drafts, and conversation summaries |
+| `/call-notes` | Summarize a call and create linked follow-up tasks |
 
 ## API modules
 
@@ -168,6 +172,7 @@ All application API routes are prefixed with `/api/v1`.
 | Opportunities | `/opportunities` |
 | Activities | `/activities` |
 | Dashboard | `/dashboard/summary` |
+| Manager cockpit | `/cockpit` |
 | Notifications | `/notifications` |
 | AI assistance | `/ai` |
 
