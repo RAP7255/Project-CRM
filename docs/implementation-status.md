@@ -113,6 +113,22 @@ The API already returned 403 for every customer endpoint. A client-side guard wa
 
 **Verification:** 39/39 backend tests, frontend lint and production build.
 
+## Wave 8 — Dedicated sign-in, self-service, and Superadmin monitoring ✅
+
+- New dedicated `/login` page. Protected routes redirect unauthenticated visitors there, and the in-shell sign-in/sign-up modal and registration link are gone.
+- Role-based landing after sign-in: Superadmin to the monitoring dashboard, Managers and Sales Agents to Today.
+- Sales Agents get `/my-performance`: month metrics, momentum and streak, revenue trend, activity mix, pipeline by stage, recent wins, and a ranked focus list. It only reads the signed-in user's own records.
+- Self-service `/profile`: update name, phone, and job title; change password (which signs out every session); view and revoke active sessions or sign out all other devices.
+- Leads list now exports the current filtered view to CSV on the client.
+- Superadmin `/admin` is restricted to `it_admin` and adds a Monitoring tab: database connectivity and latency, uptime, record counts, security signals, non-secret configuration, and live active sessions with per-session sign-out.
+- User actions add account unlock and sign-out-all-sessions. Every action is written to the audit log.
+
+**API:** `GET /dashboard/my-performance`, `PATCH /auth/me`, `POST /auth/sessions/revoke-others`, `POST /admin/users/{id}/unlock`, `POST /admin/users/{id}/revoke-sessions`, `GET /admin/sessions`, `POST /admin/sessions/{id}/revoke`, `GET /admin/system/health`.
+
+**Migration:** none.
+
+**Verification:** 42/42 backend tests, frontend lint and production build.
+
 ## Phase A — Secure multi-user administration ✅
 
 - Public registration is disabled by default and forced off in production.

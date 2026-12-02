@@ -8,8 +8,8 @@ The project uses a Next.js frontend, FastAPI backend, PostgreSQL database, SQLAl
 
 ### CRM workspace
 
-- JWT sign-up, sign-in, sign-out, and protected API access
-- Roles for admin, sales manager, sales representative, and viewer
+- JWT sign-in, sign-out, dedicated `/login`, and protected API access; accounts are provisioned by the Superadmin
+- Exactly three roles: Superadmin (accounts, logs, monitoring), Manager (team data), and Sales Agent (own data)
 - Lead creation, search, filtering, status updates, and archiving
 - Contact and company management with contact-to-company linking
 - Opportunity pipeline with deal value, probability, expected close date, and drag-and-drop stages
@@ -144,22 +144,27 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` and register a sales representative account. For local development, the frontend stores the session token in local storage.
+Open `http://localhost:3000`. You are redirected to the dedicated `/login` page; there is no public sign-up. Accounts are created by the Superadmin through the admin console or a one-time invitation link. For local development, the frontend stores the session token in local storage.
 
 ## Frontend routes
 
 | Route | Purpose |
 | --- | --- |
+| `/login` | Dedicated sign-in page; no public registration |
+| `/accept-invite` | One-time invitation acceptance and first password setup |
 | `/` | Leads: create, search, filter, and advance leads |
 | `/leads/[id]` | Lead detail: timeline, next best action, duplicate detection and merge |
 | `/dashboard` | Live sales KPIs, reminders, and notifications |
 | `/cockpit` | Manager view of forecast, team workload, hygiene, and coaching |
 | `/today` | Role-scoped work queue with next actions and deal risks |
+| `/my-performance` | Sales Agent personal performance, momentum, and focus list |
+| `/profile` | Self-service name, phone, job title, password, and active sessions |
 | `/contacts` | Contacts and company records |
 | `/pipeline` | Opportunity Kanban board and deal creation |
 | `/activities` | Tasks, notes, calls, meetings, and follow-ups |
 | `/ai-assist` | Lead scoring, email drafts, and conversation summaries |
 | `/call-notes` | Summarize a call and create linked follow-up tasks |
+| `/admin` | Superadmin console: accounts, monitoring, health, sessions, and audit logs |
 
 ## API modules
 
@@ -173,8 +178,10 @@ All application API routes are prefixed with `/api/v1`.
 | Companies | `/companies` |
 | Opportunities | `/opportunities` |
 | Activities | `/activities` |
-| Dashboard | `/dashboard/summary` |
+| Dashboard | `/dashboard/summary` and `/dashboard/workspace` |
+| My performance | `/dashboard/my-performance` |
 | Manager cockpit | `/cockpit` |
+| Administration | `/admin` (users, invites, teams, territories, audit, health, sessions) |
 | Notifications | `/notifications` |
 | AI assistance | `/ai` |
 

@@ -149,6 +149,27 @@ export default function Home() {
     window.localStorage.setItem("crm-lead-views", JSON.stringify(next));
   }
 
+  function exportLeads() {
+    if (shown.length === 0) {
+      setError("There are no leads in the current view to export.");
+      return;
+    }
+    const rows = [
+      ["First name", "Last name", "Email", "Phone", "Source", "Status", "Created"],
+      ...shown.map((lead) => [lead.first_name, lead.last_name, lead.email ?? "", lead.phone ?? "", lead.source ?? "", lead.status, lead.created_at]),
+    ];
+    const csv = rows
+      .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
+      .join("\r\n");
+    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `clarity-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="p-5 md:p-8">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
@@ -158,6 +179,7 @@ export default function Home() {
           <p className="mt-2 text-sm text-slate-500">Capture, qualify, and convert every opportunity.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button onClick={exportLeads} className="soft-button">Export CSV</button>
           <button onClick={openLead} className="primary-button">+ New lead</button>
         </div>
       </header>

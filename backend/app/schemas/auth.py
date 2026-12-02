@@ -58,5 +58,11 @@ class PasswordChangeRequest(SanitizedModel):
     new_password: str = Field(min_length=8, max_length=128)
 
 
+class ProfileUpdate(SanitizedModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=255)
+    phone: str | None = Field(default=None, max_length=50)
+    job_title: str | None = Field(default=None, max_length=120)
+
+
 def is_valid_role(role: str) -> bool:
     return role in UserRole.ALL

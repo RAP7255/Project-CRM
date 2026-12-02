@@ -13,7 +13,9 @@ from app.models.lead import Lead, LeadStatus
 from app.models.opportunity import Opportunity, OpportunityStage
 from app.models.user import User
 from app.schemas.dashboard import DashboardSummary, SearchResponse, WorkspaceDashboard
+from app.schemas.performance import MyPerformance
 from app.services.analytics import build_workspace_dashboard, global_search
+from app.services.performance import build_my_performance
 
 router = APIRouter(prefix="/dashboard")
 
@@ -51,6 +53,14 @@ def get_workspace(
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     return build_workspace_dashboard(db, current_user)
+
+
+@router.get("/my-performance", response_model=MyPerformance)
+def get_my_performance(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(business_user)],
+):
+    return build_my_performance(db, current_user)
 
 
 @router.get("/search", response_model=SearchResponse)

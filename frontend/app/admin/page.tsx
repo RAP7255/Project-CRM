@@ -28,6 +28,8 @@ type AdminUser = {
   employee_id: string | null;
   hire_date: string | null;
   last_login_at: string | null;
+  failed_login_attempts?: number;
+  locked_until?: string | null;
   created_at: string;
 };
 type Team = { id: number; name: string; department: string | null; description: string | null; manager_id: number | null; is_active: boolean; member_count: number; created_at: string };
@@ -47,9 +49,24 @@ type Invite = {
   invite_url?: string;
 };
 type Audit = { id: number; actor_id: number | null; actor_name: string | null; actor_employee_id: string | null; action: string; entity_type: string; entity_id: number | null; details: Record<string, unknown> | null; changes: Record<string, unknown> | null; request_id: string | null; ip_address: string | null; success: boolean; created_at: string };
-type Security = { active_users: number; deactivated_users: number; pending_invites: number; active_sessions: number; failed_logins_7d: number; successful_logins_7d: number; recent_events: Audit[] };
+type Security = { active_users: number; deactivated_users: number; pending_invites: number; active_sessions: number; failed_logins_7d: number; successful_logins_7d: number; failed_logins_24h: number; locked_accounts: number; stale_accounts: number; sessions_expiring_24h: number; recent_events: Audit[] };
 type Organization = { users: number; teams: number; territories: number; managers: number; unassigned_users: number };
 type Session = { id: number; user_id: number; user_agent: string | null; ip_address: string | null; created_at: string; last_used_at: string; expires_at: string; revoked_at: string | null };
+type AdminSession = Session & { user_name: string; user_email: string; employee_id: string | null; role: string };
+type Health = {
+  status: string;
+  app_name: string;
+  version: string;
+  environment: string;
+  server_time: string;
+  uptime_seconds: number;
+  database_connected: boolean;
+  database_latency_ms: number;
+  database_dialect: string;
+  counts: Record<string, number>;
+  security: Record<string, number>;
+  configuration: Record<string, string | boolean>;
+};
 
 const ROLES: { value: string; label: string }[] = [
   { value: "it_admin", label: "Superadmin" },
@@ -57,7 +74,7 @@ const ROLES: { value: string; label: string }[] = [
   { value: "sales_representative", label: "Sales Agent" },
 ];
 
-const TABS = ["Overview", "Users", "Invitations", "Teams & territories", "Audit log"] as const;
+const TABS = ["Overview", "Monitoring", "Users", "Invitations", "Teams & territories", "Audit log"] as const;
 type Tab = (typeof TABS)[number];
 
 function nullableNumber(value: FormDataEntryValue | null): number | null {
@@ -81,6 +98,9 @@ export default function AdminPage() {
   const [audit, setAudit] = useState<Audit[]>([]);
   const [security, setSecurity] = useState<Security | null>(null);
   const [organization, setOrganization] = useState<Organization | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
+  const [adminSessions, setAdminSessions] = useState<AdminSession[]>([]);
+  const [monitoring, setMonitoring] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -115,6 +135,22 @@ export default function AdminPage() {
     setAudit(recentAudit);
   }, []);
 
+  const loadMonitoring = useCallback(async () => {
+    setMonitoring(true);
+    try {
+      const [systemHealth, activeSessions] = await Promise.all([
+        apiFetch<Health>("/admin/system/health"),
+        apiFetch<AdminSession[]>("/admin/sessions?active_only=true"),
+      ]);
+      setHealth(systemHealth);
+      setAdminSessions(activeSessions);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load monitoring data.");
+    } finally {
+      setMonitoring(false);
+    }
+  }, []);
+
   useEffect(() => {
     async function boot() {
       if (!authToken()) {
@@ -124,7 +160,7 @@ export default function AdminPage() {
       try {
         const current = await apiFetch<Me>("/auth/me");
         setMe(current);
-        if (!["it_admin", "admin"].includes(current.role)) {
+        if (!["it_admin"].includes(current.role)) {
           setAccessError("The administration console is limited to Superadmins.");
           return;
         }
@@ -136,6 +172,45 @@ export default function AdminPage() {
     }
     void boot();
   }, [loadDirectory, loadOverview]);
+
+  useEffect(() => {
+    if (tab !== "Monitoring" || health) return;
+    const timer = window.setTimeout(() => void loadMonitoring(), 0);
+    return () => window.clearTimeout(timer);
+  }, [tab, health, loadMonitoring]);
+
+  async function unlockAccount(user: AdminUser) {
+    setError("");
+    try {
+      await apiFetch<AdminUser>(`/admin/users/${user.id}/unlock`, { method: "POST" });
+      await loadDirectory();
+      setMessage(`${user.full_name} was unlocked and can sign in again.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not unlock the account.");
+    }
+  }
+
+  async function revokeAllSessions(user: AdminUser) {
+    setError("");
+    try {
+      const result = await apiFetch<{ revoked: number }>(`/admin/users/${user.id}/revoke-sessions`, { method: "POST" });
+      await Promise.all([loadDirectory(), health ? loadMonitoring() : Promise.resolve()]);
+      setMessage(`Signed out ${result.revoked} session${result.revoked === 1 ? "" : "s"} for ${user.full_name}.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not sign out the sessions.");
+    }
+  }
+
+  async function revokeAdminSession(session: AdminSession) {
+    setError("");
+    try {
+      await apiFetch(`/admin/sessions/${session.id}/revoke`, { method: "POST" });
+      setAdminSessions((current) => current.filter((item) => item.id !== session.id));
+      setMessage(`Signed out ${session.user_name}'s session.`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not revoke the session.");
+    }
+  }
 
   async function refreshAudit() {
     const params = new URLSearchParams({ limit: "100" });
@@ -438,6 +513,110 @@ export default function AdminPage() {
         </div>
       )}
 
+      {tab === "Monitoring" && (
+        <div className="space-y-6">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div>
+              <h2 className="font-semibold">System health</h2>
+              <p className="mt-1 text-sm text-slate-500">Live checks that only the Superadmin can see. Chat message content is never exposed.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${health?.status === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                {health ? (health.status === "ok" ? "All systems normal" : "Degraded") : "Checking…"}
+              </span>
+              <button onClick={() => void loadMonitoring()} className="soft-button" disabled={monitoring}>
+                {monitoring ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+          </section>
+
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Database" value={health?.database_connected ? "Connected" : "Down"} tone={health?.database_connected ? "bg-emerald-500" : "bg-rose-500"} />
+            <Stat label="Database latency" value={health ? `${health.database_latency_ms} ms` : "—"} tone="bg-sky-500" />
+            <Stat label="Uptime" value={health ? formatUptime(health.uptime_seconds) : "—"} tone="bg-indigo-500" />
+            <Stat label="Active sessions" value={health?.counts.active_sessions ?? 0} tone="bg-violet-500" />
+          </section>
+
+          <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b border-slate-100 p-5">
+                <h2 className="font-semibold">Record counts</h2>
+                <p className="mt-1 text-sm text-slate-500">How much data the workspace holds right now.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-3">
+                {Object.entries(health?.counts ?? {}).map(([key, value]) => (
+                  <div key={key} className="bg-white px-4 py-3">
+                    <p className="text-xs uppercase tracking-wide text-slate-400">{key.replaceAll("_", " ")}</p>
+                    <p className="mt-0.5 text-lg font-semibold">{value}</p>
+                  </div>
+                ))}
+                {!health && <p className="col-span-full bg-white px-4 py-8 text-center text-sm text-slate-500">Loading counts…</p>}
+              </div>
+            </section>
+
+            <div className="space-y-6">
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="font-semibold">Security signals</h2>
+                <p className="mt-1 text-sm text-slate-500">Accounts that may need attention.</p>
+                <div className="mt-4 space-y-2">
+                  <MonitorRow label="Locked accounts" value={health?.security.locked_accounts ?? 0} alert={(health?.security.locked_accounts ?? 0) > 0} />
+                  <MonitorRow label="Stale accounts (30d+)" value={health?.security.stale_accounts ?? 0} alert={(health?.security.stale_accounts ?? 0) > 0} />
+                  <MonitorRow label="Sessions expiring (24h)" value={health?.security.sessions_expiring_24h ?? 0} />
+                  <MonitorRow label="Failed logins (24h)" value={health?.security.failed_logins_24h ?? 0} alert={(health?.security.failed_logins_24h ?? 0) >= 5} />
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 className="font-semibold">Configuration</h2>
+                <p className="mt-1 text-sm text-slate-500">Non-secret runtime settings.</p>
+                <dl className="mt-4 space-y-2 text-sm">
+                  {Object.entries(health?.configuration ?? {}).map(([key, value]) => (
+                    <div key={key} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
+                      <dt className="text-slate-500">{key.replaceAll("_", " ")}</dt>
+                      <dd className="font-medium text-slate-800">{String(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            </div>
+          </div>
+
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-5">
+              <div>
+                <h2 className="font-semibold">Active sessions</h2>
+                <p className="mt-1 text-sm text-slate-500">Device metadata only — message content stays end-to-end encrypted.</p>
+              </div>
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{adminSessions.length} open</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
+                  <tr><th className="px-5 py-3">User</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Device</th><th className="px-5 py-3">IP</th><th className="px-5 py-3">Started</th><th className="px-5 py-3">Expires</th><th className="px-5 py-3">Action</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {adminSessions.map((session) => (
+                    <tr key={session.id}>
+                      <td className="px-5 py-3">
+                        <span className="block font-medium">{session.user_name}</span>
+                        <span className="block text-xs text-slate-500">{session.user_email}</span>
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">{session.role}</td>
+                      <td className="max-w-xs truncate px-5 py-3 text-xs text-slate-500" title={session.user_agent ?? ""}>{session.user_agent ?? "Unknown"}</td>
+                      <td className="px-5 py-3 text-slate-500">{session.ip_address ?? "—"}</td>
+                      <td className="px-5 py-3 text-slate-500">{formatDate(session.created_at, true)}</td>
+                      <td className="px-5 py-3 text-slate-500">{formatDate(session.expires_at, true)}</td>
+                      <td className="px-5 py-3"><button onClick={() => void revokeAdminSession(session)} className="text-xs font-semibold text-rose-600">Sign out</button></td>
+                    </tr>
+                  ))}
+                  {adminSessions.length === 0 && <tr><td colSpan={7} className="px-5 py-10 text-center text-slate-500">No active sessions.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+
       {tab === "Users" && (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 md:flex-row md:items-center">
@@ -485,6 +664,9 @@ export default function AdminPage() {
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${user.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
                         {user.is_active ? "Active" : "Deactivated"}
                       </span>
+                      {user.locked_until && new Date(user.locked_until) > new Date() && (
+                        <span className="ml-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-semibold text-rose-700">Locked</span>
+                      )}
                     </td>
                     <td className="px-5 py-3 text-slate-500">{formatDate(user.last_login_at, true)}</td>
                     <td className="px-5 py-3">
@@ -493,6 +675,10 @@ export default function AdminPage() {
                         <button onClick={() => void toggleActive(user)} className={user.is_active ? "text-rose-600" : "text-emerald-600"}>{user.is_active ? "Deactivate" : "Activate"}</button>
                         <button onClick={() => void resetPassword(user)} className="text-slate-600">Reset password</button>
                         <button onClick={() => void openSessions(user)} className="text-slate-600">Sessions</button>
+                        <button onClick={() => void revokeAllSessions(user)} className="text-amber-700">Sign out</button>
+                        {user.locked_until && new Date(user.locked_until) > new Date() && (
+                          <button onClick={() => void unlockAccount(user)} className="text-emerald-700">Unlock</button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -778,13 +964,31 @@ export default function AdminPage() {
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
+function Stat({ label, value, tone }: { label: string; value: number | string; tone: string }) {
   return (
     <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className={`mb-4 h-1.5 w-10 rounded-full ${tone}`} />
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-1 text-2xl font-bold">{value}</p>
     </article>
+  );
+}
+
+function formatUptime(seconds: number): string {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+function MonitorRow({ label, value, alert = false }: { label: string; value: number; alert?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between rounded-xl border px-3 py-2 text-sm ${alert ? "border-amber-200 bg-amber-50" : "border-slate-100 bg-slate-50"}`}>
+      <span className={alert ? "font-medium text-amber-900" : "text-slate-600"}>{label}</span>
+      <span className={`font-semibold ${alert ? "text-amber-900" : "text-slate-800"}`}>{value}</span>
+    </div>
   );
 }
 

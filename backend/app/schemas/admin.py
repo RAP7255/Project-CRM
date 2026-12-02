@@ -106,6 +106,8 @@ class AdminUserResponse(BaseModel):
     employee_id: str | None
     hire_date: date | None
     last_login_at: datetime | None
+    failed_login_attempts: int = 0
+    locked_until: datetime | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -195,7 +197,33 @@ class SecuritySummary(BaseModel):
     active_sessions: int
     failed_logins_7d: int
     successful_logins_7d: int
+    failed_logins_24h: int = 0
+    locked_accounts: int = 0
+    stale_accounts: int = 0
+    sessions_expiring_24h: int = 0
     recent_events: list[AuditLogResponse]
+
+
+class AdminSessionResponse(UserSessionResponse):
+    user_name: str
+    user_email: str
+    employee_id: str | None = None
+    role: str
+
+
+class SystemHealth(BaseModel):
+    status: str
+    app_name: str
+    version: str
+    environment: str
+    server_time: datetime
+    uptime_seconds: int
+    database_connected: bool
+    database_latency_ms: float
+    database_dialect: str
+    counts: dict[str, int]
+    security: dict[str, int]
+    configuration: dict[str, str | bool]
 
 
 class OrganizationSummary(BaseModel):

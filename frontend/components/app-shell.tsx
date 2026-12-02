@@ -12,9 +12,7 @@ import {
   clearToken,
   formatDate,
   initials,
-  saveToken,
 } from "@/lib/api";
-import { authFormSchema, validateOrReport } from "@/lib/validation";
 
 type ShellUser = {
   id: number;
@@ -53,6 +51,7 @@ const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", glyph: "▦" },
   { href: "/cockpit", label: "Team cockpit", glyph: "▥", roles: MANAGER_ROLES },
   { href: "/today", label: "Today", glyph: "☀", roles: SALES_ROLES },
+  { href: "/my-performance", label: "My performance", glyph: "◔", roles: SALES_ROLES },
   { href: "/", label: "Leads", glyph: "◉", roles: SALES_ROLES },
   { href: "/contacts", label: "Contacts", glyph: "○", roles: SALES_ROLES },
   { href: "/pipeline", label: "Pipeline", glyph: "◇", roles: SALES_ROLES },
@@ -62,6 +61,7 @@ const NAV: NavItem[] = [
   { href: "/info", label: "Info & FAQ", glyph: "?" },
   { href: "/ai-assist", label: "AI Assist", glyph: "✦", roles: SALES_ROLES },
   { href: "/call-notes", label: "Call notes", glyph: "✎", roles: SALES_ROLES },
+  { href: "/profile", label: "My profile", glyph: "☺" },
   { href: "/admin", label: "Admin console", glyph: "⚙", roles: ["it_admin"] },
 ];
 
@@ -101,8 +101,9 @@ const SEVERITY_TONE: Record<string, string> = {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isPublic = pathname.startsWith("/accept-invite");
+  const isPublic = pathname === "/login" || pathname.startsWith("/accept-invite");
   const [user, setUser] = useState<ShellUser | null>(null);
+  const [sessionReady, setSessionReady] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
@@ -111,9 +112,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [panelOpen, setPanelOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [authError, setAuthError] = useState("");
   const [tourOpen, setTourOpen] = useState(false);
   const [tourStep, setTourStep] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
@@ -123,6 +121,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       setUser(null);
       setNotifications([]);
       setUnread(0);
+      setSessionReady(true);
       return;
     }
     try {
@@ -135,6 +134,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     } catch {
       clearToken();
       setUser(null);
+    } finally {
+      setSessionReady(true);
     }
   }, []);
 
@@ -163,6 +164,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("storage", handler);
     };
   }, [loadSession]);
+
+  useEffect(() => {
+    if (!sessionReady || isPublic) return;
+    if (!user) {
+      router.replace("/login");
+    }
+  }, [sessionReady, isPublic, user, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -253,13 +261,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     if (item.link) router.push(item.link);
   }
 
-  function signOut() {
+  async function signOut() {
+    const token = authToken();
+    if (token) {
+      try {
+        await fetch(`${apiBase}/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Signing out locally still works if the API is unreachable.
+      }
+    }
     clearToken();
     setUser(null);
     setNotifications([]);
     setUnread(0);
     setAccountOpen(false);
-    router.push("/");
+    router.replace("/login");
   }
 
   async function finishTour() {
@@ -272,43 +291,20 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  async function submitAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAuthError("");
-    const form = new FormData(event.currentTarget);
-    const check = validateOrReport(authFormSchema, {
-      email: String(form.get("email") ?? ""),
-      password: String(form.get("password") ?? ""),
-    });
-    if (!check.ok) {
-      setAuthError(check.error);
-      return;
-    }
-    try {
-      const response = await fetch(`${apiBase}/auth/${authMode === "login" ? "login" : "register"}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...check.data,
-          ...(authMode === "register" ? { full_name: String(form.get("full_name") ?? "").trim() } : {}),
-        }),
-      });
-      const result = (await response.json()) as { detail?: string; access_token?: string };
-      if (!response.ok || !result.access_token) throw new Error(result.detail ?? "Sign-in failed");
-      saveToken(result.access_token);
-      window.dispatchEvent(new Event(AUTH_EVENT));
-      setAuthOpen(false);
-      await loadSession();
-      router.push("/dashboard");
-    } catch (reason) {
-      setAuthError(reason instanceof Error ? reason.message : "Sign-in failed");
-    }
-  }
-
   if (isPublic) return <>{children}</>;
 
+  if (!sessionReady || !user) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#f7f8fc]">
+        <div className="text-center">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-lg font-black text-white">C</span>
+          <p className="mt-3 text-sm text-slate-500">Taking you to sign in…</p>
+        </div>
+      </div>
+    );
+  }
   const nav = NAV.filter((item) => !item.roles || (user && item.roles.includes(user.role)));
-  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/today", "/cockpit", "/call-notes"];
+  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/today", "/cockpit", "/call-notes", "/my-performance"];
   const superadminBlocked = user?.role === "it_admin" && businessPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
@@ -436,17 +432,25 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                         {initials(user.full_name)}
                       </button>
                       {accountOpen && (
-                        <div className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+                        <div className="absolute right-0 top-12 z-40 w-64 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
                           <p className="text-sm font-semibold">{greeting(user.full_name)}</p>
                           <p className="mt-1 truncate text-xs text-slate-500">{user.email}</p>
                           <p className="mt-1 text-xs text-indigo-600">{user.role_label ?? user.role}</p>
-                          <button onClick={signOut} className="mt-4 w-full rounded-xl bg-slate-950 px-3 py-2 text-xs font-semibold text-white">Sign out</button>
+                          <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
+                            <Link href="/profile" onClick={() => setAccountOpen(false)} className="block rounded-lg px-2 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                              My profile & security
+                            </Link>
+                            {user.role !== "it_admin" && (
+                              <Link href="/my-performance" onClick={() => setAccountOpen(false)} className="block rounded-lg px-2 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                                My performance
+                              </Link>
+                            )}
+                          </div>
+                          <button onClick={() => void signOut()} className="mt-2 w-full rounded-xl bg-slate-950 px-3 py-2 text-xs font-semibold text-white">Sign out</button>
                         </div>
                       )}
                     </>
-                  ) : (
-                    <button onClick={() => setAuthOpen(true)} className="primary-button">Sign in</button>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -485,7 +489,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <div className="mt-auto px-1 text-[11px] text-slate-400">Use the top-right account menu to sign in or out.</div>
+            <div className="mt-auto px-1 text-[11px] text-slate-400">Private notes stay private. Access is audited.</div>
           </aside>
         </div>
       )}
@@ -508,46 +512,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {authOpen && (
-        <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="mb-5 flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-indigo-600">Clarity CRM</p>
-                <h2 className="text-xl font-bold">{authMode === "login" ? "Sign in" : "Create account"}</h2>
-                <p className="mt-1 text-xs text-slate-500">Use your work email and password.</p>
-              </div>
-              <button onClick={() => { setAuthOpen(false); setAuthError(""); }} className="text-xl text-slate-400" aria-label="Close sign-in">×</button>
-            </div>
-            {authError && <p className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{authError}</p>}
-            <form onSubmit={submitAuth} className="space-y-3">
-              {authMode === "register" && (
-                <label className="field-label">Full name
-                  <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
-                </label>
-              )}
-              <label className="field-label">Work email
-                <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
-              </label>
-              <label className="field-label">Password
-                <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
-              </label>
-              <button className="primary-button w-full">{authMode === "login" ? "Sign in" : "Create account"}</button>
-            </form>
-            <button
-              type="button"
-              onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthError(""); }}
-              className="mt-4 w-full text-sm font-medium text-indigo-600"
-            >
-              {authMode === "login" ? "Need an account? Register" : "Already have an account? Sign in"}
-            </button>
-            <p className="mt-3 text-center text-xs text-slate-500">
-              Have an invitation? <Link href="/accept-invite" onClick={() => setAuthOpen(false)} className="font-medium text-indigo-600">Accept it here</Link>
-            </p>
           </div>
         </div>
       )}

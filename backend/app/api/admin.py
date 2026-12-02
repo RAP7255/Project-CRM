@@ -1,27 +1,33 @@
 from datetime import datetime, timedelta
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, text
 from sqlalchemy.orm import Session
 
 from app.core.access import team_member_ids
 from app.core.audit import client_ip, record_audit
 from app.core.config import get_settings
-from app.core.database import get_db
+from app.core.database import engine, get_db
 from app.core.dependencies import require_roles
 from app.core.security import generate_secure_token, hash_password, hash_token
 from app.models.activity import Activity
 from app.models.audit import AuditLog
+from app.models.chat import Message
+from app.models.company import Company
 from app.models.contact import Contact
 from app.models.invite import UserInvite
 from app.models.lead import Lead
+from app.models.notification import Notification
 from app.models.opportunity import Opportunity
+from app.models.report import Report
 from app.models.session import UserSession
 from app.models.team import Team, UserTeam
 from app.models.territory import Territory
 from app.models.user import User, UserRole
 from app.schemas.admin import (
+    AdminSessionResponse,
     AdminUserCreate,
     AdminUserResponse,
     AdminUserUpdate,
@@ -33,6 +39,7 @@ from app.schemas.admin import (
     OrganizationSummary,
     PasswordResetRequest,
     SecuritySummary,
+    SystemHealth,
     TeamCreate,
     TeamResponse,
     TeamUpdate,
@@ -46,6 +53,8 @@ from app.services.notifications import notify_assignment
 
 router = APIRouter(prefix="/admin")
 it_admin = Depends(require_roles(*UserRole.USER_ADMIN_ROLES))
+STARTED_AT = datetime.utcnow()
+APP_VERSION = "0.3.0"
 
 
 def validate_role(role: str) -> None:
@@ -205,6 +214,9 @@ def update_user(
             setattr(user, field, value)
     if "team_id" in values:
         sync_team_membership(db, user)
+    if values.get("is_active") is True:
+        user.failed_login_attempts = 0
+        user.locked_until = None
     if values.get("is_active") is False:
         revoke_user_sessions(db, user.id)
     record_audit(
@@ -260,6 +272,80 @@ def list_user_sessions(
         .order_by(UserSession.created_at.desc())
         .all()
     )
+
+
+@router.post("/users/{user_id}/unlock", response_model=AdminUserResponse)
+def unlock_user(
+    user_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    record_audit(
+        db,
+        action="user.unlocked",
+        entity_type="user",
+        entity_id=user.id,
+        actor=actor,
+        details={"email": user.email},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.post("/users/{user_id}/revoke-sessions")
+def revoke_all_user_sessions(
+    user_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    revoked = revoke_user_sessions(db, user.id)
+    record_audit(
+        db,
+        action="user.sessions_revoked",
+        entity_type="user",
+        entity_id=user.id,
+        actor=actor,
+        details={"revoked": revoked},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    return {"revoked": revoked}
+
+
+@router.get("/sessions", response_model=list[AdminSessionResponse])
+def list_active_sessions(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+    active_only: bool = True,
+    limit: int = Query(200, ge=1, le=500),
+):
+    now = datetime.utcnow()
+    query = db.query(UserSession, User).join(User, User.id == UserSession.user_id)
+    if active_only:
+        query = query.filter(UserSession.revoked_at.is_(None), UserSession.expires_at > now)
+    rows = query.order_by(UserSession.created_at.desc()).limit(limit).all()
+    return [
+        AdminSessionResponse(
+            **UserSessionResponse.model_validate(session).model_dump(),
+            user_name=user.full_name,
+            user_email=user.email,
+            employee_id=user.employee_id,
+            role=user.role,
+        )
+        for session, user in rows
+    ]
 
 
 @router.post("/sessions/{session_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)
@@ -587,6 +673,24 @@ def assign_record(
 def security_summary(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
     now = datetime.utcnow()
     since = now - timedelta(days=7)
+    day_ago = now - timedelta(hours=24)
+    stale_cutoff = now - timedelta(days=30)
+    fresh_cutoff = now - timedelta(days=7)
+    locked_accounts = (
+        db.query(func.count(User.id)).filter(User.locked_until.is_not(None), User.locked_until > now).scalar() or 0
+    )
+    stale_accounts = (
+        db.query(func.count(User.id))
+        .filter(
+            User.is_active.is_(True),
+            or_(
+                User.last_login_at < stale_cutoff,
+                (User.last_login_at.is_(None)) & (User.created_at < fresh_cutoff),
+            ),
+        )
+        .scalar()
+        or 0
+    )
     return SecuritySummary(
         active_users=db.query(func.count(User.id)).filter(User.is_active.is_(True)).scalar() or 0,
         deactivated_users=db.query(func.count(User.id)).filter(User.is_active.is_(False)).scalar() or 0,
@@ -610,7 +714,111 @@ def security_summary(db: Annotated[Session, Depends(get_db)], _: Annotated[User,
         .filter(AuditLog.action == "auth.login", AuditLog.success.is_(True), AuditLog.created_at >= since)
         .scalar()
         or 0,
+        failed_logins_24h=db.query(func.count(AuditLog.id))
+        .filter(AuditLog.action == "auth.login", AuditLog.success.is_(False), AuditLog.created_at >= day_ago)
+        .scalar()
+        or 0,
+        locked_accounts=locked_accounts,
+        stale_accounts=stale_accounts,
+        sessions_expiring_24h=db.query(func.count(UserSession.id))
+        .filter(
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+            UserSession.expires_at <= now + timedelta(hours=24),
+        )
+        .scalar()
+        or 0,
         recent_events=db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(10).all(),
+    )
+
+
+@router.get("/system/health", response_model=SystemHealth)
+def system_health(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it_admin]):
+    settings = get_settings()
+    now = datetime.utcnow()
+    started = time.perf_counter()
+    connected = True
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        connected = False
+    latency_ms = round((time.perf_counter() - started) * 1000, 2)
+    stale_cutoff = now - timedelta(days=30)
+    fresh_cutoff = now - timedelta(days=7)
+    counts = {
+        "users": db.query(func.count(User.id)).scalar() or 0,
+        "active_users": db.query(func.count(User.id)).filter(User.is_active.is_(True)).scalar() or 0,
+        "managers": db.query(func.count(User.id)).filter(User.role.in_(UserRole.MANAGER_ROLES)).scalar() or 0,
+        "agents": db.query(func.count(User.id)).filter(User.role == UserRole.SALES_REPRESENTATIVE).scalar() or 0,
+        "teams": db.query(func.count(Team.id)).scalar() or 0,
+        "territories": db.query(func.count(Territory.id)).scalar() or 0,
+        "leads": db.query(func.count(Lead.id)).filter(Lead.is_archived.is_(False)).scalar() or 0,
+        "contacts": db.query(func.count(Contact.id)).scalar() or 0,
+        "companies": db.query(func.count(Company.id)).scalar() or 0,
+        "opportunities": db.query(func.count(Opportunity.id)).scalar() or 0,
+        "activities": db.query(func.count(Activity.id)).scalar() or 0,
+        "notifications": db.query(func.count(Notification.id)).scalar() or 0,
+        "chat_messages": db.query(func.count(Message.id)).scalar() or 0,
+        "reports": db.query(func.count(Report.id)).scalar() or 0,
+        "audit_logs": db.query(func.count(AuditLog.id)).scalar() or 0,
+        "active_sessions": db.query(func.count(UserSession.id))
+        .filter(UserSession.revoked_at.is_(None), UserSession.expires_at > now)
+        .scalar()
+        or 0,
+        "pending_invites": db.query(func.count(UserInvite.id))
+        .filter(UserInvite.accepted_at.is_(None), UserInvite.revoked_at.is_(None), UserInvite.expires_at > now)
+        .scalar()
+        or 0,
+    }
+    security = {
+        "locked_accounts": db.query(func.count(User.id))
+        .filter(User.locked_until.is_not(None), User.locked_until > now)
+        .scalar()
+        or 0,
+        "stale_accounts": db.query(func.count(User.id))
+        .filter(
+            User.is_active.is_(True),
+            or_(
+                User.last_login_at < stale_cutoff,
+                (User.last_login_at.is_(None)) & (User.created_at < fresh_cutoff),
+            ),
+        )
+        .scalar()
+        or 0,
+        "sessions_expiring_24h": db.query(func.count(UserSession.id))
+        .filter(
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > now,
+            UserSession.expires_at <= now + timedelta(hours=24),
+        )
+        .scalar()
+        or 0,
+        "failed_logins_24h": db.query(func.count(AuditLog.id))
+        .filter(AuditLog.action == "auth.login", AuditLog.success.is_(False), AuditLog.created_at >= now - timedelta(hours=24))
+        .scalar()
+        or 0,
+    }
+    return SystemHealth(
+        status="ok" if connected else "degraded",
+        app_name=settings.app_name,
+        version=APP_VERSION,
+        environment=settings.environment,
+        server_time=now,
+        uptime_seconds=int((now - STARTED_AT).total_seconds()),
+        database_connected=connected,
+        database_latency_ms=latency_ms,
+        database_dialect=engine.url.get_backend_name(),
+        counts=counts,
+        security=security,
+        configuration={
+            "ai_provider": settings.ai_provider or "none",
+            "ai_model": settings.ai_model or "rules only",
+            "scheduler_enabled": settings.enable_scheduler,
+            "public_registration": settings.allow_public_registration,
+            "password_lockout_attempts": str(settings.max_failed_logins),
+            "lockout_minutes": str(settings.lockout_minutes),
+            "session_days": str(settings.refresh_token_expire_days),
+        },
     )
 
 

@@ -40,7 +40,7 @@ async def lifespan(_: FastAPI):
         task.cancel()
 
 
-app = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan)
+app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=lifespan)
 
 # Every mutating request is audited with a request ID; private bodies are redacted.
 app.middleware("http")(audit_request)

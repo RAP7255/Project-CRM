@@ -24,6 +24,7 @@ from app.services.employee_ids import ensure_employee_id
 from app.schemas.auth import (
     LoginRequest,
     PasswordChangeRequest,
+    ProfileUpdate,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -234,6 +235,39 @@ def get_me(current_user: Annotated[User, Depends(get_current_user)]):
     return current_user
 
 
+@router.patch("/me", response_model=UserResponse)
+def update_me(
+    payload: ProfileUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    request: Request,
+):
+    values = payload.model_dump(exclude_unset=True)
+    changes: dict[str, dict] = {}
+    for field, value in values.items():
+        if isinstance(value, str):
+            value = value.strip()
+            if field in {"phone", "job_title"} and not value:
+                value = None
+        previous = getattr(current_user, field)
+        if previous != value:
+            changes[field] = {"from": str(previous), "to": str(value)}
+            setattr(current_user, field, value)
+    if changes:
+        record_audit(
+            db,
+            action="user.profile_updated",
+            entity_type="user",
+            entity_id=current_user.id,
+            actor=current_user,
+            details={"changes": changes},
+            ip_address=client_ip(request),
+        )
+        db.commit()
+        db.refresh(current_user)
+    return current_user
+
+
 @router.get("/onboarding")
 def get_onboarding(current_user: Annotated[User, Depends(get_current_user)]):
     return {"completed": current_user.onboarding_completed_at is not None}
@@ -262,6 +296,41 @@ def my_sessions(
         .order_by(UserSession.created_at.desc())
         .all()
     )
+
+
+@router.post("/sessions/revoke-others")
+def revoke_other_sessions(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    request: Request,
+):
+    try:
+        payload = decode_access_token(token)
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid session") from None
+    current_session_id = payload.get("sid")
+    query = db.query(UserSession).filter(
+        UserSession.user_id == current_user.id,
+        UserSession.revoked_at.is_(None),
+    )
+    if current_session_id is not None:
+        query = query.filter(UserSession.id != int(current_session_id))
+    sessions = query.all()
+    now = datetime.utcnow()
+    for session in sessions:
+        session.revoked_at = now
+    record_audit(
+        db,
+        action="auth.sessions_revoked",
+        entity_type="user",
+        entity_id=current_user.id,
+        actor=current_user,
+        details={"revoked": len(sessions)},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    return {"revoked": len(sessions)}
 
 
 @router.post("/sessions/{session_id}/revoke", status_code=status.HTTP_204_NO_CONTENT)

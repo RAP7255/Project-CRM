@@ -15,6 +15,23 @@ export const authFormSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
+export const profileFormSchema = z.object({
+  full_name: trimmed.min(2, "Full name must be at least 2 characters").max(255),
+  phone: trimmed.max(50).optional(),
+  job_title: trimmed.max(120).optional(),
+});
+
+export const passwordChangeSchema = z
+  .object({
+    current_password: z.string().min(8, "Current password must be at least 8 characters"),
+    new_password: z.string().min(8, "New password must be at least 8 characters"),
+    confirm_password: z.string().min(8, "Confirm your new password"),
+  })
+  .refine((values) => values.new_password === values.confirm_password, {
+    message: "The new passwords do not match",
+    path: ["confirm_password"],
+  });
+
 export const acceptInviteSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters"),
   confirm_password: z.string().min(8, "Confirm your password"),
