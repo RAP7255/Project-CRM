@@ -1,0 +1,187 @@
+{
+  "reset_at": "2026-12-04T15:14:36.027997",
+  "environment": "development",
+  "database": "postgresql://postgres:***@localhost:5432/ai-crm",
+  "tables_truncated": [
+    "users",
+    "companies",
+    "contacts",
+    "leads",
+    "audit_logs",
+    "user_sessions",
+    "activities",
+    "attachments",
+    "notifications",
+    "teams",
+    "territories",
+    "user_teams",
+    "user_invites",
+    "notification_preferences",
+    "reports",
+    "employee_id_sequences",
+    "conversations",
+    "user_chat_keys",
+    "conversation_members",
+    "conversation_keys",
+    "message_reads",
+    "message_statuses",
+    "messages",
+    "message_hidden",
+    "opportunities"
+  ],
+  "before": {
+    "users": 29,
+    "companies": 18,
+    "contacts": 19,
+    "leads": 32,
+    "audit_logs": 1321,
+    "user_sessions": 142,
+    "activities": 31,
+    "attachments": 0,
+    "notifications": 327,
+    "teams": 4,
+    "territories": 2,
+    "user_teams": 20,
+    "user_invites": 5,
+    "notification_preferences": 1,
+    "reports": 15,
+    "employee_id_sequences": 3,
+    "conversations": 3,
+    "user_chat_keys": 6,
+    "conversation_members": 6,
+    "conversation_keys": 6,
+    "message_reads": 10,
+    "message_statuses": 24,
+    "messages": 13,
+    "message_hidden": 0,
+    "opportunities": 17
+  },
+  "after": {
+    "users": 0,
+    "companies": 0,
+    "contacts": 0,
+    "audit_logs": 0,
+    "activities": 0,
+    "attachments": 0,
+    "notifications": 0,
+    "teams": 0,
+    "territories": 0,
+    "notification_preferences": 0,
+    "reports": 0,
+    "leads": 0,
+    "user_sessions": 0,
+    "user_teams": 0,
+    "user_invites": 0,
+    "employee_id_sequences": 0,
+    "conversations": 0,
+    "user_chat_keys": 0,
+    "conversation_members": 0,
+    "conversation_keys": 0,
+    "message_reads": 0,
+    "message_statuses": 0,
+    "messages": 0,
+    "message_hidden": 0,
+    "opportunities": 0
+  },
+  "superadmin": {
+    "name": "Nexus",
+    "email": "nexus@clarity.com",
+    "employee_id": "SUP-2026-00001"
+  },
+  "managers": [
+    {
+      "name": "Ritesh Deshpande",
+      "email": "ritesh.deshpande@clarity.com",
+      "employee_id": "MGR-2026-00001",
+      "team": "Ritesh Sales Team"
+    },
+    {
+      "name": "Karan Khabale",
+      "email": "karan.khabale@clarity.com",
+      "employee_id": "MGR-2026-00002",
+      "team": "Karan Sales Team"
+    }
+  ],
+  "agents": [
+    {
+      "name": "Anish Sontakke",
+      "email": "anish.sontakke@clarity.com",
+      "employee_id": "AGT-2026-00001",
+      "phone": "7499358831",
+      "manager": "Ritesh Deshpande",
+      "team": "Ritesh Sales Team"
+    },
+    {
+      "name": "Prassana Kekare",
+      "email": "prassana.kekare@clarity.com",
+      "employee_id": "AGT-2026-00002",
+      "phone": "7003523856",
+      "manager": "Ritesh Deshpande",
+      "team": "Ritesh Sales Team"
+    },
+    {
+      "name": "Ojas Jadhav",
+      "email": "ojas.jadhav@clarity.com",
+      "employee_id": "AGT-2026-00003",
+      "phone": "9782673294",
+      "manager": "Ritesh Deshpande",
+      "team": "Ritesh Sales Team"
+    },
+    {
+      "name": "Saish Patil",
+      "email": "saish.patil@clarity.com",
+      "employee_id": "AGT-2026-00004",
+      "phone": "9484877393",
+      "manager": "Ritesh Deshpande",
+      "team": "Ritesh Sales Team"
+    },
+    {
+      "name": "Shivraj Patil",
+      "email": "shivraj.patil@clarity.com",
+      "employee_id": "AGT-2026-00005",
+      "phone": "9899343824",
+      "manager": "Ritesh Deshpande",
+      "team": "Ritesh Sales Team"
+    },
+    {
+      "name": "Omkar Jadhav",
+      "email": "omkar.jadhav@clarity.com",
+      "employee_id": "AGT-2026-00006",
+      "phone": "6965613813",
+      "manager": "Karan Khabale",
+      "team": "Karan Sales Team"
+    },
+    {
+      "name": "Swaroop Wydende",
+      "email": "swaroop.wydende@clarity.com",
+      "employee_id": "AGT-2026-00007",
+      "phone": "9841555861",
+      "manager": "Karan Khabale",
+      "team": "Karan Sales Team"
+    },
+    {
+      "name": "Aditi Kulkarni",
+      "email": "aditi.kulkarni@clarity.com",
+      "employee_id": "AGT-2026-00008",
+      "phone": "6881599492",
+      "manager": "Karan Khabale",
+      "team": "Karan Sales Team"
+    },
+    {
+      "name": "Sneha Deshmukh",
+      "email": "sneha.deshmukh@clarity.com",
+      "employee_id": "AGT-2026-00009",
+      "phone": "7969036483",
+      "manager": "Karan Khabale",
+      "team": "Karan Sales Team"
+    },
+    {
+      "name": "Priya Shinde",
+      "email": "priya.shinde@clarity.com",
+      "employee_id": "AGT-2026-00010",
+      "phone": "9686884541",
+      "manager": "Karan Khabale",
+      "team": "Karan Sales Team"
+    }
+  ]
+}

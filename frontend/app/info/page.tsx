@@ -24,14 +24,18 @@ const COMMON = [
 const SALES = [
   { title: "How do I add a lead?", answer: "Open Leads and choose New lead. Fill in the contact details and save; the lead appears in your workspace immediately." },
   { title: "How do I log a customer interaction?", answer: "Open a lead, choose Log interaction, select the type, and decide whether the note is shared or private." },
-  { title: "How do I generate my report?", answer: "Open Reports, choose weekly, monthly, quarterly, or yearly, then Generate. You only see data you own." },
+  { title: "How do I work an IT solution deal?", answer: "Open Pipeline to create a solution deal with solution type, OEM, SKU, seats, renewal date, tender deadline, quote reference, and gross margin. Drag cards between stages or use Edit." },
+  { title: "How do I turn a lead into a deal?", answer: "Open the qualified lead and choose Convert to solution deal. The lead is marked converted and a linked opportunity is created for the same owner." },
+  { title: "How do renewals and tenders reach me?", answer: "Upcoming renewals and tender deadlines appear on the Pipeline calendar and dashboard. The background scan also notifies you and your manager when a deadline is close." },
+  { title: "How do I generate my report?", answer: "Open Reports, choose weekly, monthly, or quarterly, then Generate. You only see data you own." },
   { title: "What happens if I reverse a lead status?", answer: "You must give a reason. Your manager is alerted and the change is recorded in the audit log." },
 ];
 
 const MANAGER = [
-  { title: "What can I see?", answer: "You see leads, deals, activities, and reports for your team. Private notes written by agents remain private." },
-  { title: "How do I review team performance?", answer: "Use the Dashboard for live metrics and Reports for weekly, monthly, quarterly, and yearly team reports with AI insights." },
-  { title: "Will I be alerted to risky changes?", answer: "Yes. If an agent reverses a lead status, you receive an in-app notification with the reason." },
+  { title: "What can I see?", answer: "You see leads, deals, activities, and reports for your own team. Private notes written by agents remain private, and another manager's team is never visible." },
+  { title: "How do I review team performance?", answer: "Use the Dashboard and Team cockpit for live metrics and Reports for weekly, monthly, and quarterly team reports with IT solution, renewal, and margin insights." },
+  { title: "How do I track renewals and tenders?", answer: "The Dashboard shows renewals due in 90 days, tenders due in 30 days, solution mix, and average margin. Reports add solution-level performance and deadline rows." },
+  { title: "Will I be alerted to risky changes?", answer: "Yes. Status reversals, stalled deals, renewals, and tender deadlines notify the owner and their own manager only." },
 ];
 
 const ADMIN = [
@@ -77,7 +81,7 @@ export default function InfoPage() {
       {message && <p className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">{message}</p>}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm">
           <h2 className="text-lg font-semibold">Using Clarity CRM</h2>
           <div className="mt-4 space-y-4">
             {COMMON.map((item) => (
@@ -89,7 +93,7 @@ export default function InfoPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm">
           <h2 className="text-lg font-semibold">{isItAdmin ? "IT administration" : isManager ? "Manager guide" : "Sales agent guide"}</h2>
           <div className="mt-4 space-y-4">
             {roleSpecific.map((item) => (
@@ -104,7 +108,7 @@ export default function InfoPage() {
 
       <section className="mt-6 rounded-2xl border border-indigo-100 bg-indigo-50 p-6">
         <h2 className="font-semibold text-indigo-900">Need help from your team?</h2>
-        <p className="mt-1 text-sm text-indigo-900">Use the notification bell for alerts and the internal chat (coming in a later release) for secure conversations with colleagues.</p>
+        <p className="mt-1 text-sm text-indigo-900">Use the notification bell for alerts and internal chat for secure conversations with colleagues. Renewal and tender alerts go to the owner and their own manager.</p>
       </section>
     </div>
   );

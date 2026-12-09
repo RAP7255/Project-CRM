@@ -2,9 +2,9 @@
 
 Tracking delivery against `consolidated-product-roadmap.md`.
 
-**Verification (2 Dec 2026):** 39/39 backend tests, frontend lint and production build, Alembic head `0014_remove_email`. See `phase-a-e-verification-report-2026-11-28.md`.
+**Verification (3 Dec 2026):** 50/50 backend tests, frontend lint and production build, Alembic head `0016_it_solution_fields`, and live API checks of renewals, notification preferences, workspace dashboard, and cockpit. See `it-solutions-customization.md`.
 
-**Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F remains pending.
+**Pending change requests:** Zod/sanitisation, top-right-only auth, onboarding tour, Info/FAQ, per-user-key E2E chat (employee ID + client-held salt), and expanded AI assist are planned in `prioritized-change-plan.md`. Phase F is partially delivered through rules-first AI insights.
 
 ## Wave 0 — Three roles, employee IDs, audit, and status alerts ✅
 
@@ -129,6 +129,21 @@ The API already returned 403 for every customer endpoint. A client-side guard wa
 
 **Verification:** 42/42 backend tests, frontend lint and production build.
 
+## Wave 9 — IT solutions and software distribution ✅
+
+- Opportunities capture solution type, OEM/vendor, SKU/bundle, licence or device seats, contract term, renewal date, tender deadline, quote reference, and gross margin (`0016_it_solution_fields`).
+- Pipeline is an IT **Solution pipeline** with solution-type/OEM/text filters, create and edit forms, renewal/tender calendar, risk reasons, and deep-link highlighting (`/pipeline?deal=<id>`).
+- Leads convert directly into a linked solution opportunity from the lead detail page (`POST /leads/{id}/convert`).
+- Risk scoring adds renewal urgency, tender deadlines, low margin, and missing quote signals.
+- Renewal and tender alerts notify the owner and their own manager only; other teams and the Superadmin are excluded. The background scan and scheduler cover them.
+- Workspace dashboards, team cockpit, reports, CSV exports, and my-performance include solution mix, renewal/tender counts, margin, solution-level performance, and renewal/tender rows.
+- Notification preferences now have a dedicated settings page with in-app/email toggles and human-readable event labels.
+- `GET /opportunities/renewals?days=180` returns scoped renewal and tender calendar items.
+
+**Migration:** `0016_it_solution_fields`.
+
+**Verification:** 50/50 backend tests, frontend lint and production build, and live API checks.
+
 ## Phase A — Secure multi-user administration ✅
 
 - Public registration is disabled by default and forced off in production.
@@ -205,3 +220,20 @@ Planned: prioritisation, next-best action, call intelligence, deal risk, coachin
 ## Phase G — Production security and reliability ⏳
 
 Planned: refresh-token rotation, password reset, rate limiting, security headers, readiness checks, expanded tests.
+
+## Phase G — Production hardening (December 2026)
+
+- **Theme:** Emerald three-colour system (emerald brand, ink neutrals, mist surfaces) with a light/dark toggle, no-flash theme bootstrap, and CSS-variable remapping so existing utilities switch automatically.
+- **Feedback UX:** Custom toast, confirm, and prompt provider with focus trap, Escape handling, ole="dialog"/ria-modal, and typed validation. All browser lert/confirm/prompt calls replaced.
+- **Error pages:** App Router 
+ot-found, error, and global-error pages with recovery actions and error references.
+- **Sessions:** Refresh tokens are issued at login, hashed at rest, rotated on every /auth/refresh, and bound to revocable device sessions. Access tokens carry the session id, so revocation is immediate. The frontend refreshes once on a 401 with a single-flight request and falls back to sign-in.
+- **Dual-device:** Each PC gets an independent session; the profile screen lists devices for every role and can revoke one device or all others.
+- **RBAC/access:** Verified unauthenticated API calls are rejected, Superadmin cannot read customer data, and managers/agents remain owner-scoped.
+- **Rate limiting:** Sliding-window limiter per IP with separate credential and general API buckets, X-RateLimit-* headers, and Retry-After on 429.
+- **Security headers:** CSP, X-Frame-Options, 
+osniff, referrer/permissions policy, COOP/CORP, and production HSTS. Auth responses are 
+o-store.
+- **Passwords:** Shared policy enforces stronger production passwords while keeping local fixtures usable.
+- **Database:** Explicit PostgreSQL pool sizing/LIFO reuse, guaranteed rollback on request failure, and migration  017_performance_indexes for owner/status/stage/timeline query paths.
+- **Verification:** ackend/scripts/qa_hardening_verify.py (27/27), ackend/scripts/qa_concurrency_verify.py (10/10), ackend/tests/test_rate_limit_and_headers.py, plus the existing suite (53 tests).

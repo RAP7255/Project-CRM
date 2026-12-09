@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { apiFetch, authToken, formatDate } from "@/lib/api";
+import { useFeedback } from "@/components/ui/feedback";
 import { activityFormSchema, validateOrReport } from "@/lib/validation";
 
 type Lead = {
@@ -17,6 +18,7 @@ type Lead = {
   status: string;
   notes: string | null;
   owner_id: number | null;
+  owner_name: string | null;
   created_at: string;
 };
 type TimelineEvent = {
@@ -91,6 +93,7 @@ function isStatusReversal(previous: Status, next: Status): boolean {
 
 export default function LeadDetailPage() {
   const params = useParams<{ id: string }>();
+  const { confirm, prompt, toast } = useFeedback();
   const leadId = Number(params.id);
   const [lead, setLead] = useState<Lead | null>(null);
   const [timeline, setTimeline] = useState<Timeline | null>(null);
@@ -103,6 +106,9 @@ export default function LeadDetailPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("Loading customer timeline…");
   const [showComposer, setShowComposer] = useState(false);
+  const [showConvert, setShowConvert] = useState(false);
+  const [converting, setConverting] = useState(false);
+  const [convertedDealId, setConvertedDealId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!Number.isFinite(leadId)) {
@@ -175,6 +181,7 @@ export default function LeadDetailPage() {
       formElement.reset();
       setShowComposer(false);
       await load();
+      toast({ title: "Interaction logged", description: "The customer timeline has been updated.", tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save this interaction.");
     }
@@ -196,6 +203,7 @@ export default function LeadDetailPage() {
     try {
       await apiFetch<Attachment>(`/activities/${activityId}/attachments`, { method: "POST", body });
       await load();
+      toast({ title: "File attached", description: file.name, tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not upload the attachment.");
     }
@@ -224,16 +232,22 @@ export default function LeadDetailPage() {
     if (!lead || status === lead.status) return;
     let statusReason: string | null = null;
     if (isStatusReversal(lead.status as Status, status as Status)) {
-      if (!window.confirm(`Moving this lead from ${lead.status} back to ${status} will alert the manager. Continue?`)) return;
-      statusReason = window.prompt("Reason for reversing the status (required)");
-      if (!statusReason?.trim()) {
-        setError("A reason is required when reversing a lead status.");
-        return;
-      }
+      const reason = await prompt({
+        title: "Reverse this lead status?",
+        description: `Moving this lead from ${lead.status} back to ${status} will alert the manager. Add a short reason for the audit trail.`,
+        label: "Reason for reversing the status",
+        placeholder: "e.g. Customer asked us to pause outreach",
+        required: true,
+        minLength: 3,
+        confirmLabel: "Reverse status",
+      });
+      if (reason === null) return;
+      statusReason = reason;
     }
     try {
       await apiFetch<Lead>(`/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify({ status, ...(statusReason ? { status_reason: statusReason.trim() } : {}) }) });
       setLead({ ...lead, status });
+      toast({ title: "Lead updated", description: `Status is now ${status}.`, tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update the lead.");
     }
@@ -243,13 +257,60 @@ export default function LeadDetailPage() {
     setSelectedDuplicates((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   }
 
+  async function convertToDeal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!lead) return;
+    const form = new FormData(event.currentTarget);
+    const text = (key: string) => String(form.get(key) ?? "").trim();
+    const number = (key: string) => (text(key) ? Number(text(key)) : null);
+    const iso = (key: string) => (text(key) ? new Date(`${text(key)}T00:00:00`).toISOString() : null);
+    const payload = {
+      name: text("name") || `${lead.first_name} ${lead.last_name} solution deal`,
+      amount: number("amount"),
+      stage: text("stage") || "qualification",
+      probability: number("probability") ?? 20,
+      solution_type: text("solution_type") || null,
+      oem_vendor: text("oem_vendor") || null,
+      sku_reference: text("sku_reference") || null,
+      license_seats: number("license_seats"),
+      contract_term_months: number("contract_term_months"),
+      renewal_date: iso("renewal_date"),
+      tender_due_date: iso("tender_due_date"),
+      quote_reference: text("quote_reference") || null,
+      gross_margin_percent: number("gross_margin_percent"),
+    };
+    setConverting(true);
+    setError("");
+    try {
+      const result = await apiFetch<{ opportunity: { id: number } }>(`/leads/${lead.id}/convert`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setConvertedDealId(result.opportunity.id);
+      setLead({ ...lead, status: "converted" });
+      setShowConvert(false);
+      await load();
+      toast({ title: "Lead converted", description: "A linked solution deal was created.", tone: "success" });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not convert this lead.");
+    } finally {
+      setConverting(false);
+    }
+  }
+
   async function mergeSelectedDuplicates() {
     if (!lead || selectedDuplicates.length === 0) return;
     const names = duplicates
       .filter((item) => selectedDuplicates.includes(item.id))
       .map((item) => `${item.first_name} ${item.last_name}`)
       .join(", ");
-    if (!window.confirm(`Merge ${names} into ${lead.first_name} ${lead.last_name}? Their activities and attachments will move to this lead, and the duplicate records will be archived.`)) return;
+    const approved = await confirm({
+      title: "Merge these leads?",
+      description: `Merge ${names} into ${lead.first_name} ${lead.last_name}? Their activities and attachments will move to this lead, and the duplicate records will be archived.`,
+      confirmLabel: "Merge leads",
+      tone: "danger",
+    });
+    if (!approved) return;
     setMerging(true);
     setError("");
     try {
@@ -259,6 +320,7 @@ export default function LeadDetailPage() {
       });
       setSelectedDuplicates([]);
       await load();
+      toast({ title: "Leads merged", description: "Activities and attachments moved safely. Duplicates were archived.", tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not merge these leads.");
     } finally {
@@ -267,7 +329,7 @@ export default function LeadDetailPage() {
   }
 
   if (message) {
-    return <div className="p-5 md:p-8"><div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div></div>;
+    return <div className="p-5 md:p-8"><div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">{message}</div></div>;
   }
   if (!lead) return null;
 
@@ -280,15 +342,22 @@ export default function LeadDetailPage() {
           <p className="mt-1 text-sm text-slate-500">{lead.email ?? "No email"} · {lead.phone ?? "No phone"} · Source: {lead.source ?? "—"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={lead.status} onChange={(event) => void updateStatus(event.target.value)} className="input max-w-40 bg-white" aria-label="Lead status">
+          <select value={lead.status} onChange={(event) => void updateStatus(event.target.value)} className="input max-w-40 bg-surface" aria-label="Lead status">
             {["new", "contacted", "qualified", "lost", "converted"].map((status) => <option key={status} value={status}>{status}</option>)}
           </select>
+          {lead.status !== "converted" && <button onClick={() => setShowConvert(true)} className="soft-button">Convert to solution deal</button>}
           <button onClick={() => setShowComposer((open) => !open)} className="primary-button">+ Log interaction</button>
         </div>
       </header>
 
+      {convertedDealId !== null && (
+        <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Lead converted. <Link href={`/pipeline?deal=${convertedDealId}`} className="font-semibold underline">Open the solution deal</Link> to add SKUs, renewal dates, and margin.
+        </p>
+      )}
+
       {nextAction && (
-        <section className="mb-6 overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm">
+        <section className="mb-6 overflow-hidden rounded-2xl border border-indigo-100 bg-surface shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-indigo-100/70 bg-indigo-50/60 p-5">
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Next best action</p>
@@ -318,7 +387,7 @@ export default function LeadDetailPage() {
       {error && <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       {duplicates.length > 0 && (
-        <section className="mb-6 overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+        <section className="mb-6 overflow-hidden rounded-2xl border border-amber-200 bg-surface shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-amber-100 bg-amber-50/70 p-5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">Possible duplicates</p>
@@ -365,7 +434,7 @@ export default function LeadDetailPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <section className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Customer timeline</h2>
               <span className="text-xs text-slate-500">{timeline?.events.length ?? 0} events</span>
@@ -375,7 +444,7 @@ export default function LeadDetailPage() {
                 <article key={`${event.kind}-${event.activity_id ?? index}`} className="relative border-l-2 border-slate-100 pl-5">
                   <span className="absolute -left-1.5 top-1 h-3 w-3 rounded-full bg-indigo-500" />
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">{event.type.replaceAll("_", " ")}</span>
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">{(event.type.split(".").pop() ?? event.type).replaceAll("_", " ").toLowerCase()}</span>
                     {event.visibility === "private" && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">Private · author only</span>}
                     <span className="text-xs text-slate-400">{formatDate(event.occurred_at, true)}</span>
                   </div>
@@ -402,17 +471,17 @@ export default function LeadDetailPage() {
 
         <aside className="space-y-4">
           {showComposer && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
               <h2 className="font-semibold">Log interaction</h2>
               <form onSubmit={addEntry} className="mt-3 space-y-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <label className="field-label">Interaction type
-                    <select name="type" className="input bg-white" defaultValue="call">
+                    <select name="type" className="input bg-surface" defaultValue="call">
                       {TYPES.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ")}</option>)}
                     </select>
                   </label>
                   <label className="field-label">Visibility
-                    <select name="visibility" className="input bg-white" defaultValue="shared">
+                    <select name="visibility" className="input bg-surface" defaultValue="shared">
                       <option value="shared">Shared</option>
                       <option value="private">Private (author only)</option>
                     </select>
@@ -450,7 +519,7 @@ export default function LeadDetailPage() {
             </section>
           )}
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Activities & files</h2>
             <p className="mt-1 text-xs text-slate-500">Attach proposals, contracts, or notes (10 MB limit).</p>
             <div className="mt-4 space-y-3">
@@ -481,17 +550,87 @@ export default function LeadDetailPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Lead summary</h2>
             <dl className="mt-3 space-y-2 text-sm">
               <div className="flex justify-between"><dt className="text-slate-500">Status</dt><dd className="font-medium capitalize">{lead.status}</dd></div>
               <div className="flex justify-between"><dt className="text-slate-500">Created</dt><dd>{formatDate(lead.created_at, true)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-500">Owner</dt><dd>{lead.owner_id ? `User #${lead.owner_id}` : "Unassigned"}</dd></div>
+              <div className="flex justify-between"><dt className="text-slate-500">Owner</dt><dd>{lead.owner_name ?? (lead.owner_id ? `User #${lead.owner_id}` : "Unassigned")}</dd></div>
             </dl>
             {lead.notes && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{lead.notes}</p>}
           </section>
         </aside>
       </div>
+
+      {showConvert && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/40 p-4">
+          <form onSubmit={convertToDeal} className="mx-auto my-8 max-w-3xl rounded-2xl bg-surface p-6 shadow-xl">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-indigo-600">Convert qualified lead</p>
+                <h2 className="text-xl font-bold">Create solution deal</h2>
+                <p className="mt-1 text-sm text-slate-500">The lead is marked converted and a linked opportunity is created for the same owner.</p>
+              </div>
+              <button type="button" onClick={() => setShowConvert(false)} className="soft-button">Cancel</button>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="field-label sm:col-span-2">Deal name
+                <input name="name" className="input" defaultValue={`${lead.first_name} ${lead.last_name} solution deal`} />
+              </label>
+              <label className="field-label">Solution type
+                <select name="solution_type" className="input bg-surface" defaultValue="software_licensing">
+                  <option value="hardware">Hardware & devices</option>
+                  <option value="software_licensing">Software licensing</option>
+                  <option value="cloud">Cloud services</option>
+                  <option value="cybersecurity">Cybersecurity</option>
+                  <option value="managed_services">Managed services</option>
+                  <option value="amc_support">AMC & support</option>
+                  <option value="tender">Tender / RFP</option>
+                  <option value="professional_services">Professional services</option>
+                </select>
+              </label>
+              <label className="field-label">OEM / vendor
+                <input name="oem_vendor" className="input" placeholder="Microsoft, Dell, Cisco…" />
+              </label>
+              <label className="field-label">Deal value (INR)
+                <input name="amount" type="number" min="0" step="0.01" className="input" />
+              </label>
+              <label className="field-label">Probability
+                <input name="probability" type="number" min="0" max="100" defaultValue={30} className="input" />
+              </label>
+              <label className="field-label">Stage
+                <select name="stage" className="input bg-surface" defaultValue="qualification">
+                  <option value="qualification">Qualified</option>
+                  <option value="proposal">Proposal</option>
+                  <option value="negotiation">Negotiation</option>
+                </select>
+              </label>
+              <label className="field-label">SKU / product bundle
+                <input name="sku_reference" className="input" placeholder="SKU or bundle" />
+              </label>
+              <label className="field-label">Quote reference
+                <input name="quote_reference" className="input" placeholder="QT-2026-…" />
+              </label>
+              <label className="field-label">Licence / device seats
+                <input name="license_seats" type="number" min="1" className="input" />
+              </label>
+              <label className="field-label">Contract term (months)
+                <input name="contract_term_months" type="number" min="1" max="120" className="input" />
+              </label>
+              <label className="field-label">Renewal date
+                <input name="renewal_date" type="date" className="input" />
+              </label>
+              <label className="field-label">Tender deadline
+                <input name="tender_due_date" type="date" className="input" />
+              </label>
+              <label className="field-label">Gross margin %
+                <input name="gross_margin_percent" type="number" min="0" max="100" step="0.01" className="input" />
+              </label>
+            </div>
+            <button className="primary-button mt-6" type="submit" disabled={converting}>{converting ? "Converting…" : "Convert to solution deal"}</button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

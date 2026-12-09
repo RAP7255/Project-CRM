@@ -152,6 +152,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<DecryptedMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [showNew, setShowNew] = useState(false);
+  const [mobileListOpen, setMobileListOpen] = useState(false);
   const [chatMode, setChatMode] = useState<"direct" | "group">("direct");
   const [groupName, setGroupName] = useState("");
   const [contactId, setContactId] = useState("");
@@ -373,6 +374,7 @@ export default function ChatPage() {
       setGroupName("");
       await loadConversations();
       setActiveId(conversation.id);
+      setMobileListOpen(false);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not start the conversation.");
     }
@@ -470,7 +472,7 @@ export default function ChatPage() {
           )}
           <span
             className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm ${
-              mine ? "bg-white/15" : "border border-slate-200 bg-white"
+              mine ? "bg-surface/15" : "border border-slate-200 bg-surface"
             }`}
           >
             <DownloadIcon className={`h-4 w-4 shrink-0 ${mine ? "text-indigo-100" : "text-indigo-500"}`} />
@@ -504,7 +506,7 @@ export default function ChatPage() {
   if (loading) {
     return (
       <div className="p-5 md:p-8">
-        <div className="h-[70vh] animate-pulse rounded-2xl bg-white" />
+        <div className="h-[70vh] animate-pulse rounded-2xl bg-surface" />
       </div>
     );
   }
@@ -518,18 +520,35 @@ export default function ChatPage() {
           conversation.
         </p>
       )}
-      <div className="grid h-[calc(100vh-9rem)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:grid-cols-[300px_1fr]">
-        <aside className="hidden flex-col border-r border-slate-200 md:flex">
+      <div className="relative grid h-[calc(100vh-9rem)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm md:grid-cols-[300px_1fr]">
+        <button
+          type="button"
+          onClick={() => setMobileListOpen(true)}
+          className="soft-button absolute left-3 top-3 z-30 md:hidden"
+          aria-label="Open conversations"
+        >
+          ☰ Chats
+        </button>
+        <aside className={`${mobileListOpen ? "absolute inset-0 z-40 flex bg-surface" : "hidden"} flex-col border-r border-slate-200 md:static md:z-auto md:flex`}>
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h2 className="text-sm font-semibold">Chats</h2>
-            <button
-              onClick={() => setShowNew((open) => !open)}
-              className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-lg leading-none text-indigo-600 hover:bg-indigo-100"
-              aria-label="New conversation"
-              title="New conversation"
-            >
-              +
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setMobileListOpen(false)}
+                className="grid h-7 w-7 place-items-center rounded-lg text-lg leading-none text-slate-500 hover:bg-slate-100 md:hidden"
+                aria-label="Close conversations"
+              >
+                ×
+              </button>
+              <button
+                onClick={() => setShowNew((open) => !open)}
+                className="grid h-7 w-7 place-items-center rounded-lg bg-indigo-50 text-lg leading-none text-indigo-600 hover:bg-indigo-100"
+                aria-label="New conversation"
+                title="New conversation"
+              >
+                +
+              </button>
+            </div>
           </div>
           {showNew && (
             <form onSubmit={startConversation} className="space-y-2 border-b border-slate-100 bg-slate-50 p-3">
@@ -537,14 +556,14 @@ export default function ChatPage() {
                 <button
                   type="button"
                   onClick={() => setChatMode("direct")}
-                  className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "direct" ? "bg-indigo-600 text-white" : "bg-white text-slate-600"}`}
+                  className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "direct" ? "bg-indigo-600 text-white" : "bg-surface text-slate-600"}`}
                 >
                   Person
                 </button>
                 <button
                   type="button"
                   onClick={() => setChatMode("group")}
-                  className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "group" ? "bg-indigo-600 text-white" : "bg-white text-slate-600"}`}
+                  className={`flex-1 rounded-lg px-2 py-1 text-xs font-medium ${chatMode === "group" ? "bg-indigo-600 text-white" : "bg-surface text-slate-600"}`}
                 >
                   Group
                 </button>
@@ -558,7 +577,7 @@ export default function ChatPage() {
                     placeholder="Group name"
                     aria-label="Group name"
                   />
-                  <div className="max-h-28 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
+                  <div className="max-h-28 overflow-y-auto rounded-lg border border-slate-200 bg-surface p-2">
                     {contacts.map((contact) => (
                       <label key={contact.id} className="flex items-center gap-2 text-xs text-slate-600">
                         <input
@@ -599,7 +618,10 @@ export default function ChatPage() {
               return (
                 <button
                   key={conversation.id}
-                  onClick={() => setActiveId(conversation.id)}
+                  onClick={() => {
+                    setActiveId(conversation.id);
+                    setMobileListOpen(false);
+                  }}
                   className={`flex w-full items-center gap-3 px-4 py-3 text-left ${activeId === conversation.id ? "bg-indigo-50" : "hover:bg-slate-50"}`}
                 >
                   <span
@@ -656,7 +678,7 @@ export default function ChatPage() {
                     )}
                     <div
                       className={`rounded-2xl px-3.5 py-2 ${
-                        mine ? "rounded-br-md bg-indigo-600 text-white" : "rounded-bl-md bg-white text-slate-700 shadow-sm"
+                        mine ? "rounded-br-md bg-indigo-600 text-white" : "rounded-bl-md bg-surface text-slate-700 shadow-sm"
                       }`}
                     >
                       {renderBody(item, mine)}
@@ -709,7 +731,7 @@ export default function ChatPage() {
                 type="button"
                 onClick={() => fileRef.current?.click()}
                 disabled={sending}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-surface text-slate-500 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50"
                 aria-label="Attach file or image"
                 title="Attach file or image"
               >
@@ -739,7 +761,7 @@ export default function ChatPage() {
         <div
           role="menu"
           style={{ left: menu.x, top: menu.y }}
-          className="fixed z-50 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-xl"
+          className="fixed z-50 w-48 overflow-hidden rounded-xl border border-slate-200 bg-surface py-1 text-sm shadow-xl"
           onPointerDown={(event) => event.stopPropagation()}
         >
           <button
@@ -783,7 +805,7 @@ export default function ChatPage() {
           aria-label="Message info"
         >
           <div
-            className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:max-w-md sm:rounded-2xl"
+            className="max-h-[85vh] w-full overflow-y-auto rounded-t-2xl bg-surface p-5 shadow-2xl sm:max-w-md sm:rounded-2xl"
             onPointerDown={(event) => event.stopPropagation()}
           >
             <div className="mb-4 flex items-start justify-between">

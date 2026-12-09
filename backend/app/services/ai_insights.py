@@ -286,12 +286,79 @@ def deal_risk_for_opportunity(
         score += 10
         reasons.append("Negotiation confidence is below 50%.")
 
+    # IT distribution signals: renewal urgency, tender deadlines, and margin.
+    # These only apply when the corresponding metadata is captured, so general
+    # CRM opportunities keep their original scoring behaviour.
+    renewal_urgency: str | None = None
+    if deal.renewal_date is not None:
+        renewal_days = (deal.renewal_date.date() - now.date()).days
+        if renewal_days < 0:
+            score += 25
+            renewal_urgency = "overdue"
+            reasons.append(f"The renewal date passed {abs(renewal_days)} day(s) ago and the renewal is still open.")
+        elif renewal_days <= 30:
+            score += 20
+            renewal_urgency = "30"
+            reasons.append(f"The renewal is due in {renewal_days} day(s).")
+        elif renewal_days <= 90:
+            score += 10
+            renewal_urgency = "90"
+            reasons.append(f"The renewal is due in {renewal_days} day(s).")
+
+    tender_urgency: str | None = None
+    if deal.tender_due_date is not None and stage in {
+        OpportunityStage.QUALIFICATION.value,
+        OpportunityStage.PROPOSAL.value,
+        OpportunityStage.NEGOTIATION.value,
+    }:
+        tender_days = (deal.tender_due_date.date() - now.date()).days
+        if tender_days < 0:
+            score += 30
+            tender_urgency = "overdue"
+            reasons.append(f"The tender deadline passed {abs(tender_days)} day(s) ago and the bid is still open.")
+        elif tender_days <= 14:
+            score += 20
+            tender_urgency = "14"
+            reasons.append(f"The tender deadline is in {tender_days} day(s).")
+        elif tender_days <= 30:
+            score += 10
+            tender_urgency = "30"
+            reasons.append(f"The tender deadline is in {tender_days} day(s).")
+
+    margin: float | None = None
+    if deal.gross_margin_percent is not None:
+        margin = float(deal.gross_margin_percent)
+        if margin < 10:
+            score += 10
+            reasons.append(f"Gross margin is {margin:.1f}%, below the 10% floor.")
+        elif margin < 15:
+            score += 5
+            reasons.append(f"Gross margin is {margin:.1f}%, close to the 10% floor.")
+
+    if (
+        deal.solution_type is not None
+        and stage in {OpportunityStage.PROPOSAL.value, OpportunityStage.NEGOTIATION.value}
+        and not (deal.quote_reference or "").strip()
+    ):
+        score += 5
+        reasons.append("No quote or SKU reference is recorded for this late-stage solution deal.")
+
     score = min(score, 100)
     risk_level = "high" if score >= 55 else "medium" if score >= 25 else "low"
 
     if risk_level == "low" and not reasons:
         recommended = "Keep the next step booked and log the outcome."
         reasons.append("The deal has recent movement and no blocking signals.")
+    elif tender_urgency == "overdue":
+        recommended = "Escalate the tender: confirm submission status and mandatory documents today"
+    elif tender_urgency in {"14", "30"}:
+        recommended = "Complete tender compliance, BOQ, and submission before the deadline"
+    elif renewal_urgency == "overdue":
+        recommended = "Confirm the renewal order, true-up quantity, and PO with the customer"
+    elif renewal_urgency in {"30", "90"}:
+        recommended = "Start the renewal conversation and lock the licence or AMC quantity"
+    elif margin is not None and margin < 10:
+        recommended = "Re-price the deal or request OEM/distributor margin support"
     elif deal.expected_close_date is not None and deal.expected_close_date < now:
         recommended = "Reconfirm the close date or move the stage forward"
     elif last_activity is None or (now - last_activity).days >= 14:

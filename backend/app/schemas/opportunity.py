@@ -51,6 +51,22 @@ class OpportunityUpdate(SanitizedModel):
     owner_id: int | None = None
 
 
+class PipelineCalendarItem(BaseModel):
+    kind: str
+    opportunity_id: int
+    name: str
+    date: datetime
+    days_until: int
+    status: str
+    amount: float
+    owner: str
+    stage: str
+    solution_type: str | None
+    solution_label: str
+    oem_vendor: str | None
+    link: str
+
+
 class OpportunityResponse(BaseModel):
     id: int
     name: str

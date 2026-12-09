@@ -39,7 +39,7 @@ def test_workspace_dashboards_are_role_specific():
     db, it_admin, hr_admin, sales_admin, manager, agent = setup_database()
     lead = Lead(first_name="Ada", last_name="Lovelace", email="ada@example.com", owner_id=agent.id, company_id=None)
     db.add(lead)
-    db.add(Opportunity(name="Rollout", amount=250000, stage=OpportunityStage.PROPOSAL, probability=60, owner_id=agent.id))
+    db.add(Opportunity(name="Rollout", amount=250000, stage=OpportunityStage.PROPOSAL, probability=60, owner_id=agent.id, solution_type="cloud", gross_margin_percent=12, renewal_date=datetime.utcnow() + timedelta(days=20)))
     db.add(Activity(type=ActivityType.FOLLOW_UP, subject="Call Ada", owner_id=agent.id, due_at=datetime.utcnow() - timedelta(days=1)))
     db.add(Activity(type=ActivityType.NOTE, subject="Private note", owner_id=agent.id, visibility="private"))
     db.commit()
@@ -56,6 +56,9 @@ def test_workspace_dashboards_are_role_specific():
     manager_dashboard = build_workspace_dashboard(db, manager)
     assert manager_dashboard.role == UserRole.SALES_MANAGER
     assert any(card.key == "overdue" for card in manager_dashboard.cards)
+    assert next(card for card in manager_dashboard.cards if card.key == "renewals_due").value == 1
+    assert any(chart.key == "solution_mix" for chart in manager_dashboard.charts)
+    assert any(table.key == "renewal_calendar" for table in manager_dashboard.tables)
     performance = next(table for table in manager_dashboard.tables if table.key == "team_performance")
     agent_row = next(row for row in performance.rows if row["name"] == "Agent")
     # Private notes are not counted towards manager-visible activity totals.
@@ -69,6 +72,8 @@ def test_workspace_dashboards_are_role_specific():
     agent_dashboard = build_workspace_dashboard(db, agent)
     assert agent_dashboard.role == UserRole.SALES_REPRESENTATIVE
     assert any(card.key == "my_leads" for card in agent_dashboard.cards)
+    assert any(card.key == "renewals_due" for card in agent_dashboard.cards)
+    assert any(chart.key == "solution_mix" for chart in agent_dashboard.charts)
     assert agent_dashboard.tables[0].key == "priorities"
 
     # Endpoint wrappers behave identically.

@@ -25,6 +25,7 @@ from app.schemas.auth import (
     LoginRequest,
     PasswordChangeRequest,
     ProfileUpdate,
+    RefreshRequest,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -35,25 +36,29 @@ router = APIRouter(prefix="/auth")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
-def create_user_session(db: Session, user: User, request: Request | None) -> UserSession:
+def create_user_session(db: Session, user: User, request: Request | None) -> tuple[UserSession, str]:
     settings = get_settings()
+    refresh_token = generate_secure_token()
     session = UserSession(
         user_id=user.id,
-        token_hash=hash_token(generate_secure_token()),
+        token_hash=hash_token(refresh_token),
         user_agent=(request.headers.get("user-agent") if request else None),
         ip_address=client_ip(request),
         expires_at=datetime.utcnow() + timedelta(days=settings.refresh_token_expire_days),
     )
     db.add(session)
     db.flush()
-    return session
+    return session, refresh_token
 
 
-def token_response(user: User, session: UserSession) -> TokenResponse:
+def token_response(user: User, session: UserSession, refresh_token: str) -> TokenResponse:
     settings = get_settings()
+    refresh_expires = max(0, int((session.expires_at - datetime.utcnow()).total_seconds()))
     return TokenResponse(
         access_token=create_access_token(user.email, session_id=session.id),
+        refresh_token=refresh_token,
         expires_in=settings.access_token_expire_minutes * 60,
+        refresh_expires_in=refresh_expires,
         user=UserResponse.model_validate(user),
     )
 
@@ -79,7 +84,7 @@ def register_user(payload: RegisterRequest, db: Annotated[Session, Depends(get_d
     db.add(user)
     db.flush()
     ensure_employee_id(db, user)
-    session = create_user_session(db, user, request)
+    session, refresh_token = create_user_session(db, user, request)
     record_audit(
         db,
         action="auth.registered",
@@ -91,7 +96,7 @@ def register_user(payload: RegisterRequest, db: Annotated[Session, Depends(get_d
     )
     db.commit()
     db.refresh(user)
-    return token_response(user, session)
+    return token_response(user, session, refresh_token)
 
 
 @router.post("/accept-invite", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -125,7 +130,7 @@ def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(g
     db.flush()
     ensure_employee_id(db, user)
     invite.accepted_at = datetime.utcnow()
-    session = create_user_session(db, user, request)
+    session, refresh_token = create_user_session(db, user, request)
     record_audit(
         db,
         action="invite.accepted",
@@ -137,7 +142,7 @@ def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(g
     )
     db.commit()
     db.refresh(user)
-    return token_response(user, session)
+    return token_response(user, session, refresh_token)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -200,7 +205,7 @@ def login(payload: LoginRequest, db: Annotated[Session, Depends(get_db)], reques
     user.failed_login_attempts = 0
     user.locked_until = None
     user.last_login_at = now
-    session = create_user_session(db, user, request)
+    session, refresh_token = create_user_session(db, user, request)
     record_audit(
         db,
         action="auth.login",
@@ -213,7 +218,48 @@ def login(payload: LoginRequest, db: Annotated[Session, Depends(get_db)], reques
     )
     db.commit()
     db.refresh(user)
-    return token_response(user, session)
+    return token_response(user, session, refresh_token)
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_session(payload: RefreshRequest, db: Annotated[Session, Depends(get_db)], request: Request):
+    """Exchange a refresh token for a fresh access token.
+
+    Rotation is intentional: the presented refresh token is revoked and a new
+    one is issued alongside the new access token, so a stolen token can only be
+    used once before the legitimate client's next refresh breaks the chain.
+    """
+
+    now = datetime.utcnow()
+    session = (
+        db.query(UserSession)
+        .filter(UserSession.token_hash == hash_token(payload.refresh_token))
+        .first()
+    )
+    if not session or session.revoked_at is not None or session.expires_at <= now:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session has expired. Please sign in again.")
+
+    user = db.get(User, session.user_id)
+    if not user or not user.is_active:
+        session.revoked_at = now
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive")
+
+    session.revoked_at = now
+    session.last_used_at = now
+    rotated_session, new_refresh = create_user_session(db, user, request)
+    record_audit(
+        db,
+        action="auth.token_refreshed",
+        entity_type="user",
+        entity_id=user.id,
+        actor=user,
+        details={"previous_session_id": session.id, "session_id": rotated_session.id},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(user)
+    return token_response(user, rotated_session, new_refresh)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

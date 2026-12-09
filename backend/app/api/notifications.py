@@ -157,6 +157,7 @@ def _preference_matrix(db: Session, user_id: int) -> list[NotificationPreference
             event=event,
             channel=channel,
             enabled=rows.get((event, channel), DEFAULT_CHANNELS.get(channel, False)),
+            label=EVENTS[event]["label"],
         )
         for event in EVENTS
         for channel in ("in_app", "email")

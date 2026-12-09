@@ -1,22 +1,404 @@
 @import "tailwindcss";
 
-:root { --background: #f7f8fc; --foreground: #0f172a; }
+/*
+ * Clarity theme: a three-colour system built on Emerald (brand), Ink
+ * (deep neutral) and Mist (light neutral). Every neutral/status utility is
+ * remapped through CSS variables so the existing component classes flip
+ * cleanly between light and dark mode without a per-file rewrite.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-surface: var(--c-surface);
+  --color-app: var(--c-app);
+  --color-overlay: var(--c-overlay);
+
+  --color-slate-50: var(--c-slate-50);
+  --color-slate-100: var(--c-slate-100);
+  --color-slate-200: var(--c-slate-200);
+  --color-slate-300: var(--c-slate-300);
+  --color-slate-400: var(--c-slate-400);
+  --color-slate-500: var(--c-slate-500);
+  --color-slate-600: var(--c-slate-600);
+  --color-slate-700: var(--c-slate-700);
+  --color-slate-800: var(--c-slate-800);
+  --color-slate-900: var(--c-slate-900);
+  --color-slate-950: var(--c-slate-950);
+
+  --color-indigo-50: var(--c-indigo-50);
+  --color-indigo-100: var(--c-indigo-100);
+  --color-indigo-200: var(--c-indigo-200);
+  --color-indigo-300: var(--c-indigo-300);
+  --color-indigo-400: var(--c-indigo-400);
+  --color-indigo-500: var(--c-indigo-500);
+  --color-indigo-600: var(--c-indigo-600);
+  --color-indigo-700: var(--c-indigo-700);
+  --color-indigo-800: var(--c-indigo-800);
+  --color-indigo-900: var(--c-indigo-900);
+  --color-indigo-950: var(--c-indigo-950);
+
+  --color-emerald-50: var(--c-emerald-50);
+  --color-emerald-100: var(--c-emerald-100);
+  --color-emerald-200: var(--c-emerald-200);
+  --color-emerald-300: var(--c-emerald-300);
+  --color-emerald-400: var(--c-emerald-400);
+  --color-emerald-500: var(--c-emerald-500);
+  --color-emerald-600: var(--c-emerald-600);
+  --color-emerald-700: var(--c-emerald-700);
+  --color-emerald-800: var(--c-emerald-800);
+  --color-emerald-900: var(--c-emerald-900);
+
+  --color-amber-50: var(--c-amber-50);
+  --color-amber-100: var(--c-amber-100);
+  --color-amber-200: var(--c-amber-200);
+  --color-amber-300: var(--c-amber-300);
+  --color-amber-400: var(--c-amber-400);
+  --color-amber-500: var(--c-amber-500);
+  --color-amber-600: var(--c-amber-600);
+  --color-amber-700: var(--c-amber-700);
+  --color-amber-800: var(--c-amber-800);
+  --color-amber-900: var(--c-amber-900);
+
+  --color-rose-50: var(--c-rose-50);
+  --color-rose-100: var(--c-rose-100);
+  --color-rose-200: var(--c-rose-200);
+  --color-rose-300: var(--c-rose-300);
+  --color-rose-400: var(--c-rose-400);
+  --color-rose-500: var(--c-rose-500);
+  --color-rose-600: var(--c-rose-600);
+  --color-rose-700: var(--c-rose-700);
+  --color-rose-800: var(--c-rose-800);
+  --color-rose-900: var(--c-rose-900);
+
+  --color-sky-50: var(--c-sky-50);
+  --color-sky-100: var(--c-sky-100);
+  --color-sky-200: var(--c-sky-200);
+  --color-sky-300: var(--c-sky-300);
+  --color-sky-400: var(--c-sky-400);
+  --color-sky-500: var(--c-sky-500);
+  --color-sky-600: var(--c-sky-600);
+  --color-sky-700: var(--c-sky-700);
+  --color-sky-800: var(--c-sky-800);
+  --color-sky-900: var(--c-sky-900);
+
+  --color-violet-50: var(--c-violet-50);
+  --color-violet-100: var(--c-violet-100);
+  --color-violet-200: var(--c-violet-200);
+  --color-violet-300: var(--c-violet-300);
+  --color-violet-400: var(--c-violet-400);
+  --color-violet-500: var(--c-violet-500);
+  --color-violet-600: var(--c-violet-600);
+  --color-violet-700: var(--c-violet-700);
+  --color-violet-800: var(--c-violet-800);
+  --color-violet-900: var(--c-violet-900);
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --c-surface: #ffffff;
+  --c-app: #f2f7f4;
+  --c-overlay: #07120f;
+
+  --c-slate-50: #f3f7f5;
+  --c-slate-100: #e9f1ed;
+  --c-slate-200: #d7e5df;
+  --c-slate-300: #bdd2cb;
+  --c-slate-400: #93aca5;
+  --c-slate-500: #638079;
+  --c-slate-600: #4a6660;
+  --c-slate-700: #39524d;
+  --c-slate-800: #253b37;
+  --c-slate-900: #10221e;
+  --c-slate-950: #07120f;
+
+  --c-indigo-50: #ecfdf5;
+  --c-indigo-100: #d1fae5;
+  --c-indigo-200: #a7f3d0;
+  --c-indigo-300: #6ee7b7;
+  --c-indigo-400: #34d399;
+  --c-indigo-500: #10b981;
+  --c-indigo-600: #059669;
+  --c-indigo-700: #047857;
+  --c-indigo-800: #065f46;
+  --c-indigo-900: #064e3b;
+  --c-indigo-950: #022c22;
+
+  --c-emerald-50: #ecfdf5;
+  --c-emerald-100: #d1fae5;
+  --c-emerald-200: #a7f3d0;
+  --c-emerald-300: #6ee7b7;
+  --c-emerald-400: #34d399;
+  --c-emerald-500: #10b981;
+  --c-emerald-600: #059669;
+  --c-emerald-700: #047857;
+  --c-emerald-800: #065f46;
+  --c-emerald-900: #064e3b;
+
+  --c-amber-50: #fffbeb;
+  --c-amber-100: #fef3c7;
+  --c-amber-200: #fde68a;
+  --c-amber-300: #fcd34d;
+  --c-amber-400: #fbbf24;
+  --c-amber-500: #f59e0b;
+  --c-amber-600: #d97706;
+  --c-amber-700: #b45309;
+  --c-amber-800: #92400e;
+  --c-amber-900: #78350f;
+
+  --c-rose-50: #fff1f2;
+  --c-rose-100: #ffe4e6;
+  --c-rose-200: #fecdd3;
+  --c-rose-300: #fda4af;
+  --c-rose-400: #fb7185;
+  --c-rose-500: #f43f5e;
+  --c-rose-600: #e11d48;
+  --c-rose-700: #be123c;
+  --c-rose-800: #9f1239;
+  --c-rose-900: #881337;
+
+  --c-sky-50: #f0f9ff;
+  --c-sky-100: #e0f2fe;
+  --c-sky-200: #bae6fd;
+  --c-sky-300: #7dd3fc;
+  --c-sky-400: #38bdf8;
+  --c-sky-500: #0ea5e9;
+  --c-sky-600: #0284c7;
+  --c-sky-700: #0369a1;
+  --c-sky-800: #075985;
+  --c-sky-900: #0c4a6e;
+
+  --c-violet-50: #f5f3ff;
+  --c-violet-100: #ede9fe;
+  --c-violet-200: #ddd6fe;
+  --c-violet-300: #c4b5fd;
+  --c-violet-400: #a78bfa;
+  --c-violet-500: #8b5cf6;
+  --c-violet-600: #7c3aed;
+  --c-violet-700: #6d28d9;
+  --c-violet-800: #5b21b6;
+  --c-violet-900: #4c1d95;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --c-surface: #0d1f1a;
+  --c-app: #07120f;
+  --c-overlay: #020806;
+
+  --c-slate-50: #10241f;
+  --c-slate-100: #14302a;
+  --c-slate-200: #1c3d35;
+  --c-slate-300: #2b4f45;
+  --c-slate-400: #6f8d85;
+  --c-slate-500: #93aea7;
+  --c-slate-600: #adc4be;
+  --c-slate-700: #c4d7d2;
+  --c-slate-800: #d9e8e4;
+  --c-slate-900: #e8f3f0;
+  --c-slate-950: #050d0b;
+
+  --c-indigo-50: #0d2b23;
+  --c-indigo-100: #103a2e;
+  --c-indigo-200: #16513f;
+  --c-indigo-300: #2fae88;
+  --c-indigo-400: #34d399;
+  --c-indigo-500: #10b981;
+  --c-indigo-600: #059669;
+  --c-indigo-700: #34d399;
+  --c-indigo-800: #6ee7b7;
+  --c-indigo-900: #a7f3d0;
+  --c-indigo-950: #06251c;
+
+  --c-emerald-50: #0d2b23;
+  --c-emerald-100: #103a2e;
+  --c-emerald-200: #16513f;
+  --c-emerald-300: #34d399;
+  --c-emerald-400: #6ee7b7;
+  --c-emerald-500: #6ee7b7;
+  --c-emerald-600: #a7f3d0;
+  --c-emerald-700: #d1fae5;
+  --c-emerald-800: #ecfdf5;
+  --c-emerald-900: #f2fdf9;
+
+  --c-amber-50: #2e2210;
+  --c-amber-100: #3a2a12;
+  --c-amber-200: #5a3f16;
+  --c-amber-300: #a16207;
+  --c-amber-400: #fbbf24;
+  --c-amber-500: #f59e0b;
+  --c-amber-600: #fcd34d;
+  --c-amber-700: #fde68a;
+  --c-amber-800: #fef3c7;
+  --c-amber-900: #fffbeb;
+
+  --c-rose-50: #33131c;
+  --c-rose-100: #421823;
+  --c-rose-200: #5c1f2c;
+  --c-rose-300: #9f1239;
+  --c-rose-400: #fb7185;
+  --c-rose-500: #f43f5e;
+  --c-rose-600: #fda4af;
+  --c-rose-700: #fecdd3;
+  --c-rose-800: #ffe4e6;
+  --c-rose-900: #fff1f2;
+
+  --c-sky-50: #0c2431;
+  --c-sky-100: #0f2f40;
+  --c-sky-200: #123d52;
+  --c-sky-300: #0369a1;
+  --c-sky-400: #38bdf8;
+  --c-sky-500: #7dd3fc;
+  --c-sky-600: #bae6fd;
+  --c-sky-700: #e0f2fe;
+  --c-sky-800: #f0f9ff;
+  --c-sky-900: #f8fdff;
+
+  --c-violet-50: #1d1633;
+  --c-violet-100: #251b42;
+  --c-violet-200: #33245a;
+  --c-violet-300: #6d28d9;
+  --c-violet-400: #a78bfa;
+  --c-violet-500: #c4b5fd;
+  --c-violet-600: #ddd6fe;
+  --c-violet-700: #ede9fe;
+  --c-violet-800: #f5f3ff;
+  --c-violet-900: #faf9ff;
+}
+
+* {
+  border-color: var(--c-slate-200);
+}
+
+html {
+  background: var(--c-app);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--c-app);
+  color: var(--c-slate-900);
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, Helvetica, sans-serif;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 
-.input { width: 100%; border: 1px solid #e2e8f0; border-radius: .75rem; padding: .7rem .8rem; font-size: .875rem; outline: none; }
-.input:focus { border-color: #818cf8; box-shadow: 0 0 0 3px rgb(199 210 254 / .6); }
-.field-label { display: block; font-size: .75rem; font-weight: 600; color: #475569; }
-.field-label > input, .field-label > select, .field-label > textarea { margin-top: .35rem; }
-.primary-button { border-radius: .75rem; background: #4f46e5; padding: .65rem 1rem; font-size: .875rem; font-weight: 600; color: white; box-shadow: 0 1px 2px rgb(79 70 229 / .25); }
-.primary-button:hover { background: #4338ca; }
-.soft-button { border: 1px solid #e2e8f0; border-radius: .75rem; padding: .6rem .85rem; font-size: .875rem; font-weight: 500; }
+.input {
+  width: 100%;
+  border: 1px solid var(--c-slate-200);
+  border-radius: 0.75rem;
+  background: var(--c-surface);
+  color: var(--c-slate-900);
+  padding: 0.7rem 0.8rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.input::placeholder {
+  color: var(--c-slate-400);
+}
+.input:focus {
+  border-color: var(--c-indigo-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-indigo-500) 22%, transparent);
+}
+.input:disabled,
+.input[readonly] {
+  background: var(--c-slate-50);
+  color: var(--c-slate-600);
+}
+
+.field-label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--c-slate-600);
+}
+.field-label > input,
+.field-label > select,
+.field-label > textarea {
+  margin-top: 0.35rem;
+}
+
+.primary-button {
+  border-radius: 0.75rem;
+  background: var(--c-indigo-600);
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--c-indigo-600) 35%, transparent);
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.primary-button:hover {
+  background: var(--c-indigo-700);
+}
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.primary-button:focus-visible {
+  outline: 2px solid var(--c-indigo-400);
+  outline-offset: 2px;
+}
+
+.soft-button {
+  border: 1px solid var(--c-slate-200);
+  border-radius: 0.75rem;
+  background: var(--c-surface);
+  color: var(--c-slate-700);
+  padding: 0.6rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.soft-button:hover {
+  background: var(--c-slate-50);
+}
+.soft-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.soft-button:focus-visible {
+  outline: 2px solid var(--c-indigo-400);
+  outline-offset: 2px;
+}
+
+.danger-button {
+  border-radius: 0.75rem;
+  background: var(--c-rose-600);
+  padding: 0.65rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+.danger-button:hover {
+  background: var(--c-rose-700);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--c-indigo-500) 30%, transparent);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.toast-enter {
+  animation: toast-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  .input,
+  .primary-button,
+  .soft-button {
+    transition: none;
+  }
+}

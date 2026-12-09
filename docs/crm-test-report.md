@@ -1,8 +1,10 @@
 # Clarity CRM — E2E Test Report
 
-**Report status:** Final.  
+**Report status:** Final for the 196-check regression below.  
 **End-to-end regression:** 196 checks — **196 passed**, **0 failed**.  
-**Regression gates:** backend `pytest` **43 passed**; frontend lint and production build **passed**.
+**Regression gates at the time of that run:** backend `pytest` **43 passed**; frontend lint and production build **passed**.
+
+> **Addendum (3 Dec 2026):** the IT-solutions completion added renewal/tender calendars, IT-aware risk scoring, solution mix, lead conversion, and notification settings. Backend regression is now **50 passed**, frontend lint and production build pass, and live API checks covered `GET /opportunities/renewals`, `GET /notifications/preferences`, `GET /dashboard/workspace`, and `GET /cockpit`. The original 196-check E2E run was not re-executed.
 
 ## Test organisation created
 

@@ -42,8 +42,9 @@ def test_weekly_report_metrics_lost_reasons_and_private_notes():
     db.add_all([
         Lead(first_name="Ada", last_name="Lovelace", email="ada@example.com", source="Referral", status="qualified", owner_id=agent.id),
         Lead(first_name="Grace", last_name="Hopper", email="grace@example.com", source="Website", owner_id=agent.id),
-        Opportunity(name="Won rollout", amount=300000, stage=OpportunityStage.WON, source="Referral", owner_id=agent.id, created_at=now - timedelta(days=40), updated_at=now - timedelta(days=2)),
+        Opportunity(name="Won rollout", amount=300000, stage=OpportunityStage.WON, source="Referral", owner_id=agent.id, created_at=now - timedelta(days=40), updated_at=now - timedelta(days=2), solution_type="software_licensing", gross_margin_percent=18, renewal_date=now + timedelta(days=40)),
         Opportunity(name="Lost pilot", amount=120000, stage=OpportunityStage.LOST, lost_reason="Budget", source="Website", owner_id=agent.id, updated_at=now - timedelta(days=1)),
+        Opportunity(name="Cloud migration", amount=250000, stage=OpportunityStage.PROPOSAL, source="Referral", owner_id=agent.id, solution_type="cloud", gross_margin_percent=9, renewal_date=now + timedelta(days=15)),
         Activity(type=ActivityType.MEETING, subject="Discovery", owner_id=agent.id, is_completed=True, completed_at=now - timedelta(days=1), visibility="shared"),
         Activity(type=ActivityType.NOTE, subject="Private coaching note", owner_id=agent.id, is_completed=True, completed_at=now - timedelta(days=1), visibility="private"),
     ])
@@ -67,10 +68,21 @@ def test_weekly_report_metrics_lost_reasons_and_private_notes():
     assert report.payload["recommendations"]
     assert report.payload["funnel"]
 
+    # IT solution metrics are now part of the report and drive recommendations.
+    assert metrics["solution_open_deals"] == 1
+    assert metrics["renewals_due_90d"] == 2
+    assert metrics["low_margin_deals"] == 1
+    assert {row["solution"] for row in report.payload["solutions"]} == {"Software licensing", "Cloud services"}
+    assert any(item["kind"] == "renewal" for item in report.payload["renewals"])
+    assert any("renewal" in recommendation.lower() for recommendation in report.payload["recommendations"])
+    assert any("gross margin" in recommendation.lower() for recommendation in report.payload["recommendations"])
+
     csv_response = download_report_csv(report.id, db, manager)
     body = csv_response.body.decode()
     assert "Metrics,won_revenue,300000" in body
     assert "Lost reasons,Budget" in body
+    assert "Solutions,Cloud services" in body
+    assert "Renewals,renewal" in body
 
     # Archived reports are scoped to the creator's visible team.
     assert [item.id for item in list_reports(db, manager, period=None, limit=30, offset=0)] == [report.id]

@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiFetch, authToken, formatDate, initials } from "@/lib/api";
+import { useFeedback } from "@/components/ui/feedback";
 import {
   inviteFormSchema,
   teamFormSchema,
@@ -88,6 +89,7 @@ function nullableText(value: FormDataEntryValue | null): string | null {
 }
 
 export default function AdminPage() {
+  const { prompt, confirm, toast } = useFeedback();
   const [me, setMe] = useState<Me | null>(null);
   const [accessError, setAccessError] = useState("");
   const [tab, setTab] = useState<Tab>("Overview");
@@ -291,21 +293,40 @@ export default function AdminPage() {
 
   async function toggleActive(user: AdminUser) {
     setError("");
+    if (user.is_active) {
+      const approved = await confirm({
+        title: `Deactivate ${user.full_name}?`,
+        description: "The account will be blocked from signing in immediately. Their records stay intact and you can reactivate the account later.",
+        confirmLabel: "Deactivate account",
+        tone: "danger",
+      });
+      if (!approved) return;
+    }
     try {
       await apiFetch<AdminUser>(`/admin/users/${user.id}`, { method: "PATCH", body: JSON.stringify({ is_active: !user.is_active }) });
       await loadDirectory();
       setMessage(`${user.full_name} is now ${user.is_active ? "deactivated" : "active"}.`);
+      toast({ title: user.is_active ? "Account deactivated" : "Account reactivated", description: user.full_name, tone: user.is_active ? "warning" : "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update the account.");
     }
   }
 
   async function resetPassword(user: AdminUser) {
-    const newPassword = window.prompt(`New password for ${user.full_name} (minimum 8 characters)`);
+    const newPassword = await prompt({
+      title: `Reset password for ${user.full_name}`,
+      description: "Use at least 8 characters. Existing sessions will be revoked and the user will sign in with the new password.",
+      label: "New password",
+      type: "password",
+      minLength: 8,
+      required: true,
+      confirmLabel: "Reset password",
+    });
     if (!newPassword) return;
     try {
       await apiFetch(`/admin/users/${user.id}/reset-password`, { method: "POST", body: JSON.stringify({ new_password: newPassword }) });
       setMessage(`Password reset for ${user.full_name}. Existing sessions were revoked.`);
+      toast({ title: "Password reset", description: `${user.full_name} must sign in again.`, tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not reset the password.");
     }
@@ -450,8 +471,8 @@ export default function AdminPage() {
   if (!me) {
     return (
       <div className="p-5 md:p-8">
-        <div className="h-16 animate-pulse rounded-2xl bg-white" />
-        <div className="mt-6 h-96 animate-pulse rounded-2xl bg-white" />
+        <div className="h-16 animate-pulse rounded-2xl bg-surface" />
+        <div className="mt-6 h-96 animate-pulse rounded-2xl bg-surface" />
       </div>
     );
   }
@@ -480,7 +501,7 @@ export default function AdminPage() {
             role="tab"
             aria-selected={tab === item}
             onClick={() => setTab(item)}
-            className={tab === item ? "primary-button" : "soft-button bg-white"}
+            className={tab === item ? "primary-button" : "soft-button bg-surface"}
           >
             {item}
           </button>
@@ -503,7 +524,7 @@ export default function AdminPage() {
             <Stat label="Managers" value={organization?.managers ?? 0} tone="bg-violet-500" />
             <Stat label="Without a team" value={organization?.unassigned_users ?? 0} tone="bg-amber-500" />
           </section>
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
             <div className="border-b border-slate-100 p-5">
               <h2 className="font-semibold">Recent security events</h2>
               <p className="mt-1 text-sm text-slate-500">Logins, permission changes, invitations, and account updates.</p>
@@ -515,7 +536,7 @@ export default function AdminPage() {
 
       {tab === "Monitoring" && (
         <div className="space-y-6">
-          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <div>
               <h2 className="font-semibold">System health</h2>
               <p className="mt-1 text-sm text-slate-500">Live checks that only the Superadmin can see. Chat message content is never exposed.</p>
@@ -538,24 +559,24 @@ export default function AdminPage() {
           </section>
 
           <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
               <div className="border-b border-slate-100 p-5">
                 <h2 className="font-semibold">Record counts</h2>
                 <p className="mt-1 text-sm text-slate-500">How much data the workspace holds right now.</p>
               </div>
               <div className="grid grid-cols-2 gap-px bg-slate-100 sm:grid-cols-3">
                 {Object.entries(health?.counts ?? {}).map(([key, value]) => (
-                  <div key={key} className="bg-white px-4 py-3">
+                  <div key={key} className="bg-surface px-4 py-3">
                     <p className="text-xs uppercase tracking-wide text-slate-400">{key.replaceAll("_", " ")}</p>
                     <p className="mt-0.5 text-lg font-semibold">{value}</p>
                   </div>
                 ))}
-                {!health && <p className="col-span-full bg-white px-4 py-8 text-center text-sm text-slate-500">Loading counts…</p>}
+                {!health && <p className="col-span-full bg-surface px-4 py-8 text-center text-sm text-slate-500">Loading counts…</p>}
               </div>
             </section>
 
             <div className="space-y-6">
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
                 <h2 className="font-semibold">Security signals</h2>
                 <p className="mt-1 text-sm text-slate-500">Accounts that may need attention.</p>
                 <div className="mt-4 space-y-2">
@@ -566,7 +587,7 @@ export default function AdminPage() {
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
                 <h2 className="font-semibold">Configuration</h2>
                 <p className="mt-1 text-sm text-slate-500">Non-secret runtime settings.</p>
                 <dl className="mt-4 space-y-2 text-sm">
@@ -581,7 +602,7 @@ export default function AdminPage() {
             </div>
           </div>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-5">
               <div>
                 <h2 className="font-semibold">Active sessions</h2>
@@ -618,7 +639,7 @@ export default function AdminPage() {
       )}
 
       {tab === "Users" && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 md:flex-row md:items-center">
             <div>
               <h2 className="font-semibold">Users</h2>
@@ -692,7 +713,7 @@ export default function AdminPage() {
 
       {tab === "Invitations" && (
         <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Invite a teammate</h2>
             <p className="mt-1 text-sm text-slate-500">The invite link is shown once. Share it over a secure channel.</p>
             <form onSubmit={createInvite} className="mt-4 space-y-3">
@@ -703,26 +724,26 @@ export default function AdminPage() {
                 <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
               </label>
               <label className="field-label">Role
-                <select name="role" className="input bg-white" defaultValue="sales_representative">
+                <select name="role" className="input bg-surface" defaultValue="sales_representative">
                   {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                 </select>
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="field-label">Team
-                  <select name="team_id" className="input bg-white">
+                  <select name="team_id" className="input bg-surface">
                     <option value="">No team</option>
                     {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
                   </select>
                 </label>
                 <label className="field-label">Manager
-                  <select name="manager_id" className="input bg-white">
+                  <select name="manager_id" className="input bg-surface">
                     <option value="">No manager</option>
                     {users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
                   </select>
                 </label>
               </div>
               <label className="field-label">Territory
-                <select name="territory_id" className="input bg-white">
+                <select name="territory_id" className="input bg-surface">
                   <option value="">No territory</option>
                   {territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}
                 </select>
@@ -737,7 +758,7 @@ export default function AdminPage() {
               </div>
             )}
           </section>
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
             <div className="border-b border-slate-100 p-5">
               <h2 className="font-semibold">Invitations</h2>
               <p className="mt-1 text-sm text-slate-500">Hashed, expiring invitations. Raw tokens are never stored.</p>
@@ -770,7 +791,7 @@ export default function AdminPage() {
 
       {tab === "Teams & territories" && (
         <div className="grid gap-6 xl:grid-cols-2">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Teams</h2>
             <p className="mt-1 text-sm text-slate-500">Managers see their team&apos;s records. Everyone else sees their own.</p>
             <form onSubmit={createTeam} className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -781,7 +802,7 @@ export default function AdminPage() {
                 <input name="department" className="input" placeholder="Department" />
               </label>
               <label className="field-label">Team manager
-                <select name="manager_id" className="input bg-white">
+                <select name="manager_id" className="input bg-surface">
                   <option value="">No manager</option>
                   {users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}
                 </select>
@@ -803,7 +824,7 @@ export default function AdminPage() {
               ))}
             </ul>
           </section>
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Territories</h2>
             <p className="mt-1 text-sm text-slate-500">Assign territories for reporting and coverage.</p>
             <form onSubmit={createTerritory} className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -834,7 +855,7 @@ export default function AdminPage() {
       )}
 
       {tab === "Audit log" && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-100 p-5 md:flex-row md:items-end">
             <div className="flex-1">
               <h2 className="font-semibold">Audit log</h2>
@@ -856,8 +877,8 @@ export default function AdminPage() {
       )}
 
       {userModal && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl">
             <div className="mb-5 flex justify-between">
               <div>
                 <p className="text-sm font-medium text-indigo-600">Account administration</p>
@@ -877,18 +898,18 @@ export default function AdminPage() {
                   <input name="password" type="password" minLength={8} className="input" placeholder="Temporary password (8+ characters)" required />
                 </label>
                 <label className="field-label">Role
-                  <select name="role" className="input bg-white" defaultValue="sales_representative">
+                  <select name="role" className="input bg-surface" defaultValue="sales_representative">
                     {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                   </select>
                 </label>
                 <label className="field-label">Team
-                  <select name="team_id" className="input bg-white"><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
+                  <select name="team_id" className="input bg-surface"><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
                 </label>
                 <label className="field-label">Manager
-                  <select name="manager_id" className="input bg-white"><option value="">No manager</option>{users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
+                  <select name="manager_id" className="input bg-surface"><option value="">No manager</option>{users.filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
                 </label>
                 <label className="field-label">Territory
-                  <select name="territory_id" className="input bg-white"><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
+                  <select name="territory_id" className="input bg-surface"><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
                 </label>
                 <label className="field-label">Job title
                   <input name="job_title" className="input" placeholder="Job title" />
@@ -911,18 +932,18 @@ export default function AdminPage() {
                   <input name="full_name" className="input" defaultValue={userModal.user.full_name} placeholder="Full name, e.g. Ada Lovelace" required />
                 </label>
                 <label className="field-label">Role
-                  <select name="role" className="input bg-white" defaultValue={userModal.user.role}>
+                  <select name="role" className="input bg-surface" defaultValue={userModal.user.role}>
                     {ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
                   </select>
                 </label>
                 <label className="field-label">Team
-                  <select name="team_id" className="input bg-white" defaultValue={userModal.user.team_id ?? ""}><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
+                  <select name="team_id" className="input bg-surface" defaultValue={userModal.user.team_id ?? ""}><option value="">No team</option>{teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
                 </label>
                 <label className="field-label">Manager
-                  <select name="manager_id" className="input bg-white" defaultValue={userModal.user.manager_id ?? ""}><option value="">No manager</option>{users.filter((user) => user.is_active && user.id !== userModal.user.id).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
+                  <select name="manager_id" className="input bg-surface" defaultValue={userModal.user.manager_id ?? ""}><option value="">No manager</option>{users.filter((user) => user.is_active && user.id !== userModal.user.id).map((user) => <option key={user.id} value={user.id}>{user.full_name}</option>)}</select>
                 </label>
                 <label className="field-label">Territory
-                  <select name="territory_id" className="input bg-white" defaultValue={userModal.user.territory_id ?? ""}><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
+                  <select name="territory_id" className="input bg-surface" defaultValue={userModal.user.territory_id ?? ""}><option value="">No territory</option>{territories.map((territory) => <option key={territory.id} value={territory.id}>{territory.name}</option>)}</select>
                 </label>
                 <label className="field-label">Job title
                   <input name="job_title" className="input" defaultValue={userModal.user.job_title ?? ""} placeholder="Job title" />
@@ -966,7 +987,7 @@ export default function AdminPage() {
 
 function Stat({ label, value, tone }: { label: string; value: number | string; tone: string }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
       <div className={`mb-4 h-1.5 w-10 rounded-full ${tone}`} />
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-1 text-2xl font-bold">{value}</p>

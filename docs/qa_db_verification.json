@@ -1,0 +1,219 @@
+{
+  "checks": [
+    {
+      "name": "Exactly 13 users exist",
+      "ok": true,
+      "detail": 13
+    },
+    {
+      "name": "All expected emails present",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "No legacy seeded users remain",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Account identity, role, team and manager assignments are correct",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "All 10 agents have valid 10-digit Indian mobile numbers",
+      "ok": true,
+      "detail": [
+        "9841555861",
+        "6881599492",
+        "7969036483",
+        "9686884541",
+        "9782673294",
+        "7003523856",
+        "7499358831",
+        "9484877393",
+        "6965613813",
+        "9899343824"
+      ]
+    },
+    {
+      "name": "Agent phone numbers are unique",
+      "ok": true,
+      "detail": 10
+    },
+    {
+      "name": "Ritesh has exactly 5 direct reports",
+      "ok": true,
+      "detail": [
+        "Ojas Jadhav",
+        "Prassana Kekare",
+        "Anish Sontakke",
+        "Saish Patil",
+        "Shivraj Patil"
+      ]
+    },
+    {
+      "name": "Karan has exactly 5 direct reports",
+      "ok": true,
+      "detail": [
+        "Swaroop Wydende",
+        "Aditi Kulkarni",
+        "Sneha Deshmukh",
+        "Priya Shinde",
+        "Omkar Jadhav"
+      ]
+    },
+    {
+      "name": "Two active sales teams exist",
+      "ok": true,
+      "detail": [
+        "Ritesh Sales Team",
+        "Karan Sales Team"
+      ]
+    },
+    {
+      "name": "Team Karan Sales Team has the correct manager and 6 members",
+      "ok": true,
+      "detail": {
+        "manager": "Karan Khabale",
+        "members": 6
+      }
+    },
+    {
+      "name": "Team Ritesh Sales Team has the correct manager and 6 members",
+      "ok": true,
+      "detail": {
+        "manager": "Ritesh Deshpande",
+        "members": 6
+      }
+    },
+    {
+      "name": "No customer records reference a missing owner",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "No sessions reference a missing user",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Passwords are hashed, never stored in plain text",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Chat stores ciphertext only (no obvious plaintext)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "All required schema tables exist",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "Alembic migration head is 0016_it_solution_fields",
+      "ok": true,
+      "detail": "0016_it_solution_fields"
+    }
+  ],
+  "counts": {
+    "users": 13,
+    "teams": 2,
+    "active_teams": 2,
+    "leads": 14,
+    "contacts": 3,
+    "companies": 3,
+    "opportunities": 10,
+    "activities": 19,
+    "conversations": 1,
+    "conversation_members": 2,
+    "messages": 3,
+    "chat_keys": 3,
+    "sessions": 73
+  },
+  "ok": true,
+  "agents": [
+    {
+      "name": "Aditi Kulkarni",
+      "email": "aditi.kulkarni@clarity.com",
+      "phone": "6881599492",
+      "employee_id": "AGT-2026-00008",
+      "team": "Karan Sales Team",
+      "manager": "Karan Khabale"
+    },
+    {
+      "name": "Anish Sontakke",
+      "email": "anish.sontakke@clarity.com",
+      "phone": "7499358831",
+      "employee_id": "AGT-2026-00001",
+      "team": "Ritesh Sales Team",
+      "manager": "Ritesh Deshpande"
+    },
+    {
+      "name": "Ojas Jadhav",
+      "email": "ojas.jadhav@clarity.com",
+      "phone": "9782673294",
+      "employee_id": "AGT-2026-00003",
+      "team": "Ritesh Sales Team",
+      "manager": "Ritesh Deshpande"
+    },
+    {
+      "name": "Omkar Jadhav",
+      "email": "omkar.jadhav@clarity.com",
+      "phone": "6965613813",
+      "employee_id": "AGT-2026-00006",
+      "team": "Karan Sales Team",
+      "manager": "Karan Khabale"
+    },
+    {
+      "name": "Prassana Kekare",
+      "email": "prassana.kekare@clarity.com",
+      "phone": "7003523856",
+      "employee_id": "AGT-2026-00002",
+      "team": "Ritesh Sales Team",
+      "manager": "Ritesh Deshpande"
+    },
+    {
+      "name": "Priya Shinde",
+      "email": "priya.shinde@clarity.com",
+      "phone": "9686884541",
+      "employee_id": "AGT-2026-00010",
+      "team": "Karan Sales Team",
+      "manager": "Karan Khabale"
+    },
+    {
+      "name": "Saish Patil",
+      "email": "saish.patil@clarity.com",
+      "phone": "9484877393",
+      "employee_id": "AGT-2026-00004",
+      "team": "Ritesh Sales Team",
+      "manager": "Ritesh Deshpande"
+    },
+    {
+      "name": "Shivraj Patil",
+      "email": "shivraj.patil@clarity.com",
+      "phone": "9899343824",
+      "employee_id": "AGT-2026-00005",
+      "team": "Ritesh Sales Team",
+      "manager": "Ritesh Deshpande"
+    },
+    {
+      "name": "Sneha Deshmukh",
+      "email": "sneha.deshmukh@clarity.com",
+      "phone": "7969036483",
+      "employee_id": "AGT-2026-00009",
+      "team": "Karan Sales Team",
+      "manager": "Karan Khabale"
+    },
+    {
+      "name": "Swaroop Wydende",
+      "email": "swaroop.wydende@clarity.com",
+      "phone": "9841555861",
+      "employee_id": "AGT-2026-00007",
+      "team": "Karan Sales Team",
+      "manager": "Karan Khabale"
+    }
+  ]
+}

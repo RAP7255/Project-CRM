@@ -135,7 +135,7 @@ def add_agent_records(db, agent):
                 subject="Overdue check-in",
                 owner_id=agent.id,
                 due_at=now - timedelta(days=2),
-                created_at=now - timedelta(days=3),
+                created_at=now,
             ),
         ]
     )
@@ -169,8 +169,8 @@ def test_only_superadmin_can_update_profile_details():
 
 def test_self_service_session_revocation():
     db, _, _, agent = setup_database()
-    current = create_user_session(db, agent, fake_request())
-    other = create_user_session(db, agent, fake_request())
+    current, _ = create_user_session(db, agent, fake_request())
+    other, _ = create_user_session(db, agent, fake_request())
     db.commit()
     token = create_access_token(agent.email, session_id=current.id)
     result = revoke_other_sessions(token, db, agent, fake_request())
@@ -184,7 +184,7 @@ def test_self_service_session_revocation():
 
 def test_admin_monitoring_health_sessions_and_lockout_controls():
     db, admin, _, agent = setup_database()
-    session = create_user_session(db, agent, fake_request())
+    session, _ = create_user_session(db, agent, fake_request())
     agent.locked_until = datetime.utcnow() + timedelta(minutes=10)
     agent.failed_login_attempts = 4
     db.commit()
@@ -223,7 +223,7 @@ def test_personal_performance_is_scoped_and_explained():
     performance = build_my_performance(db, agent)
     metrics = {metric.key: metric.value for metric in performance.metrics}
     assert metrics["leads"] == 1
-    assert metrics["activities"] == 2
+    assert metrics["activities"] == 3
     assert metrics["won_mtd"] == 5000
     assert metrics["pipeline"] == 10000
     assert metrics["forecast"] == 5000

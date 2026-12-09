@@ -138,6 +138,17 @@ def build_my_performance(db: Session, user: User) -> MyPerformance:
     ).count()
     activities_last_7d = activities.filter(Activity.created_at >= now - timedelta(days=7)).count()
     streak = activity_streak(db, user.id, now)
+    renewal_soon = opportunities.filter(
+        Opportunity.renewal_date.is_not(None),
+        Opportunity.renewal_date >= now,
+        Opportunity.renewal_date <= now + timedelta(days=30),
+        Opportunity.stage != OpportunityStage.LOST,
+    ).all()
+    tender_soon = open_deals.filter(
+        Opportunity.tender_due_date.is_not(None),
+        Opportunity.tender_due_date >= now,
+        Opportunity.tender_due_date <= now + timedelta(days=14),
+    ).all()
 
     average_deal = round(won_revenue / won_count, 2) if won_count else 0
     metrics = [
@@ -156,6 +167,8 @@ def build_my_performance(db: Session, user: User) -> MyPerformance:
         DashboardCard(key="win_rate", label="Win rate", value=win_rate, format="percent", tone="amber"),
         DashboardCard(key="avg_deal", label="Average deal", value=average_deal, format="currency", tone="sky"),
         DashboardCard(key="overdue", label="Overdue follow-ups", value=overdue, tone="rose"),
+        DashboardCard(key="renewals_30d", label="Renewals due (30d)", value=len(renewal_soon), tone="amber"),
+        DashboardCard(key="tenders_14d", label="Tenders due (14d)", value=len(tender_soon), tone="rose"),
     ]
 
     mix_definitions = [
@@ -209,6 +222,26 @@ def build_my_performance(db: Session, user: User) -> MyPerformance:
                 detail="Clear these before new work so nothing slips.",
                 severity="warning",
                 link="/activities",
+            )
+        )
+    for deal in renewal_soon[:2]:
+        focus.append(
+            AlertItem(
+                key=f"renewal-{deal.id}",
+                title=f"Renewal due {deal.renewal_date:%d %b}: {deal.name}",
+                detail="Confirm the true-up quantity, PO, and renewal order.",
+                severity="warning",
+                link=f"/pipeline?deal={deal.id}",
+            )
+        )
+    for deal in tender_soon[:2]:
+        focus.append(
+            AlertItem(
+                key=f"tender-{deal.id}",
+                title=f"Tender deadline {deal.tender_due_date:%d %b}: {deal.name}",
+                detail="Check compliance documents, BOQ, and OEM authorisation.",
+                severity="warning",
+                link=f"/pipeline?deal={deal.id}",
             )
         )
     stale_deals = (

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 
-import { apiBase, apiFetch, authToken, clearToken, saveToken } from "@/lib/api";
+import { apiBase, apiFetch, authToken, clearToken, saveSession } from "@/lib/api";
 import { authFormSchema, validateOrReport } from "@/lib/validation";
+import ThemeToggle from "@/components/theme-toggle";
 
 type Profile = {
   id: number;
@@ -15,7 +16,7 @@ type Profile = {
   role_label?: string | null;
 };
 
-type LoginResult = { access_token?: string; detail?: string; user?: Profile };
+type LoginResult = { access_token?: string; refresh_token?: string; detail?: string; user?: Profile };
 
 const HOME: Record<string, string> = {
   it_admin: "/dashboard",
@@ -82,7 +83,7 @@ export default function LoginPage() {
       if (!response.ok || !result.access_token) {
         throw new Error(result.detail ?? "Sign-in failed. Check your email and password.");
       }
-      saveToken(result.access_token);
+      saveSession({ access_token: result.access_token, refresh_token: result.refresh_token });
       router.replace(homeFor(result.user?.role));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Sign-in failed.");
@@ -147,14 +148,17 @@ export default function LoginPage() {
         <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} Clarity CRM. Internal use only.</p>
       </section>
 
-      <section className="flex items-center justify-center bg-white px-5 py-12 sm:px-10">
+      <section className="flex items-center justify-center bg-surface px-5 py-12 sm:px-10">
         <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
-            <div>
-              <p className="font-semibold text-slate-900">Clarity</p>
-              <p className="text-xs text-slate-500">AI-powered CRM</p>
+          <div className="mb-8 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 lg:hidden">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
+              <div>
+                <p className="font-semibold text-slate-900">Clarity</p>
+                <p className="text-xs text-slate-500">AI-powered CRM</p>
+              </div>
             </div>
+            <ThemeToggle className="ml-auto" />
           </div>
 
           <p className="text-sm font-medium text-indigo-600">Sign in</p>

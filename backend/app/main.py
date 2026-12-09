@@ -27,6 +27,8 @@ from app.core.audit_middleware import audit_request
 from app.core.config import get_settings
 from app.core.database import engine
 from app.core.dependencies import business_user
+from app.core.rate_limit import RateLimitMiddleware
+from app.core.security_headers import SecurityHeadersMiddleware
 from app.services.scheduler import notification_scheduler
 
 settings = get_settings()
@@ -40,20 +42,33 @@ async def lifespan(_: FastAPI):
         task.cancel()
 
 
-app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=lifespan)
+app = FastAPI(
+    title=settings.app_name,
+    version="0.3.0",
+    lifespan=lifespan,
+    docs_url="/docs" if settings.docs_enabled else None,
+    redoc_url="/redoc" if settings.docs_enabled else None,
+    openapi_url="/openapi.json" if settings.docs_enabled else None,
+)
+
+# Middleware order: the last added runs first. Security headers wrap everything
+# so even error responses carry them; rate limiting is applied before routing.
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RateLimitMiddleware)
 
 # Every mutating request is audited with a request ID; private bodies are redacted.
 app.middleware("http")(audit_request)
 
-# CORS configuration
+# CORS configuration. Explicit origins only; credentials are allowed because the
+# refresh token is sent from the same trusted frontend origin.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        settings.frontend_url,
-    ],
+    allow_origins=settings.cors_origin_list if settings.is_production else [settings.frontend_url, "http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Accept"],
+    expose_headers=["X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Window"],
+    max_age=600,
 )
 # Superadmin accounts are confined to account administration, audit, and
 # monitoring. These dependencies enforce that boundary at the API layer.

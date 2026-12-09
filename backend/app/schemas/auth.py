@@ -1,7 +1,8 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from app.core.passwords import validate_new_password
 from app.models.user import UserRole
 from app.schemas.sanitized import SanitizedModel
 
@@ -10,6 +11,11 @@ class RegisterRequest(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
     full_name: str = Field(min_length=2, max_length=255)
     password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        return validate_new_password(value)
 
 
 class LoginRequest(SanitizedModel):
@@ -39,14 +45,25 @@ class UserResponse(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str = "bearer"
     expires_in: int = 3600
+    refresh_expires_in: int = 2592000
     user: UserResponse
+
+
+class RefreshRequest(SanitizedModel):
+    refresh_token: str = Field(min_length=20, max_length=256)
 
 
 class PasswordResetConfirm(SanitizedModel):
     token: str = Field(min_length=20)
     new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        return validate_new_password(value)
 
 
 class PasswordResetRequest(SanitizedModel):
@@ -56,6 +73,11 @@ class PasswordResetRequest(SanitizedModel):
 class PasswordChangeRequest(SanitizedModel):
     current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        return validate_new_password(value)
 
 
 class ProfileUpdate(SanitizedModel):

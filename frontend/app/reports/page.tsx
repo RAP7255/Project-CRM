@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { apiBase, apiFetch, authToken, formatCurrency, formatDate } from "@/lib/api";
+import { useFeedback } from "@/components/ui/feedback";
 
 type ReportListItem = {
   id: number;
@@ -18,6 +19,8 @@ type AgentRow = { user_id: number; name: string; leads_created: number; activiti
 type SourceRow = { source: string; leads: number; won_deals: number; won_revenue: number };
 type LostReasonRow = { reason: string; deals: number; value: number };
 type RiskRow = { kind: string; title: string; detail: string | null; owner: string | null; link: string | null };
+type SolutionRow = { solution: string; deals: number; pipeline_value: number; won_revenue: number; avg_margin: number };
+type RenewalRow = { kind: string; name: string; date: string; days_until: number; owner: string; solution_label: string; amount: number; link: string };
 type FunnelStage = { key: string; label: string; count: number };
 type Payload = {
   period: string;
@@ -28,6 +31,8 @@ type Payload = {
   funnel: FunnelStage[];
   agents: AgentRow[];
   sources: SourceRow[];
+  solutions?: SolutionRow[];
+  renewals?: RenewalRow[];
   lost_reasons: LostReasonRow[];
   risks: RiskRow[];
   recommendations: string[];
@@ -51,6 +56,13 @@ const METRICS: { key: string; label: string; format: string }[] = [
   { key: "avg_cycle_days", label: "Average cycle (days)", format: "number" },
   { key: "revenue_target", label: "Revenue target", format: "currency" },
   { key: "attainment", label: "Target attainment", format: "percent" },
+  { key: "solution_open_deals", label: "Open solution deals", format: "number" },
+  { key: "solution_pipeline_value", label: "Solution pipeline", format: "currency" },
+  { key: "renewal_pipeline_value", label: "Renewal pipeline", format: "currency" },
+  { key: "renewals_due_90d", label: "Renewals due (90d)", format: "number" },
+  { key: "tenders_due_30d", label: "Tenders due (30d)", format: "number" },
+  { key: "avg_gross_margin", label: "Average gross margin", format: "percent" },
+  { key: "low_margin_deals", label: "Low-margin deals", format: "number" },
 ];
 
 function metricValue(payload: Payload, key: string, format: string): string {
@@ -62,6 +74,7 @@ function metricValue(payload: Payload, key: string, format: string): string {
 }
 
 export default function ReportsPage() {
+  const { confirm, toast } = useFeedback();
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>("weekly");
   const [reports, setReports] = useState<ReportListItem[]>([]);
   const [report, setReport] = useState<Report | null>(null);
@@ -96,6 +109,7 @@ export default function ReportsPage() {
       const items = await apiFetch<ReportListItem[]>("/reports?limit=30");
       setReports(items);
       setMessage("");
+      toast({ title: "Report generated", description: created.title, tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not generate the report.");
     } finally {
@@ -113,11 +127,18 @@ export default function ReportsPage() {
   }
 
   async function remove(item: ReportListItem) {
-    if (!window.confirm(`Delete “${item.title}”?`)) return;
+    const approved = await confirm({
+      title: `Delete “${item.title}”?`,
+      description: "The archived report will be removed permanently. You can generate a new report at any time.",
+      confirmLabel: "Delete report",
+      tone: "danger",
+    });
+    if (!approved) return;
     try {
       await apiFetch(`/reports/${item.id}`, { method: "DELETE" });
       if (report?.id === item.id) setReport(null);
       await loadList();
+      toast({ title: "Report deleted", description: item.title, tone: "info" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not delete the report.");
     }
@@ -142,7 +163,7 @@ export default function ReportsPage() {
   }
 
   if (message) {
-    return <div className="p-5 md:p-8"><div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div></div>;
+    return <div className="p-5 md:p-8"><div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">{message}</div></div>;
   }
 
   return (
@@ -154,7 +175,7 @@ export default function ReportsPage() {
           <p className="mt-2 text-sm text-slate-500">Weekly, monthly, and quarterly performance with archived history and CSV export.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select value={period} onChange={(event) => setPeriod(event.target.value as (typeof PERIODS)[number])} className="input max-w-36 bg-white" aria-label="Report period">
+          <select value={period} onChange={(event) => setPeriod(event.target.value as (typeof PERIODS)[number])} className="input max-w-36 bg-surface" aria-label="Report period">
             {PERIODS.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
           <button onClick={() => void generate()} className="primary-button" disabled={busy}>{busy ? "Generating…" : "Generate report"}</button>
@@ -165,7 +186,7 @@ export default function ReportsPage() {
       {error && <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
       <div className="grid gap-6 xl:grid-cols-[300px_1fr]">
-        <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <aside className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm">
           <h2 className="px-1 font-semibold">Report archive</h2>
           <div className="mt-3 space-y-1">
             {reports.map((item) => (
@@ -183,10 +204,10 @@ export default function ReportsPage() {
 
         <section className="min-w-0 space-y-6">
           {!report ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">Generate a report to see metrics, leaderboards, and recommendations.</div>
+            <div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">Generate a report to see metrics, leaderboards, and recommendations.</div>
           ) : (
             <>
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">{report.period} report</p>
@@ -199,7 +220,7 @@ export default function ReportsPage() {
 
               <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 {METRICS.map((metric) => (
-                  <article key={metric.key} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <article key={metric.key} className="rounded-2xl border border-slate-200 bg-surface p-4 shadow-sm">
                     <p className="text-xs text-slate-500">{metric.label}</p>
                     <p className="mt-1 text-xl font-bold">{metricValue(report.payload, metric.key, metric.format)}</p>
                   </article>
@@ -207,7 +228,7 @@ export default function ReportsPage() {
               </section>
 
               <div className="grid gap-6 lg:grid-cols-2">
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
                   <h3 className="font-semibold">Conversion funnel</h3>
                   <div className="mt-4 space-y-3">
                     {report.payload.funnel.map((stage) => {
@@ -221,7 +242,7 @@ export default function ReportsPage() {
                     })}
                   </div>
                 </section>
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
                   <h3 className="font-semibold">Lost-deal reasons</h3>
                   <div className="mt-4 space-y-2">
                     {report.payload.lost_reasons.map((reason) => (
@@ -235,7 +256,7 @@ export default function ReportsPage() {
                 </section>
               </div>
 
-              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
                 <div className="border-b border-slate-100 p-5"><h3 className="font-semibold">Agent leaderboard</h3></div>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[760px] text-left text-sm">
@@ -261,7 +282,7 @@ export default function ReportsPage() {
               </section>
 
               <div className="grid gap-6 lg:grid-cols-2">
-                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
                   <div className="border-b border-slate-100 p-5"><h3 className="font-semibold">Source performance</h3></div>
                   <table className="w-full text-left text-sm">
                     <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400"><tr><th className="px-5 py-3">Source</th><th className="px-5 py-3">Leads</th><th className="px-5 py-3">Won</th><th className="px-5 py-3">Revenue</th></tr></thead>
@@ -273,7 +294,7 @@ export default function ReportsPage() {
                     </tbody>
                   </table>
                 </section>
-                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
                   <h3 className="font-semibold">Risks</h3>
                   <div className="mt-3 space-y-2">
                     {report.payload.risks.map((risk, index) => (
@@ -286,6 +307,50 @@ export default function ReportsPage() {
                   </div>
                 </section>
               </div>
+
+              <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
+                <div className="border-b border-slate-100 p-5"><h3 className="font-semibold">IT solution performance</h3><p className="mt-1 text-sm text-slate-500">Pipeline, won revenue, and margin by solution category.</p></div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-left text-sm">
+                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
+                      <tr><th className="px-5 py-3">Solution</th><th className="px-5 py-3">Deals</th><th className="px-5 py-3">Open pipeline</th><th className="px-5 py-3">Won revenue</th><th className="px-5 py-3">Avg margin</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(report.payload.solutions ?? []).map((row) => (
+                        <tr key={row.solution}>
+                          <td className="px-5 py-3 font-medium">{row.solution}</td>
+                          <td className="px-5 py-3 text-slate-600">{row.deals}</td>
+                          <td className="px-5 py-3 text-slate-600">{formatCurrency(row.pipeline_value)}</td>
+                          <td className="px-5 py-3 text-slate-600">{formatCurrency(row.won_revenue)}</td>
+                          <td className={`px-5 py-3 font-medium ${row.avg_margin > 0 && row.avg_margin < 10 ? "text-rose-600" : "text-slate-600"}`}>{row.avg_margin ? `${row.avg_margin}%` : "—"}</td>
+                        </tr>
+                      ))}
+                      {(report.payload.solutions ?? []).length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-slate-500">No IT solution metadata recorded yet.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
+                <h3 className="font-semibold">Renewals & tender deadlines</h3>
+                <div className="mt-3 space-y-2">
+                  {(report.payload.renewals ?? []).map((item, index) => (
+                    <div key={`${item.kind}-${item.name}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 text-sm">
+                      <div>
+                        <p className="font-medium">{item.kind === "renewal" ? "Renewal" : "Tender"} · {item.name}</p>
+                        <p className="text-xs text-slate-500">{item.solution_label} · {item.owner}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-slate-500">{formatDate(item.date)} · {formatCurrency(item.amount)}</p>
+                        <span className={`text-[11px] font-semibold ${item.days_until < 0 ? "text-rose-600" : item.days_until <= 30 ? "text-amber-600" : "text-sky-600"}`}>
+                          {item.days_until < 0 ? `${Math.abs(item.days_until)}d overdue` : `${item.days_until}d left`}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                  {(report.payload.renewals ?? []).length === 0 && <p className="text-sm text-slate-500">No upcoming renewals or tenders in the next 180 days.</p>}
+                </div>
+              </section>
 
               <section className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
                 <h3 className="font-semibold text-indigo-900">AI improvement recommendations</h3>

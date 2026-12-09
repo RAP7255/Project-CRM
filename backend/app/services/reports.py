@@ -24,6 +24,11 @@ from app.services.analytics import (
     stalled_deals,
     team_members,
 )
+from app.services.it_pipeline import (
+    it_pipeline_metrics,
+    solution_label,
+    upcoming_renewals_and_tenders,
+)
 
 PERIODS = ("weekly", "monthly", "quarterly")
 TARGET_FACTOR = {"weekly": 12 / 52, "monthly": 1.0, "quarterly": 3.0}
@@ -166,9 +171,47 @@ def _lost_reasons(db: Session, user: User, start: datetime) -> list[dict[str, An
     return result
 
 
-def _risks(db: Session, user: User) -> list[dict[str, Any]]:
+def _solution_rows(db: Session, user: User, start: datetime) -> list[dict[str, Any]]:
+    """Performance by IT solution type: open pipeline, won revenue, and margin."""
+
+    deals = (
+        apply_owner_scope(db.query(Opportunity), Opportunity.owner_id, db, user)
+        .filter(Opportunity.solution_type.is_not(None))
+        .all()
+    )
+    grouped: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"deals": 0, "pipeline_value": 0.0, "won_revenue": 0.0, "margins": []}
+    )
+    for deal in deals:
+        bucket = grouped[solution_label(deal.solution_type)]
+        bucket["deals"] += 1
+        if deal.stage in {
+            OpportunityStage.QUALIFICATION,
+            OpportunityStage.PROPOSAL,
+            OpportunityStage.NEGOTIATION,
+        }:
+            bucket["pipeline_value"] += money(deal.amount)
+        if deal.stage == OpportunityStage.WON and deal.updated_at >= start:
+            bucket["won_revenue"] += money(deal.amount)
+        if deal.gross_margin_percent is not None:
+            bucket["margins"].append(float(deal.gross_margin_percent))
+    rows = [
+        {
+            "solution": label,
+            "deals": data["deals"],
+            "pipeline_value": round(data["pipeline_value"], 2),
+            "won_revenue": round(data["won_revenue"], 2),
+            "avg_margin": round(sum(data["margins"]) / len(data["margins"]), 1) if data["margins"] else 0.0,
+        }
+        for label, data in grouped.items()
+    ]
+    rows.sort(key=lambda row: (row["pipeline_value"], row["won_revenue"]), reverse=True)
+    return rows
+
+
+def _risks(db: Session, user: User, now: datetime | None = None) -> list[dict[str, Any]]:
     risks: list[dict[str, Any]] = []
-    now = datetime.utcnow()
+    now = now or datetime.utcnow()
     for deal in stalled_deals(db, user, limit=5):
         risks.append(
             {
@@ -197,6 +240,23 @@ def _risks(db: Session, user: User) -> list[dict[str, Any]]:
                 "link": f"/activities?activity={activity.id}",
             }
         )
+    for item in upcoming_renewals_and_tenders(db, user, days=90, now=now):
+        if item["days_until"] > 30:
+            continue
+        noun = "Renewal" if item["kind"] == "renewal" else "Tender deadline"
+        overdue = item["days_until"] < 0
+        risks.append(
+            {
+                "kind": f"{item['kind']}_{'overdue' if overdue else 'due'}",
+                "title": (f"{noun} overdue: " if overdue else f"{noun} due soon: ") + item["name"],
+                "detail": (
+                    f"{abs(item['days_until'])} day(s) past" if overdue else f"{item['days_until']} day(s) left"
+                )
+                + f" · {item['solution_label']}",
+                "owner": item["owner"],
+                "link": item["link"],
+            }
+        )
     return risks
 
 
@@ -210,6 +270,22 @@ def _recommendations(metrics: dict[str, Any], agents: list[dict[str, Any]], sour
         recommendations.append(f"{metrics['follow_ups_missed']} follow-ups were missed. Clear overdue tasks daily to protect conversion.")
     if metrics["attainment"] < 100:
         recommendations.append(f"Revenue is at {metrics['attainment']}% of target. Focus the team on the highest-probability late-stage deals.")
+    if metrics.get("renewals_due_90d"):
+        recommendations.append(
+            f"{metrics['renewals_due_90d']} renewal(s) are due within 90 days. Confirm true-up quantities and POs before the renewal date."
+        )
+    if metrics.get("tenders_due_30d"):
+        recommendations.append(
+            f"{metrics['tenders_due_30d']} tender deadline(s) fall within 30 days. Verify compliance documents, BOQ, and OEM authorisations."
+        )
+    if metrics.get("low_margin_deals"):
+        recommendations.append(
+            f"{metrics['low_margin_deals']} solution deal(s) are below a 10% gross margin. Re-price or secure distributor/OEM support."
+        )
+    elif metrics.get("solution_open_deals") and metrics.get("avg_gross_margin", 100) < 15:
+        recommendations.append(
+            f"Average solution margin is {metrics['avg_gross_margin']}%. Review discounting before the next proposal round."
+        )
     if lost_reasons:
         top = lost_reasons[0]
         recommendations.append(f"Most lost deals cite “{top['reason']}” ({top['deals']} deals). Address this objection earlier in discovery.")
@@ -273,6 +349,7 @@ def build_report_payload(db: Session, user: User, period: str, now: datetime | N
     ).count()
     target = round(get_settings().monthly_revenue_target * TARGET_FACTOR[period], 2)
     attainment = round(won_revenue / target * 100, 1) if target else 0.0
+    it_metrics = it_pipeline_metrics(db, user, now=now)
 
     metrics = {
         "leads_created": leads.filter(Lead.created_at >= start).count(),
@@ -292,12 +369,15 @@ def build_report_payload(db: Session, user: User, period: str, now: datetime | N
         "avg_cycle_days": avg_cycle_days,
         "revenue_target": target,
         "attainment": attainment,
+        **it_metrics,
     }
 
     agents = _agent_rows(db, user, start, end)
     sources = _source_rows(db, user, start)
     lost_reasons = _lost_reasons(db, user, start)
-    risks = _risks(db, user)
+    solutions = _solution_rows(db, user, start)
+    renewals = upcoming_renewals_and_tenders(db, user, days=180, now=now)[:10]
+    risks = _risks(db, user, now=now)
 
     return {
         "period": period,
@@ -309,6 +389,8 @@ def build_report_payload(db: Session, user: User, period: str, now: datetime | N
         "funnel": [stage.model_dump() for stage in lead_funnel(db, user)],
         "agents": agents,
         "sources": sources,
+        "solutions": solutions,
+        "renewals": renewals,
         "lost_reasons": lost_reasons,
         "risks": risks,
         "recommendations": _recommendations(metrics, agents, sources, lost_reasons, risks),
@@ -334,6 +416,18 @@ def report_csv(payload: dict[str, Any]) -> str:
         writer.writerow(["Agents", agent["name"], f"leads={agent['leads_created']} activities={agent['activities_completed']} won={agent['won_deals']} lost={agent['lost_deals']} revenue={agent['won_revenue']} win_rate={agent['win_rate']}"])
     for source in payload["sources"]:
         writer.writerow(["Sources", source["source"], f"leads={source['leads']} won={source['won_deals']} revenue={source['won_revenue']}"])
+    for solution in payload.get("solutions", []):
+        writer.writerow([
+            "Solutions",
+            solution["solution"],
+            f"deals={solution['deals']} pipeline={solution['pipeline_value']} won={solution['won_revenue']} margin={solution['avg_margin']}",
+        ])
+    for item in payload.get("renewals", []):
+        writer.writerow([
+            "Renewals",
+            item["kind"],
+            f"{item['name']} date={item['date'][:10]} days_until={item['days_until']} owner={item['owner']}",
+        ])
     for reason in payload["lost_reasons"]:
         writer.writerow(["Lost reasons", reason["reason"], f"deals={reason['deals']} value={reason['value']}"])
     for risk in payload["risks"]:

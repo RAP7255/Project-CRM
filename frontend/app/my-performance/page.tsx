@@ -81,7 +81,7 @@ export default function MyPerformancePage() {
   if (message) {
     return (
       <div className="p-5 md:p-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div>
+        <div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">{message}</div>
       </div>
     );
   }
@@ -89,11 +89,11 @@ export default function MyPerformancePage() {
   if (!performance) {
     return (
       <div className="p-5 md:p-8">
-        <div className="mb-6 h-24 animate-pulse rounded-2xl bg-white" />
+        <div className="mb-6 h-24 animate-pulse rounded-2xl bg-surface" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-white" />)}
+          {Array.from({ length: 8 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-surface" />)}
         </div>
-        <div className="mt-6 h-80 animate-pulse rounded-2xl bg-white" />
+        <div className="mt-6 h-80 animate-pulse rounded-2xl bg-surface" />
       </div>
     );
   }
@@ -128,12 +128,12 @@ export default function MyPerformancePage() {
               <p className="mt-2 text-5xl font-black tracking-tight">{performance.momentum}</p>
               <p className="mt-1 text-sm text-indigo-100">{performance.momentum_label}</p>
             </div>
-            <div className="rounded-2xl bg-white/10 px-4 py-3 text-center">
+            <div className="rounded-2xl bg-surface/10 px-4 py-3 text-center">
               <p className="text-2xl font-bold">🔥 {performance.streak_days}</p>
               <p className="text-[10px] uppercase tracking-wide text-indigo-200">day streak</p>
             </div>
           </div>
-          <div className="mt-6 h-2.5 overflow-hidden rounded-full bg-white/20">
+          <div className="mt-6 h-2.5 overflow-hidden rounded-full bg-surface/20">
             <div className="h-full rounded-full bg-emerald-300" style={{ width: `${performance.momentum}%` }} />
           </div>
           <p className="mt-3 text-xs leading-5 text-indigo-100">
@@ -141,7 +141,7 @@ export default function MyPerformancePage() {
           </p>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">What to do next</h2>
@@ -171,7 +171,7 @@ export default function MyPerformancePage() {
 
       <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Your key numbers">
         {performance.metrics.map((metric) => (
-          <article key={metric.key} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <article key={metric.key} className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <div className={`mb-4 h-1.5 w-10 rounded-full ${TONE[metric.tone] ?? TONE.indigo}`} />
             <p className="text-sm text-slate-500">{metric.label}</p>
             <p className="mt-1 text-2xl font-bold tracking-tight">{displayValue(metric.value, metric.format)}</p>
@@ -181,7 +181,7 @@ export default function MyPerformancePage() {
       </section>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">Won revenue</h2>
@@ -204,7 +204,7 @@ export default function MyPerformancePage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
           <h2 className="font-semibold">Activity mix</h2>
           <p className="mt-1 text-sm text-slate-500">What you have logged this month.</p>
           <div className="mt-5 space-y-4">
@@ -224,12 +224,12 @@ export default function MyPerformancePage() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.3fr_1fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
           <h2 className="font-semibold">Your pipeline</h2>
           <p className="mt-1 text-sm text-slate-500">Deals you own, by stage.</p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {performance.pipeline.map((stage) => (
-              <div key={stage.key} className={`rounded-xl border p-4 ${stage.key === "won" ? "border-emerald-100 bg-emerald-50/60" : stage.key === "lost" ? "border-slate-100 bg-slate-50" : "border-slate-200 bg-white"}`}>
+              <div key={stage.key} className={`rounded-xl border p-4 ${stage.key === "won" ? "border-emerald-100 bg-emerald-50/60" : stage.key === "lost" ? "border-slate-100 bg-slate-50" : "border-slate-200 bg-surface"}`}>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{stage.label}</p>
                 <p className="mt-1 text-2xl font-bold">{stage.count}</p>
                 <p className="mt-0.5 text-xs text-slate-500">{formatCurrency(stage.value)}</p>
@@ -238,7 +238,7 @@ export default function MyPerformancePage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
           <h2 className="font-semibold">Recent wins</h2>
           <p className="mt-1 text-sm text-slate-500">Closed in the last 30 days.</p>
           <div className="mt-4 space-y-2">

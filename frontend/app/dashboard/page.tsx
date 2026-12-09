@@ -88,7 +88,7 @@ export default function DashboardPage() {
   if (message) {
     return (
       <div className="p-5 md:p-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div>
+        <div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">{message}</div>
       </div>
     );
   }
@@ -96,13 +96,13 @@ export default function DashboardPage() {
   if (!workspace) {
     return (
       <div className="p-5 md:p-8">
-        <div className="mb-6 h-16 animate-pulse rounded-2xl bg-white" />
+        <div className="mb-6 h-16 animate-pulse rounded-2xl bg-surface" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, index) => <div key={index} className="h-32 animate-pulse rounded-2xl bg-white" />)}
+          {Array.from({ length: 5 }).map((_, index) => <div key={index} className="h-32 animate-pulse rounded-2xl bg-surface" />)}
         </div>
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="h-72 animate-pulse rounded-2xl bg-white" />
-          <div className="h-72 animate-pulse rounded-2xl bg-white" />
+          <div className="h-72 animate-pulse rounded-2xl bg-surface" />
+          <div className="h-72 animate-pulse rounded-2xl bg-surface" />
         </div>
       </div>
     );
@@ -124,7 +124,7 @@ export default function DashboardPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Key metrics">
         {workspace.cards.map((card) => (
-          <article key={card.key} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <article key={card.key} className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <div className={`mb-4 h-1.5 w-10 rounded-full ${TONE[card.tone] ?? TONE.indigo}`} />
             <p className="text-sm text-slate-500">{card.label}</p>
             <p className="mt-1 text-2xl font-bold tracking-tight">{displayValue(card.value, card.format)}</p>
@@ -178,7 +178,7 @@ function ChartCard({ chart }: { chart: ChartSeries }) {
   const values = chart.points.map((point) => point.value);
   const max = Math.max(...values, 1);
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h2 className="font-semibold">{chart.label}</h2>
@@ -232,7 +232,7 @@ function LineChart({ points, max }: { points: ChartPoint[]; max: number }) {
 function FunnelCard({ stages }: { stages: FunnelStage[] }) {
   const max = Math.max(...stages.map((stage) => stage.count), 1);
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
       <div className="mb-4">
         <h2 className="font-semibold">Lead conversion funnel</h2>
         <p className="mt-1 text-xs text-slate-500">Where leads currently sit in your pipeline.</p>
@@ -256,7 +256,7 @@ function FunnelCard({ stages }: { stages: FunnelStage[] }) {
 
 function DataTable({ table }: { table: DashboardTable }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
       <div className="border-b border-slate-100 p-5">
         <h2 className="font-semibold">{table.label}</h2>
       </div>

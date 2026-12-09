@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 
 import { apiFetch, authToken, clearToken, formatDate, initials } from "@/lib/api";
+import { useFeedback } from "@/components/ui/feedback";
 import { passwordChangeSchema, profileFormSchema, validateOrReport } from "@/lib/validation";
 
 type Profile = {
@@ -32,6 +33,7 @@ type Session = {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { confirm, toast } = useFeedback();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [message, setMessage] = useState("Loading your profile…");
@@ -129,10 +131,18 @@ export default function ProfilePage() {
 
   async function revoke(session: Session) {
     setError("");
+    const approved = await confirm({
+      title: "Sign out this device?",
+      description: `${session.user_agent ?? "Unknown device"} will need to sign in again. Other devices stay connected.`,
+      confirmLabel: "Sign out device",
+      tone: "danger",
+    });
+    if (!approved) return;
     try {
       await apiFetch(`/auth/sessions/${session.id}/revoke`, { method: "POST" });
       await load(true);
       setSaved("That device was signed out.");
+      toast({ title: "Device signed out", tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not revoke that session.");
     }
@@ -140,10 +150,21 @@ export default function ProfilePage() {
 
   async function revokeOthers() {
     setError("");
+    const approved = await confirm({
+      title: "Sign out every other device?",
+      description: "All other browsers and phones will be signed out. This device stays connected.",
+      confirmLabel: "Sign out others",
+      tone: "danger",
+    });
+    if (!approved) return;
     try {
       const result = await apiFetch<{ revoked: number }>("/auth/sessions/revoke-others", { method: "POST" });
       await load(true);
       setSaved(result.revoked ? `${result.revoked} other session${result.revoked === 1 ? "" : "s"} signed out.` : "No other active sessions.");
+      toast({
+        title: result.revoked ? `${result.revoked} session${result.revoked === 1 ? "" : "s"} signed out` : "No other sessions",
+        tone: result.revoked ? "success" : "info",
+      });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not sign out the other sessions.");
     }
@@ -152,7 +173,7 @@ export default function ProfilePage() {
   if (message) {
     return (
       <div className="p-5 md:p-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div>
+        <div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">{message}</div>
       </div>
     );
   }
@@ -187,7 +208,7 @@ export default function ProfilePage() {
       {saved && <p className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{saved}</p>}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        {isSuperadmin && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+        {isSuperadmin && <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm md:p-6">
           <h2 className="text-lg font-semibold">Your details</h2>
           <p className="mt-1 text-sm text-slate-500">Email, role, and employee ID are managed by your Superadmin.</p>
           <form onSubmit={saveProfile} className="mt-5 space-y-4">
@@ -214,7 +235,7 @@ export default function ProfilePage() {
           </form>
         </section>}
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-6">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm md:p-6">
           <h2 className="text-lg font-semibold">Change password</h2>
           <p className="mt-1 text-sm text-slate-500">Changing your password signs out every device, including this one.</p>
           <form onSubmit={changePassword} className="mt-5 space-y-4">
@@ -234,7 +255,7 @@ export default function ProfilePage() {
         </section>
       </div>
 
-      {isSuperadmin && <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-5">
           <div>
             <h2 className="font-semibold">Active sessions</h2>
@@ -258,7 +279,7 @@ export default function ProfilePage() {
             <p className="px-5 py-8 text-center text-sm text-slate-500">No active sessions.</p>
           )}
         </div>
-      </section>}
+      </section>
     </div>
   );
 }

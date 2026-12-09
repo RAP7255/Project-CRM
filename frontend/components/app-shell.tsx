@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
+import ThemeToggle from "@/components/theme-toggle";
+import { useFeedback } from "@/components/ui/feedback";
 import {
   AUTH_EVENT,
   apiBase,
@@ -61,6 +63,7 @@ const NAV: NavItem[] = [
   { href: "/info", label: "Info & FAQ", glyph: "?" },
   { href: "/ai-assist", label: "AI Assist", glyph: "✦", roles: SALES_ROLES },
   { href: "/call-notes", label: "Call notes", glyph: "✎", roles: SALES_ROLES },
+  { href: "/notification-settings", label: "Notifications", glyph: "🔔", roles: SALES_ROLES },
   { href: "/profile", label: "My profile", glyph: "☺" },
   { href: "/admin", label: "Admin console", glyph: "⚙", roles: ["it_admin"] },
 ];
@@ -101,6 +104,7 @@ const SEVERITY_TONE: Record<string, string> = {
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { toast } = useFeedback();
   const isPublic = pathname === "/login" || pathname.startsWith("/accept-invite");
   const [user, setUser] = useState<ShellUser | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
@@ -173,7 +177,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [sessionReady, isPublic, user, router]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || user.role === "it_admin") return;
     const initial = window.setTimeout(() => void loadNotifications(), 0);
     const timer = window.setInterval(() => void loadNotifications(), 60_000);
 
@@ -278,6 +282,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     setNotifications([]);
     setUnread(0);
     setAccountOpen(false);
+    toast({ title: "Signed out", description: "This device session was revoked.", tone: "success" });
     router.replace("/login");
   }
 
@@ -295,7 +300,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!sessionReady || !user) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#f7f8fc]">
+      <div className="grid min-h-screen place-items-center bg-app">
         <div className="text-center">
           <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-lg font-black text-white">C</span>
           <p className="mt-3 text-sm text-slate-500">Taking you to sign in…</p>
@@ -308,11 +313,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const superadminBlocked = user?.role === "it_admin" && businessPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
+  const adminOnlyBlocked = user.role !== "it_admin" && (pathname === "/admin" || pathname.startsWith("/admin/"));
+  const managerOnlyBlocked = !MANAGER_ROLES.includes(user.role) && (pathname === "/cockpit" || pathname.startsWith("/cockpit/"));
 
   return (
-    <div className="min-h-screen bg-[#f7f8fc] text-slate-900">
+    <div className="min-h-screen bg-app text-slate-900">
       <div className="mx-auto flex min-h-screen max-w-[1700px]">
-        <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white px-5 py-7 lg:flex">
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-surface px-5 py-7 lg:flex">
           <Link href="/dashboard" className="mb-10 flex items-center gap-3">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
             <span>
@@ -341,7 +348,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+          <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface/95 backdrop-blur">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3 md:px-6">
               <button onClick={() => setMobileOpen(true)} className="soft-button lg:hidden" aria-label="Open navigation">☰</button>
               <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
@@ -353,7 +360,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label="Global search"
                 />
                 {hits !== null && (
-                  <div className="absolute left-0 top-12 z-40 w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                  <div className="absolute left-0 top-12 z-40 w-full max-w-xl overflow-hidden rounded-xl border border-slate-200 bg-surface shadow-xl">
                     {searching && <p className="p-4 text-sm text-slate-500">Searching…</p>}
                     {!searching && hits.length === 0 && <p className="p-4 text-sm text-slate-500">No matches found.</p>}
                     {!searching && hits.map((hit) => (
@@ -374,6 +381,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 )}
               </form>
               <div className="flex items-center gap-2">
+                {user.role !== "it_admin" && (
                 <div className="relative">
                   <button
                     onClick={() => setPanelOpen((open) => !open)}
@@ -389,7 +397,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     )}
                   </button>
                   {panelOpen && (
-                    <div className="absolute right-0 top-12 z-40 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                    <div className="absolute right-0 top-12 z-40 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-2xl">
                       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                         <p className="text-sm font-semibold">Notifications</p>
                         <button onClick={() => void markAllRead()} className="text-xs font-medium text-indigo-600">Mark all read</button>
@@ -411,9 +419,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                           </button>
                         ))}
                       </div>
+                      <Link href="/notification-settings" onClick={() => setPanelOpen(false)} className="block border-t border-slate-100 px-4 py-3 text-center text-xs font-medium text-indigo-600 hover:bg-slate-50">
+                        Notification settings
+                      </Link>
                     </div>
                   )}
                 </div>
+                )}
+                <ThemeToggle />
                 <div className="relative flex items-center gap-2">
                   {user && (
                     <span className="hidden text-right xl:block">
@@ -432,7 +445,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                         {initials(user.full_name)}
                       </button>
                       {accountOpen && (
-                        <div className="absolute right-0 top-12 z-40 w-64 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
+                        <div className="absolute right-0 top-12 z-40 w-64 rounded-2xl border border-slate-200 bg-surface p-4 shadow-2xl">
                           <p className="text-sm font-semibold">{greeting(user.full_name)}</p>
                           <p className="mt-1 truncate text-xs text-slate-500">{user.email}</p>
                           <p className="mt-1 text-xs text-indigo-600">{user.role_label ?? user.role}</p>
@@ -457,24 +470,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </header>
           <main>
             {superadminBlocked ? (
-              <div className="p-5 md:p-8">
-                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
-                  <h1 className="text-xl font-bold text-amber-900">Customer data is restricted</h1>
-                  <p className="mt-2 text-sm text-amber-800">
-                    Superadmin accounts manage accounts, logs, and monitoring only. They cannot open or create leads, deals, or other customer records.
-                  </p>
-                  <Link href="/dashboard" className="primary-button mt-5 inline-block">Back to monitoring dashboard</Link>
-                </div>
-              </div>
+              <AccessNotice
+                title="Customer data is restricted"
+                body="Superadmin accounts manage accounts, logs, and monitoring only. They cannot open or create leads, deals, or other customer records."
+              />
+            ) : adminOnlyBlocked ? (
+              <AccessNotice
+                title="Administration is limited to Superadmins"
+                body="Your role can work with customer records, but account administration, audit logs, and system monitoring are managed by a Superadmin."
+              />
+            ) : managerOnlyBlocked ? (
+              <AccessNotice
+                title="This workspace is for managers"
+                body="The team cockpit is scoped to managers and their direct team. Use Today, My performance, and your pipeline for your own work."
+              />
             ) : children}
           </main>
         </div>
       </div>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 lg:hidden">
           <button className="absolute inset-0 bg-slate-950/40" onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
-          <aside className="relative flex h-full w-72 flex-col bg-white px-5 py-6 shadow-2xl">
+          <aside className="relative flex h-full w-72 flex-col bg-surface px-5 py-6 shadow-2xl">
             <div className="mb-8 flex items-center justify-between">
               <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-3">
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
@@ -496,7 +514,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
       {tourOpen && user && (
         <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-7 shadow-2xl">
+          <div className="w-full max-w-lg rounded-2xl bg-surface p-7 shadow-2xl">
             <p className="text-sm font-semibold text-indigo-600">Clarity CRM for IT Solutions</p>
             <p className="mt-1 text-xs text-slate-500">{greeting(user.full_name)} · a quick tour of your workspace</p>
             <h2 className="mt-5 text-2xl font-bold">{tourFor(user.role)[tourStep]?.title}</h2>
@@ -515,6 +533,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function AccessNotice({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="p-5 md:p-8">
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center">
+        <h1 className="text-xl font-bold text-amber-900">{title}</h1>
+        <p className="mt-2 text-sm text-amber-800">{body}</p>
+        <Link href="/dashboard" className="primary-button mt-5 inline-block">Back to dashboard</Link>
+      </div>
     </div>
   );
 }

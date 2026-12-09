@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 
-import { apiBase, saveToken } from "@/lib/api";
+import { apiBase, saveSession } from "@/lib/api";
 import { acceptInviteSchema, validateOrReport } from "@/lib/validation";
 
 export default function AcceptInvitePage() {
@@ -52,9 +52,9 @@ export default function AcceptInvitePage() {
           full_name: check.data.full_name,
         }),
       });
-      const result = (await response.json()) as { detail?: string; access_token?: string };
+      const result = (await response.json()) as { detail?: string; access_token?: string; refresh_token?: string };
       if (!response.ok || !result.access_token) throw new Error(result.detail ?? "Could not accept the invitation.");
-      saveToken(result.access_token);
+      saveSession({ access_token: result.access_token, refresh_token: result.refresh_token });
       router.push("/dashboard");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not accept the invitation.");
@@ -64,7 +64,7 @@ export default function AcceptInvitePage() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-slate-950 p-5 text-slate-900">
-      <div className="w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl">
+      <div className="w-full max-w-md rounded-3xl bg-surface p-7 shadow-2xl">
         <div className="mb-6 flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
           <div>

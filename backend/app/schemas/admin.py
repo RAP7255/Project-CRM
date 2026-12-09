@@ -1,8 +1,9 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
+from app.core.passwords import validate_new_password
 from app.models.user import UserRole
 from app.schemas.sanitized import SanitizedModel
 
@@ -64,6 +65,11 @@ class AdminUserCreate(SanitizedModel):
     full_name: str = Field(min_length=2, max_length=255)
     password: str = Field(min_length=8, max_length=128)
     role: str = UserRole.SALES_REPRESENTATIVE
+
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        return validate_new_password(value)
     team_id: int | None = None
     manager_id: int | None = None
     territory_id: int | None = None
@@ -116,6 +122,11 @@ class AdminUserResponse(BaseModel):
 class PasswordResetRequest(SanitizedModel):
     new_password: str = Field(min_length=8, max_length=128)
 
+    @field_validator("new_password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        return validate_new_password(value)
+
 
 class InviteCreate(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
@@ -151,6 +162,11 @@ class InviteAcceptRequest(SanitizedModel):
     token: str = Field(min_length=20)
     password: str = Field(min_length=8, max_length=128)
     full_name: str | None = Field(default=None, min_length=2, max_length=255)
+
+    @field_validator("password")
+    @classmethod
+    def strong_password(cls, value: str) -> str:
+        return validate_new_password(value)
 
 
 class UserSessionResponse(BaseModel):

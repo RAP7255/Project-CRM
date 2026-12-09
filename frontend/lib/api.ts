@@ -2,10 +2,24 @@ export const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000
 
 export const AUTH_EVENT = "crm-auth-changed";
 export const TOKEN_KEY = "ai-crm-token";
+export const REFRESH_TOKEN_KEY = "ai-crm-refresh-token";
+
+export type TokenBundle = {
+  access_token: string;
+  refresh_token?: string;
+  token_type?: string;
+  expires_in?: number;
+  refresh_expires_in?: number;
+};
 
 export function authToken(): string | null {
   if (typeof window === "undefined") return null;
   return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function refreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
 function announceAuth() {
@@ -18,9 +32,19 @@ export function saveToken(token: string) {
   announceAuth();
 }
 
+export function saveSession(bundle: TokenBundle) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(TOKEN_KEY, bundle.access_token);
+  if (bundle.refresh_token) {
+    window.localStorage.setItem(REFRESH_TOKEN_KEY, bundle.refresh_token);
+  }
+  announceAuth();
+}
+
 export function clearToken() {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(TOKEN_KEY);
+  window.localStorage.removeItem(REFRESH_TOKEN_KEY);
   announceAuth();
 }
 
@@ -34,16 +58,56 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = authToken();
-  const headers = new Headers(init.headers);
-  const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
-  if (init.body && !isFormData && !headers.has("Content-Type")) {
-    headers.set("Content-Type", "application/json");
-  }
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+// A single refresh request is shared by every caller that hits a 401 at the
+// same time, so parallel widgets never race to rotate the same refresh token.
+let refreshInFlight: Promise<boolean> | null = null;
 
-  const response = await fetch(`${apiBase}${path}`, { ...init, headers });
+async function refreshAccessToken(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  const token = refreshToken();
+  if (!token) return false;
+
+  const response = await fetch(`${apiBase}/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh_token: token }),
+  });
+  if (!response.ok) {
+    clearToken();
+    return false;
+  }
+  const bundle = (await response.json()) as TokenBundle;
+  saveSession(bundle);
+  return true;
+}
+
+function refreshOnce(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = refreshAccessToken().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const send = async (bearer: string | null): Promise<Response> => {
+    const headers = new Headers(init.headers);
+    const isFormData = typeof FormData !== "undefined" && init.body instanceof FormData;
+    if (init.body && !isFormData && !headers.has("Content-Type")) {
+      headers.set("Content-Type", "application/json");
+    }
+    if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
+    return fetch(`${apiBase}${path}`, { ...init, headers });
+  };
+
+  const response = await send(authToken());
+
+  if (response.status === 401 && retry && refreshToken()) {
+    const refreshed = await refreshOnce();
+    if (refreshed) return apiFetch<T>(path, init, false);
+  }
+
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
     try {

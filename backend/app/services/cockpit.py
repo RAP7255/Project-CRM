@@ -27,6 +27,7 @@ from app.schemas.cockpit import (
     WinItem,
 )
 from app.services.ai_insights import deal_risks, iso_utc
+from app.services.it_pipeline import it_pipeline_metrics
 
 OPEN_STAGES = [
     OpportunityStage.QUALIFICATION,
@@ -119,6 +120,7 @@ def build_cockpit(db: Session, user: User, *, now: datetime | None = None) -> Co
         for risk in deal_risks(db, user, limit=12, now=now)
     ]
     at_risk_count = sum(1 for item in hygiene if item.risk_level == "high")
+    it_metrics = it_pipeline_metrics(db, user, now=now)
 
     metrics = [
         CockpitMetric(
@@ -160,6 +162,28 @@ def build_cockpit(db: Session, user: User, *, now: datetime | None = None) -> Co
             value=win_rate,
             format="percent",
             tone="emerald",
+        ),
+        CockpitMetric(
+            key="renewals_due",
+            label="Renewals due (90d)",
+            value=it_metrics["renewals_due_90d"],
+            tone="amber",
+            hint=f"{it_metrics['renewals_overdue']} overdue",
+        ),
+        CockpitMetric(
+            key="tenders_due",
+            label="Tender deadlines (30d)",
+            value=it_metrics["tenders_due_30d"],
+            tone="rose",
+            hint=f"{it_metrics['tenders_overdue']} overdue",
+        ),
+        CockpitMetric(
+            key="gross_margin",
+            label="Average gross margin",
+            value=it_metrics["avg_gross_margin"],
+            format="percent",
+            tone="emerald",
+            hint=f"{it_metrics['low_margin_deals']} deal(s) below 10%",
         ),
     ]
 

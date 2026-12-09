@@ -61,17 +61,17 @@ export default function TodayPage() {
   }, []);
 
   if (message) {
-    return <div className="p-5 md:p-8"><div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div></div>;
+    return <div className="p-5 md:p-8"><div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">{message}</div></div>;
   }
 
   if (!today) {
     return (
       <div className="p-5 md:p-8">
-        <div className="mb-6 h-20 animate-pulse rounded-2xl bg-white" />
+        <div className="mb-6 h-20 animate-pulse rounded-2xl bg-surface" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-white" />)}
+          {Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-surface" />)}
         </div>
-        <div className="mt-6 h-80 animate-pulse rounded-2xl bg-white" />
+        <div className="mt-6 h-80 animate-pulse rounded-2xl bg-surface" />
       </div>
     );
   }
@@ -108,7 +108,7 @@ export default function TodayPage() {
         </section>
       ) : (
         <div className="mt-6 grid gap-6 xl:grid-cols-[1.35fr_1fr]">
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 p-5">
               <div>
                 <h2 className="font-semibold">Do now</h2>
@@ -122,7 +122,7 @@ export default function TodayPage() {
             </div>
           </section>
 
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
             <div className="border-b border-slate-100 p-5">
               <h2 className="font-semibold">Next up</h2>
               <p className="mt-1 text-sm text-slate-500">Useful work when the urgent list is clear.</p>
@@ -146,7 +146,7 @@ function Metric({ label, value, hint, tone }: { label: string; value: number; hi
     sky: "bg-sky-500",
   };
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
       <div className={`mb-4 h-1.5 w-10 rounded-full ${bar[tone] ?? bar.indigo}`} />
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-1 text-2xl font-bold tracking-tight">{new Intl.NumberFormat("en-IN").format(value)}</p>

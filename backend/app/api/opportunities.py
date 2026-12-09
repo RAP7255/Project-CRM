@@ -11,8 +11,14 @@ from app.models.company import Company
 from app.models.contact import Contact
 from app.models.opportunity import Opportunity, OpportunityStage
 from app.models.user import User
-from app.schemas.opportunity import OpportunityCreate, OpportunityResponse, OpportunityUpdate
-from app.services.notifications import admin_ids, manager_ids, notify
+from app.schemas.opportunity import (
+    OpportunityCreate,
+    OpportunityResponse,
+    OpportunityUpdate,
+    PipelineCalendarItem,
+)
+from app.services.it_pipeline import upcoming_renewals_and_tenders
+from app.services.notifications import manager_ids, notify
 
 router = APIRouter(prefix="/opportunities")
 
@@ -95,6 +101,15 @@ def create_opportunity(payload: OpportunityCreate, db: Annotated[Session, Depend
     return opportunity
 
 
+@router.get("/renewals", response_model=list[PipelineCalendarItem])
+def list_renewals_and_tenders(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    days: int = Query(180, ge=1, le=730),
+):
+    return upcoming_renewals_and_tenders(db, current_user, days=days)
+
+
 @router.get("/{opportunity_id}", response_model=OpportunityResponse)
 def read_opportunity(opportunity_id: int, db: Annotated[Session, Depends(get_db)], current_user: Annotated[User, Depends(get_current_user)]):
     return get_opportunity(opportunity_id, db, current_user)
@@ -119,10 +134,8 @@ def update_opportunity(opportunity_id: int, payload: OpportunityUpdate, db: Anno
     for field, value in values.items():
         setattr(opportunity, field, value)
     if opportunity.stage in (OpportunityStage.WON, OpportunityStage.LOST) and opportunity.stage != previous_stage:
-        recipients = admin_ids(db)
         owner = db.get(User, opportunity.owner_id) if opportunity.owner_id else None
-        if owner:
-            recipients |= {owner.id} | manager_ids(db, owner)
+        recipients = {owner.id} | manager_ids(db, owner) if owner else set()
         event = "deal.won" if opportunity.stage == OpportunityStage.WON else "deal.lost"
         notify(
             db,

@@ -8,9 +8,12 @@ from app.core.audit import client_ip, record_audit
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles
 from app.models.lead import Lead, LeadStatus
+from app.models.opportunity import Opportunity
 from app.models.user import User
 from app.schemas.lead import (
     DuplicateLeadList,
+    LeadConvertRequest,
+    LeadConvertResponse,
     LeadCreate,
     LeadMergeRequest,
     LeadMergeResponse,
@@ -79,7 +82,17 @@ def list_leads(
     if search:
         term = f"%{search.strip()}%"
         query = query.filter((Lead.first_name.ilike(term)) | (Lead.last_name.ilike(term)) | (Lead.email.ilike(term)))
-    return query.order_by(Lead.created_at.desc()).offset(offset).limit(limit).all()
+    leads = query.order_by(Lead.created_at.desc()).offset(offset).limit(limit).all()
+    # Resolve owner names in one query instead of per-row lazy loads.
+    owner_ids = {lead.owner_id for lead in leads if lead.owner_id is not None}
+    names = (
+        {user.id: user.full_name for user in db.query(User).filter(User.id.in_(owner_ids)).all()}
+        if owner_ids
+        else {}
+    )
+    for lead in leads:
+        lead.owner_name = names.get(lead.owner_id)
+    return leads
 
 
 @router.post("", response_model=LeadResponse, status_code=status.HTTP_201_CREATED)
@@ -116,7 +129,11 @@ def get_lead(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
 ):
-    return get_lead_for_user(lead_id, db, current_user)
+    lead = get_lead_for_user(lead_id, db, current_user)
+    if lead.owner_id is not None:
+        owner = db.get(User, lead.owner_id)
+        lead.owner_name = owner.full_name if owner else None
+    return lead
 
 
 @router.get("/{lead_id}/duplicates", response_model=DuplicateLeadList)
@@ -169,6 +186,66 @@ def merge_lead(
         moved_activity_count=moved_activity_count,
         archived_count=archived_count,
     )
+
+
+@router.post("/{lead_id}/convert", response_model=LeadConvertResponse, status_code=status.HTTP_201_CREATED)
+def convert_lead(
+    lead_id: int,
+    payload: LeadConvertRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_roles(*WRITE_ROLES))],
+    request: Request,
+):
+    """Turn a qualified lead into a solution opportunity in one step."""
+
+    lead = get_lead_for_user(lead_id, db, current_user)
+    if lead.status == LeadStatus.CONVERTED:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This lead is already converted")
+
+    values = payload.model_dump()
+    requested_owner = values.pop("owner_id", None) or lead.owner_id
+    owner_id = resolve_owner_or_error(db, current_user, requested_owner)
+    opportunity_name = values.pop("name", None) or f"{lead.first_name} {lead.last_name} opportunity"
+    opportunity = Opportunity(
+        name=opportunity_name,
+        source=lead.source,
+        company_id=lead.company_id,
+        owner_id=owner_id,
+        **values,
+    )
+    db.add(opportunity)
+    lead.status = LeadStatus.CONVERTED
+    db.flush()
+    record_audit(
+        db,
+        action="record.converted",
+        entity_type="lead",
+        entity_id=lead.id,
+        actor=current_user,
+        details={"opportunity_id": opportunity.id, "owner_id": owner_id},
+        ip_address=client_ip(request),
+    )
+
+    owner = db.get(User, owner_id)
+    recipients = {owner_id}
+    if owner:
+        recipients |= manager_ids(db, owner)
+    notify(
+        db,
+        recipients,
+        event="lead.converted",
+        title=f"Lead converted: {lead.first_name} {lead.last_name}",
+        body=f"Created opportunity: {opportunity.name}",
+        kind="lead",
+        entity_type="lead",
+        entity_id=lead.id,
+        link=f"/pipeline?deal={opportunity.id}",
+        dedupe_hours=1,
+    )
+    db.commit()
+    db.refresh(lead)
+    db.refresh(opportunity)
+    return LeadConvertResponse(lead=lead, opportunity=opportunity)
 
 
 @router.patch("/{lead_id}", response_model=LeadResponse)
@@ -242,8 +319,7 @@ def update_lead(
         recipients = {lead.owner_id} if lead.owner_id else set()
         owner = db.get(User, lead.owner_id) if lead.owner_id else None
         if owner:
-            from app.services.notifications import admin_ids
-            recipients |= manager_ids(db, owner) | admin_ids(db)
+            recipients |= manager_ids(db, owner)
         notify(
             db,
             recipients,

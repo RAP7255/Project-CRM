@@ -31,6 +31,7 @@ def authenticate_token(token: str, db: Session) -> User | None:
         return None
 
     session_id = payload.get("sid")
+    session = None
     if session_id is not None:
         session = db.get(UserSession, int(session_id))
         if not session or session.revoked_at is not None or session.expires_at < datetime.utcnow():
@@ -39,6 +40,17 @@ def authenticate_token(token: str, db: Session) -> User | None:
     user = db.query(User).filter(User.email == email).first()
     if not user or not user.is_active:
         return None
+
+    # Track activity for the account-sessions screen. Only commits when more
+    # than a minute has passed to avoid a write on every single request.
+    if session is not None:
+        now = datetime.utcnow()
+        if session.last_used_at is None or (now - session.last_used_at).total_seconds() > 60:
+            session.last_used_at = now
+            try:
+                db.commit()
+            except Exception:
+                db.rollback()
     return user
 
 

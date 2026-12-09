@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiFetch, authToken, clearToken, formatDate } from "@/lib/api";
+import { useFeedback } from "@/components/ui/feedback";
 import { leadFormSchema, validateOrReport } from "@/lib/validation";
 
 type Status = "new" | "contacted" | "qualified" | "lost" | "converted";
@@ -31,6 +32,7 @@ function isStatusReversal(previous: Status, next: Status): boolean {
 const names: Record<Status, string> = { new: "New", contacted: "Contacted", qualified: "Qualified", lost: "Lost", converted: "Converted" };
 
 export default function Home() {
+  const { confirm, prompt, toast } = useFeedback();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Status | "all">("all");
@@ -93,6 +95,7 @@ export default function Home() {
       const lead = await apiFetch<Lead>("/leads", { method: "POST", body: JSON.stringify(payload) });
       setLeads((current) => [lead, ...current]);
       setModal(null);
+      toast({ title: "Lead created", description: `${lead.first_name} ${lead.last_name} was added to your workspace.`, tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create lead");
     }
@@ -103,16 +106,22 @@ export default function Home() {
     setError("");
     let statusReason: string | null = null;
     if (isStatusReversal(lead.status, nextStatus)) {
-      if (!window.confirm(`Moving ${lead.first_name} ${lead.last_name} from ${names[lead.status]} back to ${names[nextStatus]} will alert the manager. Continue?`)) return;
-      statusReason = window.prompt("Reason for reversing the status (required)");
-      if (!statusReason?.trim()) {
-        setError("A reason is required when reversing a lead status.");
-        return;
-      }
+      const reason = await prompt({
+        title: "Reverse this lead status?",
+        description: `Moving ${lead.first_name} ${lead.last_name} from ${names[lead.status]} back to ${names[nextStatus]} will alert the manager. Add a short reason for the audit trail.`,
+        label: "Reason for reversing the status",
+        placeholder: "e.g. Customer asked us to pause outreach",
+        required: true,
+        minLength: 3,
+        confirmLabel: "Reverse status",
+      });
+      if (reason === null) return;
+      statusReason = reason;
     }
     try {
       await apiFetch<Lead>(`/leads/${lead.id}`, { method: "PATCH", body: JSON.stringify({ status: nextStatus, ...(statusReason ? { status_reason: statusReason.trim() } : {}) }) });
       setLeads((current) => current.map((item) => item.id === lead.id ? { ...item, status: nextStatus } : item));
+      toast({ title: "Lead updated", description: `${lead.first_name} ${lead.last_name} is now ${names[nextStatus]}.`, tone: "success" });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not update lead");
     }
@@ -124,13 +133,22 @@ export default function Home() {
     setModal("lead");
   }
 
-  function saveView() {
-    const name = window.prompt("Name this view (for example: Hot referrals)");
-    if (!name?.trim()) return;
-    const next = [...views.filter((view) => view.name !== name.trim()), { name: name.trim(), search, filter }];
+  async function saveView() {
+    const name = await prompt({
+      title: "Save this in view",
+      description: "Views are stored on this device so you can return to the same search and status filter.",
+      label: "View name",
+      placeholder: "e.g. Hot referrals",
+      required: true,
+      minLength: 2,
+      confirmLabel: "Save view",
+    });
+    if (!name) return;
+    const next = [...views.filter((view) => view.name !== name), { name, search, filter }];
     setViews(next);
-    setActiveView(name.trim());
+    setActiveView(name);
     window.localStorage.setItem("crm-lead-views", JSON.stringify(next));
+    toast({ title: "View saved", description: name, tone: "success" });
   }
 
   function applyView(name: string) {
@@ -141,12 +159,20 @@ export default function Home() {
     setFilter(view.filter);
   }
 
-  function deleteView() {
+  async function deleteView() {
     if (!activeView) return;
+    const approved = await confirm({
+      title: `Delete “${activeView}”?`,
+      description: "This only removes the saved view from this device. Your leads are not affected.",
+      confirmLabel: "Delete view",
+      tone: "danger",
+    });
+    if (!approved) return;
     const next = views.filter((view) => view.name !== activeView);
     setViews(next);
     setActiveView("");
     window.localStorage.setItem("crm-lead-views", JSON.stringify(next));
+    toast({ title: "View deleted", tone: "info" });
   }
 
   function exportLeads() {
@@ -168,6 +194,7 @@ export default function Home() {
     anchor.download = `clarity-leads-${new Date().toISOString().slice(0, 10)}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
+    toast({ title: "Export ready", description: `${shown.length} lead${shown.length === 1 ? "" : "s"} downloaded as CSV.`, tone: "success" });
   }
 
   return (
@@ -198,7 +225,7 @@ export default function Home() {
         <Metric label="Converted" value={leads.filter((lead) => lead.status === "converted").length} color="bg-violet-500" />
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
         <div className="flex flex-col justify-between gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center">
           <div>
             <h2 className="font-semibold">Leads</h2>
@@ -209,19 +236,19 @@ export default function Home() {
               <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or email" className="input" />
             </label>
             <label className="field-label">Status filter
-              <select value={filter} onChange={(event) => setFilter(event.target.value as Status | "all")} className="input bg-white">
+              <select value={filter} onChange={(event) => setFilter(event.target.value as Status | "all")} className="input bg-surface">
                 <option value="all">All statuses</option>
                 {statuses.map((item) => <option key={item} value={item}>{names[item]}</option>)}
               </select>
             </label>
             <label className="field-label">Saved views
-              <select value={activeView} onChange={(event) => applyView(event.target.value)} className="input bg-white">
+              <select value={activeView} onChange={(event) => applyView(event.target.value)} className="input bg-surface">
                 <option value="">Saved views</option>
                 {views.map((view) => <option key={view.name} value={view.name}>{view.name}</option>)}
               </select>
             </label>
-            <button type="button" onClick={saveView} className="soft-button">Save view</button>
-            {activeView && <button type="button" onClick={deleteView} className="soft-button text-rose-600" aria-label={`Delete ${activeView}`}>Delete</button>}
+            <button type="button" onClick={() => void saveView()} className="soft-button">Save view</button>
+            {activeView && <button type="button" onClick={() => void deleteView()} className="soft-button text-rose-600" aria-label={`Delete ${activeView}`}>Delete</button>}
           </div>
         </div>
         {message ? (
@@ -256,7 +283,7 @@ export default function Home() {
                           aria-label={`Update ${lead.first_name} ${lead.last_name}`}
                           value={lead.status}
                           onChange={(event) => void updateLeadStatus(lead, event.target.value as Status)}
-                          className="rounded-lg border border-slate-200 bg-white p-1 text-xs"
+                          className="rounded-lg border border-slate-200 bg-surface p-1 text-xs"
                         >
                           {statuses.map((item) => <option key={item} value={item}>{names[item]}</option>)}
                         </select>
@@ -275,8 +302,8 @@ export default function Home() {
       </section>
 
       {modal === "lead" && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4">
+          <div className="max-h-[calc(100vh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl">
             <div className="mb-5 flex justify-between">
               <div>
                 <p className="text-sm font-medium text-indigo-600">Add to workspace</p>
@@ -316,7 +343,7 @@ export default function Home() {
 
 function Metric({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
       <div className={`mb-4 h-1.5 w-10 rounded-full ${color}`} />
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-1 text-3xl font-bold">{value}</p>

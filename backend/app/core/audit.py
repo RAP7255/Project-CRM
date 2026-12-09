@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models.audit import AuditLog
 from app.models.user import User
 
@@ -12,9 +13,13 @@ from app.models.user import User
 def client_ip(request: Request | None) -> str | None:
     if request is None:
         return None
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
+    if get_settings().trust_proxy_headers:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            return forwarded.split(",")[0].strip()[:64]
+        real_ip = request.headers.get("x-real-ip")
+        if real_ip:
+            return real_ip.strip()[:64]
     return request.client.host[:64] if request.client else None
 
 

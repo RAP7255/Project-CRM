@@ -1,0 +1,92 @@
+[
+  {
+    "id": "D-01",
+    "severity": "Medium",
+    "module": "Leads",
+    "title": "Create-lead modal submit is unreachable on short viewports",
+    "reproduction": "Set viewport to 565x564, open Leads, click '+ New lead'. The panel is 634px tall inside a non-scrolling fixed grid overlay; 'Create lead' renders at y=568.",
+    "expected": "Modal scrolls or is capped to the viewport so the primary action is always reachable.",
+    "actual": "Primary action is 4px below the viewport and cannot be scrolled into view; only Enter submits.",
+    "location": "frontend/app/page.tsx:278-279 (fixed inset-0 grid place-items-center, no overflow)."
+  },
+  {
+    "id": "D-02",
+    "severity": "Medium",
+    "module": "Internal Chat",
+    "title": "Conversation list is inaccessible below the md breakpoint",
+    "reproduction": "Open /chat at 565px width after signing in.",
+    "expected": "A drawer, back button or stacked master-detail view lets users pick and start conversations.",
+    "actual": "The sidebar is display:none and the content pane shows only an empty 'Direct message' view.",
+    "location": "frontend/app/chat/page.tsx (hidden aside at <md; no mobile alternative)."
+  },
+  {
+    "id": "D-03",
+    "severity": "Low",
+    "module": "Superadmin",
+    "title": "Superadmin console polls endpoints forbidden to its role",
+    "reproduction": "Sign in as Nexus and open /admin; inspect the console/network panel.",
+    "expected": "No failed requests; the bell is hidden or reads a security-scoped endpoint.",
+    "actual": "GET /notifications?limit=8 and /notifications/unread-count return 403 on every admin page.",
+    "location": "frontend/components/app-shell.tsx bell visibility; backend notifications router is business_only."
+  },
+  {
+    "id": "D-04",
+    "severity": "Low",
+    "module": "Leads",
+    "title": "Lead owner is rendered as an internal ID",
+    "reproduction": "Open any lead detail page and read the Lead summary.",
+    "expected": "'Ritesh Deshpande'.",
+    "actual": "'Owner: User #2'.",
+    "location": "frontend/app/leads/[id]/page.tsx summary owner rendering."
+  },
+  {
+    "id": "D-05",
+    "severity": "Low",
+    "module": "Leads",
+    "title": "Timeline exposes raw enum names and database IDs",
+    "reproduction": "Open a converted lead and read the customer timeline.",
+    "expected": "'Record converted', 'Status: Converted', 'Opportunity: <name>'.",
+    "actual": "RECORD.CONVERTED, LeadStatus.CONVERTED, 'Opportunity Id: 10', 'Owner Id: 2'.",
+    "location": "frontend timeline event label/detail formatting."
+  },
+  {
+    "id": "D-06",
+    "severity": "Low",
+    "module": "Internal Chat",
+    "title": "First visit logs a 404 for the chat key",
+    "reproduction": "Open /chat for an account with no registered keys and watch the network panel.",
+    "expected": "Key bootstrap endpoint returns an empty state (200/204) or the client skips the call.",
+    "actual": "GET /api/v1/chat/keys/me -> 404 before keys exist.",
+    "location": "frontend/app/chat/page.tsx key bootstrap; backend chat keys GET."
+  },
+  {
+    "id": "D-07",
+    "severity": "Low",
+    "module": "Accessibility",
+    "title": "Modals lack dialog semantics and focus management",
+    "reproduction": "Open any modal and inspect the markup, then press Tab repeatedly.",
+    "expected": "role=dialog, aria-modal, labelled title, focus trapped inside, Escape closes.",
+    "actual": "Plain divs; focus can move behind the overlay; no Escape handling observed.",
+    "location": "Shared modal wrappers in leads, pipeline, contacts, activities and admin pages."
+  },
+  {
+    "id": "D-08",
+    "severity": "Informational",
+    "module": "Navigation",
+    "title": "Canonical /leads path is not implemented",
+    "reproduction": "Enter http://localhost:3000/leads directly.",
+    "expected": "The leads list resolves (or redirects to /).",
+    "actual": "Next.js 404 page. No in-app link points to /leads, so users are unaffected.",
+    "location": "frontend/app routing (list lives at /)."
+  },
+  {
+    "id": "D-09",
+    "severity": "Low",
+    "module": "My Profile",
+    "title": "Profile page does not expose sessions or profile editing",
+    "reproduction": "Open /profile as any role.",
+    "expected": "Users can view/revoke active sessions and edit name, phone and job title.",
+    "actual": "Only the change-password form is rendered; supporting APIs exist.",
+    "location": "frontend/app/profile/page.tsx."
+  }
+]

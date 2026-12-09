@@ -1,0 +1,411 @@
+{
+  "generated_at": "2026-12-05T04:51:37.074572+00:00",
+  "checks": [
+    {
+      "id": "UI-01",
+      "module": "Authentication",
+      "feature": "Login page renders email, password, show-password and sign-in controls",
+      "status": "PASS",
+      "detail": "Rendered at /login with no console errors."
+    },
+    {
+      "id": "UI-02",
+      "module": "Authentication",
+      "feature": "Invalid password is rejected with a clear inline message",
+      "status": "PASS",
+      "detail": "Stayed on /login; 'Invalid email or password'; API returned 401."
+    },
+    {
+      "id": "UI-03",
+      "module": "Authentication",
+      "feature": "Valid manager, agent and Superadmin logins enter the correct workspace",
+      "status": "PASS",
+      "detail": "Ritesh -> /today, Anish -> /today (agent), Nexus -> /dashboard (Superadmin)."
+    },
+    {
+      "id": "UI-04",
+      "module": "Authentication",
+      "feature": "Sign out clears the stored token and returns to /login",
+      "status": "PASS",
+      "detail": "Account menu -> Sign out; ai-crm-token removed; /login rendered."
+    },
+    {
+      "id": "UI-05",
+      "module": "Navigation",
+      "feature": "All 15 primary navigation routes load for a manager",
+      "status": "PASS",
+      "detail": "No horizontal overflow or page-level HTTP/console errors at 565x564."
+    },
+    {
+      "id": "UI-06",
+      "module": "Navigation",
+      "feature": "Role gating hides the admin console from managers and agents",
+      "status": "PASS",
+      "detail": "Manager and agent navigation omit Administration; /admin is not linked."
+    },
+    {
+      "id": "UI-07",
+      "module": "Navigation",
+      "feature": "Superadmin customer-data guard renders on business routes",
+      "status": "PASS",
+      "detail": "/leads shows 'Customer data is restricted' and a back-to-monitoring action."
+    },
+    {
+      "id": "UI-08",
+      "module": "Navigation",
+      "feature": "Canonical /leads route resolves",
+      "status": "FAIL",
+      "detail": "Direct /leads returns the Next.js 404 page. No navigation item links to it, so impact is informational."
+    },
+    {
+      "id": "UI-09",
+      "module": "Dashboard",
+      "feature": "Manager dashboard figures match database aggregates",
+      "status": "PASS",
+      "detail": "6 members, open pipeline 11,00,000, won 14,40,000, win rate 50%, 6 renewals, 3 tenders, 18% margin."
+    },
+    {
+      "id": "UI-10",
+      "module": "Dashboard",
+      "feature": "Agent dashboard is scoped to the agent's own work",
+      "status": "PASS",
+      "detail": "Anish sees only own leads, deals, overdue items and personal revenue."
+    },
+    {
+      "id": "UI-11",
+      "module": "Team Cockpit",
+      "feature": "Cockpit isolates each manager's team",
+      "status": "PASS",
+      "detail": "Ritesh: 6 members, 11,00,000 pipeline. Karan: 6 members, 0 pipeline. Names are disjoint."
+    },
+    {
+      "id": "UI-12",
+      "module": "Today",
+      "feature": "Today view prioritises overdue and due-soon work",
+      "status": "PASS",
+      "detail": "Overdue, due-soon and next-best-action groups render with due dates."
+    },
+    {
+      "id": "UI-13",
+      "module": "My Performance",
+      "feature": "My Performance renders momentum, personal metrics and trend",
+      "status": "PASS",
+      "detail": "Momentum, active leads, interactions, pipeline, win rate and trend charts render."
+    },
+    {
+      "id": "UI-14",
+      "module": "Dashboard",
+      "feature": "Global search returns scoped results and deep links",
+      "status": "PASS",
+      "detail": "GET /dashboard/search returned 3 deals; /pipeline?deal=2 highlights the deal."
+    },
+    {
+      "id": "UI-15",
+      "module": "Notifications",
+      "feature": "Notification centre renders alerts and mark-all-read works",
+      "status": "PASS",
+      "detail": "POST /notifications/read-all -> 200; alert history remains visible as expected."
+    },
+    {
+      "id": "UI-16",
+      "module": "Leads",
+      "feature": "Lead search and status filter work",
+      "status": "PASS",
+      "detail": "Search narrowed the list; status tabs returned matching rows."
+    },
+    {
+      "id": "UI-17",
+      "module": "Leads",
+      "feature": "Create lead form submits and persists the record",
+      "status": "PASS",
+      "detail": "Keyboard submit created the lead and it appeared in the list."
+    },
+    {
+      "id": "UI-18",
+      "module": "Leads",
+      "feature": "Create-lead submit button is reachable on short viewports",
+      "status": "FAIL",
+      "detail": "At 565x564 the modal is 634px tall, the overlay does not scroll, and the submit sits at y=568 below the viewport."
+    },
+    {
+      "id": "UI-19",
+      "module": "Leads",
+      "feature": "Lead detail renders summary, AI next-best action, timeline and activities",
+      "status": "PASS",
+      "detail": "All sections rendered for lead 14 and lead 10."
+    },
+    {
+      "id": "UI-20",
+      "module": "Leads",
+      "feature": "Lead status changes persist and reversals require a reason",
+      "status": "PASS",
+      "detail": "new -> contacted -> new produced two PATCH 200s; reversal prompted for a required reason."
+    },
+    {
+      "id": "UI-21",
+      "module": "Leads",
+      "feature": "Convert to solution deal creates a linked pipeline deal",
+      "status": "PASS",
+      "detail": "Conversion created the opportunity and it appeared on the pipeline board."
+    },
+    {
+      "id": "UI-22",
+      "module": "Leads",
+      "feature": "Lead summary shows the owner's name",
+      "status": "FAIL",
+      "detail": "Renders 'Owner: User #2' instead of 'Ritesh Deshpande'."
+    },
+    {
+      "id": "UI-23",
+      "module": "Leads",
+      "feature": "Timeline shows human-readable events",
+      "status": "FAIL",
+      "detail": "Renders RECORD.CONVERTED, LeadStatus.CONVERTED, 'Opportunity Id: 10' and 'Owner Id: 2'."
+    },
+    {
+      "id": "UI-24",
+      "module": "Leads",
+      "feature": "Lead CSV export downloads",
+      "status": "PASS",
+      "detail": "clarity-leads-2026-12-04.csv downloaded (1,049 bytes)."
+    },
+    {
+      "id": "UI-25",
+      "module": "Contacts",
+      "feature": "Contacts and companies list, search and edit modal render",
+      "status": "PASS",
+      "detail": "3 contacts and 3 companies listed; Edit opened the contact form."
+    },
+    {
+      "id": "UI-26",
+      "module": "Contacts",
+      "feature": "Contact edits persist",
+      "status": "PASS",
+      "detail": "Role changed to 'IT Head QA' (PATCH 200) and reverted (PATCH 200)."
+    },
+    {
+      "id": "UI-27",
+      "module": "Contacts",
+      "feature": "Contact edit modal is usable on short viewports",
+      "status": "PASS",
+      "detail": "Overlay scrolls; Cancel and Save remain reachable."
+    },
+    {
+      "id": "UI-28",
+      "module": "Pipelines",
+      "feature": "Board renders deals and the solution-type filter works",
+      "status": "PASS",
+      "detail": "10 deals; filtering to cloud showed 3 matching deals."
+    },
+    {
+      "id": "UI-29",
+      "module": "Pipelines",
+      "feature": "Stage changes persist from the board",
+      "status": "PASS",
+      "detail": "PATCH /opportunities/10 -> 200; board refreshed."
+    },
+    {
+      "id": "UI-30",
+      "module": "Pipelines",
+      "feature": "Edit-deal modal is usable on short viewports",
+      "status": "PASS",
+      "detail": "Overlay scrolls 885px; Save moves from y=1336 to y=451."
+    },
+    {
+      "id": "UI-31",
+      "module": "Pipelines",
+      "feature": "Deal deep link highlights the linked deal",
+      "status": "PASS",
+      "detail": "/pipeline?deal=2 applies a focus ring to QA Cloud Deal 152349."
+    },
+    {
+      "id": "UI-32",
+      "module": "Activities",
+      "feature": "Activity list, counters and create modal render",
+      "status": "PASS",
+      "detail": "Open/completed counters and a 466px-tall create modal fit the viewport."
+    },
+    {
+      "id": "UI-33",
+      "module": "Activities",
+      "feature": "Activity can be created and completed from the UI",
+      "status": "PASS",
+      "detail": "POST /activities -> 201; completion checkbox moved the row to Completed."
+    },
+    {
+      "id": "UI-34",
+      "module": "Activities",
+      "feature": "Attachment upload/delete works from the UI",
+      "status": "NOT TESTED",
+      "detail": "API upload/download/delete verified; browser file picker not exercised."
+    },
+    {
+      "id": "UI-35",
+      "module": "Reports",
+      "feature": "Generate report from the UI",
+      "status": "PASS",
+      "detail": "POST /reports/generate?period=weekly -> 201 and the report rendered."
+    },
+    {
+      "id": "UI-36",
+      "module": "Reports",
+      "feature": "Download report CSV",
+      "status": "PASS",
+      "detail": "weekly-report.csv downloaded (4,240 bytes)."
+    },
+    {
+      "id": "UI-37",
+      "module": "Reports",
+      "feature": "Report numbers match database aggregates",
+      "status": "PASS",
+      "detail": "Leads 9, meetings 3, won revenue 14,40,000, pipeline 11,00,000, win rate 50%, renewals 6, tenders 3."
+    },
+    {
+      "id": "UI-38",
+      "module": "Reports",
+      "feature": "Delete an archived report",
+      "status": "PASS",
+      "detail": "DELETE /reports/14 -> 204; archive shrank."
+    },
+    {
+      "id": "UI-39",
+      "module": "AI Assistants",
+      "feature": "Call notes produce a summary and follow-up tasks",
+      "status": "PASS",
+      "detail": "Summary, objections, next actions and task suggestions rendered."
+    },
+    {
+      "id": "UI-40",
+      "module": "AI Assistants",
+      "feature": "AI Assist page renders scoring, next-best-action and risk surfaces",
+      "status": "PASS",
+      "detail": "Route loaded without console or HTTP errors."
+    },
+    {
+      "id": "UI-41",
+      "module": "Internal Chat",
+      "feature": "Full encrypted chat flow works in the browser",
+      "status": "NOT TESTED",
+      "detail": "Key exchange and ciphertext messaging verified by API; single-browser viewport cannot exercise two-party UI."
+    },
+    {
+      "id": "UI-42",
+      "module": "Internal Chat",
+      "feature": "Conversation list is reachable below the md breakpoint",
+      "status": "FAIL",
+      "detail": "At 565px the aside is display:none; the page shows only an empty 'Direct message' pane with no list or new-conversation control."
+    },
+    {
+      "id": "UI-43",
+      "module": "Internal Chat",
+      "feature": "First load does not log avoidable errors",
+      "status": "FAIL",
+      "detail": "GET /chat/keys/me returns 404 before keys exist, producing a console error on first visit."
+    },
+    {
+      "id": "UI-44",
+      "module": "My Profile",
+      "feature": "Password mismatch is rejected with a clear message",
+      "status": "PASS",
+      "detail": "'confirm_password: The new passwords do not match'; no request sent."
+    },
+    {
+      "id": "UI-45",
+      "module": "My Profile",
+      "feature": "Password change succeeds and forces re-authentication",
+      "status": "NOT TESTED",
+      "detail": "API test verified session revocation; UI flow deliberately not run to preserve seeded credentials."
+    },
+    {
+      "id": "UI-46",
+      "module": "My Profile",
+      "feature": "Profile exposes active sessions and profile editing",
+      "status": "FAIL",
+      "detail": "Page only renders the password form; the sessions API and profile-update capability are not surfaced."
+    },
+    {
+      "id": "UI-47",
+      "module": "Superadmin",
+      "feature": "Admin overview and security events render",
+      "status": "PASS",
+      "detail": "13 users, 2 teams, session and failed-login counters, audit feed."
+    },
+    {
+      "id": "UI-48",
+      "module": "Superadmin",
+      "feature": "User directory search works",
+      "status": "PASS",
+      "detail": "Searching 'Omkar' returned exactly one row."
+    },
+    {
+      "id": "UI-49",
+      "module": "Superadmin",
+      "feature": "New-user modal is scrollable and complete",
+      "status": "PASS",
+      "detail": "Panel is 508px tall with internal scroll (scrollHeight 1,036px); all fields present."
+    },
+    {
+      "id": "UI-50",
+      "module": "Superadmin",
+      "feature": "Monitoring, Invitations, Teams & territories and Audit log tabs render",
+      "status": "PASS",
+      "detail": "All four tabs rendered data without page errors."
+    },
+    {
+      "id": "UI-51",
+      "module": "Superadmin",
+      "feature": "Admin console avoids forbidden polling",
+      "status": "FAIL",
+      "detail": "Bell polls GET /notifications and /notifications/unread-count, which return 403 for Superadmin on every admin page."
+    },
+    {
+      "id": "UI-52",
+      "module": "Superadmin",
+      "feature": "User administration actions run from the UI",
+      "status": "NOT TESTED",
+      "detail": "Deactivate/reset/sessions/revoke were verified through the API and code review, not clicked in the browser."
+    },
+    {
+      "id": "UI-53",
+      "module": "Superadmin",
+      "feature": "Invitations, teams and territories can be created from the UI",
+      "status": "NOT TESTED",
+      "detail": "API create/update/deactivate verified; browser forms not exercised."
+    },
+    {
+      "id": "UI-54",
+      "module": "Onboarding",
+      "feature": "Onboarding tour completes and persists",
+      "status": "PASS",
+      "detail": "All 5 steps completed as Ritesh; PATCH /auth/onboarding succeeded."
+    },
+    {
+      "id": "UI-55",
+      "module": "Accessibility",
+      "feature": "Modals expose dialog semantics and trap focus",
+      "status": "FAIL",
+      "detail": "Modals lack role=dialog/aria-modal and do not trap Tab focus."
+    },
+    {
+      "id": "UI-56",
+      "module": "UX States",
+      "feature": "Empty search results show a helpful empty state",
+      "status": "PASS",
+      "detail": "Searching for another team's lead showed 'No leads match this view yet.'"
+    },
+    {
+      "id": "UI-57",
+      "module": "UX States",
+      "feature": "Missing records show a not-found state",
+      "status": "PASS",
+      "detail": "Opening a lead outside scope rendered 'Lead not found' with navigation intact."
+    },
+    {
+      "id": "UI-58",
+      "module": "UX States",
+      "feature": "Explicit loading indicators are present on every async page",
+      "status": "NOT TESTED",
+      "detail": "Pages rendered quickly; loading/skeleton states were not systematically inspected."
+    }
+  ]
+}

@@ -105,7 +105,7 @@ export default function CockpitPage() {
   if (message) {
     return (
       <div className="p-5 md:p-8">
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500">{message}</div>
+        <div className="rounded-2xl border border-slate-200 bg-surface p-10 text-center text-slate-500">{message}</div>
       </div>
     );
   }
@@ -113,11 +113,11 @@ export default function CockpitPage() {
   if (!cockpit) {
     return (
       <div className="p-5 md:p-8">
-        <div className="mb-6 h-24 animate-pulse rounded-2xl bg-white" />
+        <div className="mb-6 h-24 animate-pulse rounded-2xl bg-surface" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-white" />)}
+          {Array.from({ length: 6 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl bg-surface" />)}
         </div>
-        <div className="mt-6 h-96 animate-pulse rounded-2xl bg-white" />
+        <div className="mt-6 h-96 animate-pulse rounded-2xl bg-surface" />
       </div>
     );
   }
@@ -146,7 +146,7 @@ export default function CockpitPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Team performance at a glance">
         {cockpit.metrics.map((metric) => (
-          <article key={metric.key} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <article key={metric.key} className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <div className={`mb-4 h-1.5 w-10 rounded-full ${TONE[metric.tone] ?? TONE.indigo}`} />
             <p className="text-sm text-slate-500">{metric.label}</p>
             <p className="mt-1 text-2xl font-bold tracking-tight">{displayValue(metric.value, metric.format)}</p>
@@ -156,7 +156,7 @@ export default function CockpitPage() {
       </section>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.4fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">Forecast</h2>
@@ -184,7 +184,7 @@ export default function CockpitPage() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
           <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
             <div>
               <h2 className="font-semibold">Team workload</h2>
@@ -235,7 +235,7 @@ export default function CockpitPage() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold">Pipeline hygiene</h2>
@@ -264,7 +264,7 @@ export default function CockpitPage() {
         </section>
 
         <div className="space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Coaching signals</h2>
             <p className="mt-1 text-sm text-slate-500">Start a conversation, not an automatic warning.</p>
             <div className="mt-4 space-y-3">
@@ -281,7 +281,7 @@ export default function CockpitPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Recent wins</h2>
             <div className="mt-4 space-y-2">
               {cockpit.recent_wins.map((win) => (

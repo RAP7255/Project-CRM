@@ -13,7 +13,7 @@ from app.models.lead import Lead
 from app.models.notification import Notification, NotificationPreference
 from app.models.opportunity import Opportunity, OpportunityStage
 from app.models.team import Team
-from app.models.user import User, UserRole
+from app.models.user import User
 
 EVENTS: dict[str, dict] = {
     "client.created": {"label": "New client added", "severity": "info"},
@@ -27,6 +27,8 @@ EVENTS: dict[str, dict] = {
     "deal.won": {"label": "Deal won", "severity": "success"},
     "deal.lost": {"label": "Deal lost", "severity": "warning"},
     "deal.stalled": {"label": "High-value deal stalled", "severity": "warning"},
+    "renewal.due": {"label": "Renewal due", "severity": "warning"},
+    "tender.due": {"label": "Tender deadline due", "severity": "warning"},
     "follow_up.due": {"label": "Follow-up due", "severity": "info"},
     "follow_up.overdue": {"label": "Follow-up overdue", "severity": "warning"},
     "reminder.created": {"label": "Shared reminder created", "severity": "info"},
@@ -38,24 +40,28 @@ DEFAULT_CHANNELS = {"in_app": True, "email": False}
 
 
 def manager_ids(db: Session, user: User) -> set[int]:
+    """The user's own manager(s), never another team's manager.
+
+    A direct-report link is only honoured when both people belong to the same
+    team (or the user or manager has no team yet). This keeps notifications
+    consistent with the record-visibility rules.
+    """
+
     ids: set[int] = set()
     if user.manager_id:
-        ids.add(user.manager_id)
+        manager = db.get(User, user.manager_id)
+        if manager and (
+            user.team_id is None
+            or manager.team_id is None
+            or manager.team_id == user.team_id
+        ):
+            ids.add(manager.id)
     if user.team_id:
         team = db.get(Team, user.team_id)
         if team and team.manager_id:
             ids.add(team.manager_id)
     ids.discard(user.id)
     return ids
-
-
-def admin_ids(db: Session) -> set[int]:
-    rows = (
-        db.query(User.id)
-        .filter(User.is_active.is_(True), User.role.in_(UserRole.MANAGER_ROLES))
-        .all()
-    )
-    return {row[0] for row in rows}
 
 
 def preference_enabled(db: Session, user_id: int, event: str, channel: str = "in_app") -> bool:
@@ -243,9 +249,9 @@ def scan_overdue_and_stalled(db: Session) -> dict[str, int]:
     )
     for deal in stalled_deals:
         owner = db.get(User, deal.owner_id) if deal.owner_id else None
-        recipients = admin_ids(db)
-        if owner:
-            recipients |= {owner.id} | manager_ids(db, owner)
+        if not owner:
+            continue
+        recipients = {owner.id} | manager_ids(db, owner)
         created += len(
             notify(
                 db,
@@ -260,7 +266,90 @@ def scan_overdue_and_stalled(db: Session) -> dict[str, int]:
                 dedupe_hours=24 * 7,
             )
         )
-    return {"overdue_reminders": len(overdue), "stalled_deals": len(stalled_deals), "notifications_created": created}
+
+    # IT renewal and tender deadlines: alert the owner and their own manager
+    # only. Renewals can sit on won/active contracts, so they are not limited to
+    # open stages; tender deadlines only matter while the bid is open.
+    open_stages = (
+        OpportunityStage.QUALIFICATION,
+        OpportunityStage.PROPOSAL,
+        OpportunityStage.NEGOTIATION,
+    )
+    renewal_window_start = now - timedelta(days=90)
+    window_start = now - timedelta(days=30)
+    window_end = now + timedelta(days=30)
+    deadline_deals = (
+        db.query(Opportunity)
+        .filter(
+            or_(
+                (Opportunity.renewal_date.is_not(None))
+                & (Opportunity.renewal_date >= renewal_window_start)
+                & (Opportunity.renewal_date <= window_end)
+                & (Opportunity.stage != OpportunityStage.LOST),
+                (Opportunity.tender_due_date.is_not(None))
+                & (Opportunity.tender_due_date >= window_start)
+                & (Opportunity.tender_due_date <= window_end)
+                & (Opportunity.stage.in_(open_stages)),
+            ),
+        )
+        .all()
+    )
+    renewal_alerts = 0
+    tender_alerts = 0
+    for deal in deadline_deals:
+        owner = db.get(User, deal.owner_id) if deal.owner_id else None
+        if not owner:
+            continue
+        recipients = {owner.id} | manager_ids(db, owner)
+        if (
+            deal.renewal_date is not None
+            and renewal_window_start <= deal.renewal_date <= window_end
+            and deal.stage != OpportunityStage.LOST
+        ):
+            days = (deal.renewal_date.date() - now.date()).days
+            renewal_alerts += 1
+            created += len(
+                notify(
+                    db,
+                    recipients,
+                    event="renewal.due",
+                    title=("Renewal overdue: " if days < 0 else f"Renewal in {days} day(s): ") + deal.name,
+                    body=f"Renewal date {deal.renewal_date:%d %b %Y}. Value: {deal.amount or 'not set'}.",
+                    kind="opportunity",
+                    entity_type="opportunity",
+                    entity_id=deal.id,
+                    link=f"/pipeline?deal={deal.id}",
+                    dedupe_hours=24 * 7,
+                )
+            )
+        if (
+            deal.tender_due_date is not None
+            and window_start <= deal.tender_due_date <= window_end
+            and deal.stage in open_stages
+        ):
+            days = (deal.tender_due_date.date() - now.date()).days
+            tender_alerts += 1
+            created += len(
+                notify(
+                    db,
+                    recipients,
+                    event="tender.due",
+                    title=("Tender deadline passed: " if days < 0 else f"Tender deadline in {days} day(s): ") + deal.name,
+                    body=f"Submit by {deal.tender_due_date:%d %b %Y}. Value: {deal.amount or 'not set'}.",
+                    kind="opportunity",
+                    entity_type="opportunity",
+                    entity_id=deal.id,
+                    link=f"/pipeline?deal={deal.id}",
+                    dedupe_hours=24 * 7,
+                )
+            )
+    return {
+        "overdue_reminders": len(overdue),
+        "stalled_deals": len(stalled_deals),
+        "renewal_alerts": renewal_alerts,
+        "tender_alerts": tender_alerts,
+        "notifications_created": created,
+    }
 
 
 def _digest_body(db: Session, period: str, start: datetime, user: User) -> str:

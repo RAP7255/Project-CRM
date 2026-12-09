@@ -28,6 +28,7 @@ class NotificationPreferenceItem(BaseModel):
 
 
 class NotificationPreferenceResponse(NotificationPreferenceItem):
+    label: str | None = None
     model_config = {"from_attributes": True}
 
 
@@ -50,4 +51,6 @@ class DigestResult(BaseModel):
 class ScanResult(BaseModel):
     overdue_reminders: int
     stalled_deals: int
+    renewal_alerts: int = 0
+    tender_alerts: int = 0
     notifications_created: int

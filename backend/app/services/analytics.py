@@ -28,6 +28,13 @@ from app.schemas.dashboard import (
     SearchHit,
     WorkspaceDashboard,
 )
+from app.services.it_pipeline import (
+    it_pipeline_metrics,
+    renewal_alerts,
+    renewal_calendar_chart,
+    renewal_calendar_table,
+    solution_mix_chart,
+)
 
 OPEN_STAGES = [OpportunityStage.QUALIFICATION, OpportunityStage.PROPOSAL, OpportunityStage.NEGOTIATION]
 
@@ -360,6 +367,7 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
         win_rate = round(won_count / (won_count + lost.count()) * 100, 1) if (won_count + lost.count()) else 0
         weighted = money(open_deals.with_entities(func.coalesce(func.sum(Opportunity.amount * Opportunity.probability / 100), 0)).scalar())
         stalled = stalled_deals(db, user)
+        it_metrics = it_pipeline_metrics(db, user)
         return WorkspaceDashboard(
             role=role,
             role_label=user.role_label,
@@ -372,14 +380,29 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
                 DashboardCard(key="win_rate", label="Win rate", value=win_rate, format="percent", tone="violet"),
                 DashboardCard(key="overdue", label="Overdue follow-ups", value=overdue, tone="rose"),
                 DashboardCard(key="stalled", label="Stalled deals", value=len(stalled), tone="amber"),
+                DashboardCard(key="solution_pipeline", label="Solution pipeline", value=it_metrics["solution_pipeline_value"], format="currency", tone="sky", hint=f"{it_metrics['solution_open_deals']} IT solution deal(s)"),
+                DashboardCard(key="renewals_due", label="Renewals due (90d)", value=it_metrics["renewals_due_90d"], tone="amber", hint=f"{it_metrics['renewals_overdue']} overdue"),
+                DashboardCard(key="tenders_due", label="Tenders due (30d)", value=it_metrics["tenders_due_30d"], tone="rose", hint=f"{it_metrics['tenders_overdue']} overdue"),
+                DashboardCard(key="gross_margin", label="Average gross margin", value=it_metrics["avg_gross_margin"], format="percent", tone="emerald", hint=f"{it_metrics['low_margin_deals']} below 10%"),
             ],
-            charts=[revenue_trend(db, user), source_roi(db, user), forecast_series(db, user), team_performance_chart(db, user)],
+            charts=[
+                revenue_trend(db, user),
+                source_roi(db, user),
+                forecast_series(db, user),
+                team_performance_chart(db, user),
+                solution_mix_chart(db, user),
+                renewal_calendar_chart(db, user),
+            ],
             funnel=lead_funnel(db, user),
-            tables=[team_performance(db, user), DashboardTable(key="stalled", label="High-risk deals", columns=["name", "amount", "owner", "days_since_update"], rows=stalled)],
+            tables=[
+                team_performance(db, user),
+                DashboardTable(key="stalled", label="High-risk deals", columns=["name", "amount", "owner", "days_since_update"], rows=stalled),
+                renewal_calendar_table(db, user),
+            ],
             alerts=[
                 AlertItem(key=f"stalled-{deal['id']}", title=f"High-risk: {deal['name']}", detail=f"{deal['owner']} · {deal['days_since_update']} days without movement", severity="warning", link=deal["link"])
                 for deal in stalled[:5]
-            ],
+            ] + renewal_alerts(db, user, limit=5),
         )
     # Sales agents (and legacy roles, which see no records at all).
     leads = scoped_leads(db, user)
@@ -389,6 +412,7 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
     open_deals = opportunities.filter(Opportunity.stage.in_(OPEN_STAGES))
     won = opportunities.filter(Opportunity.stage == OpportunityStage.WON)
     priorities = agent_priorities(db, user)
+    it_metrics = it_pipeline_metrics(db, user)
     return WorkspaceDashboard(
         role=role,
         role_label=user.role_label,
@@ -398,14 +422,17 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
             DashboardCard(key="pipeline", label="My open pipeline", value=round(money(open_deals.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="sky"),
             DashboardCard(key="won_revenue", label="My won revenue", value=round(money(won.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="emerald"),
             DashboardCard(key="due_today", label="Due now / today", value=due_today, tone="amber"),
+            DashboardCard(key="renewals_due", label="My renewals (90d)", value=it_metrics["renewals_due_90d"], tone="amber", hint=f"{it_metrics['renewals_overdue']} overdue"),
+            DashboardCard(key="tenders_due", label="My tenders (30d)", value=it_metrics["tenders_due_30d"], tone="rose", hint=f"{it_metrics['tenders_overdue']} overdue"),
         ],
-        charts=[revenue_trend(db, user)],
+        charts=[revenue_trend(db, user), solution_mix_chart(db, user)],
         funnel=lead_funnel(db, user),
         tables=[
             DashboardTable(key="priorities", label="Today's priorities", columns=["title", "detail", "severity"], rows=[item.model_dump() for item in priorities]),
             DashboardTable(key="recent_customers", label="Recent customers", columns=["name", "status", "source", "owner"], rows=recent_customers(db, user)),
+            renewal_calendar_table(db, user),
         ],
-        alerts=priorities[:5],
+        alerts=priorities[:5] + renewal_alerts(db, user, limit=4),
     )
 
 

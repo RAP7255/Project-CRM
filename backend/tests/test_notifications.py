@@ -60,12 +60,14 @@ def test_automatic_notifications_for_client_and_deal_events():
 
     update_lead(lead.id, LeadUpdate(status=LeadStatus.CONVERTED), db, manager, fake_request())
     converted = db.query(Notification).filter(Notification.event == "lead.converted").all()
-    assert {item.user_id for item in converted} >= {admin.id, manager.id, agent.id}
+    assert {item.user_id for item in converted} == {manager.id, agent.id}
+    assert admin.id not in {item.user_id for item in converted}
 
     deal = create_opportunity(OpportunityCreate(name="Rollout", amount=250000, stage=OpportunityStage.PROPOSAL), db, agent, fake_request())
     update_opportunity(deal.id, OpportunityUpdate(stage=OpportunityStage.WON), db, agent, fake_request())
     won = db.query(Notification).filter(Notification.event == "deal.won").all()
-    assert {item.user_id for item in won} >= {admin.id, manager.id, agent.id}
+    assert {item.user_id for item in won} == {manager.id, agent.id}
+    assert admin.id not in {item.user_id for item in won}
     assert all("Rollout" in item.title for item in won)
     db.close()
 
@@ -149,6 +151,12 @@ def test_overdue_escalation_dedupe_preferences_and_digests():
         db,
         agent,
     )
+    preferences = update_preferences([], db, agent)
+    stalled_preference = next(
+        item for item in preferences if item.event == "deal.stalled" and item.channel == "in_app"
+    )
+    assert stalled_preference.enabled is False
+    assert stalled_preference.label == "High-value deal stalled"
     stalled = Opportunity(
         name="Stalled enterprise deal",
         amount=500000,
@@ -164,7 +172,10 @@ def test_overdue_escalation_dedupe_preferences_and_digests():
     stalled_notifications = db.query(Notification).filter(Notification.event == "deal.stalled").all()
     assert stalled_notifications
     assert all(item.user_id != agent.id for item in stalled_notifications)
-    assert {item.user_id for item in stalled_notifications} >= {admin.id, manager.id}
+    # Only the owner's own manager is notified; other managers and the
+    # Superadmin are never sent another team's deal details.
+    assert {item.user_id for item in stalled_notifications} == {manager.id}
+    assert admin.id not in {item.user_id for item in stalled_notifications}
 
     digest = send_digests(db, "daily")
     db.commit()
