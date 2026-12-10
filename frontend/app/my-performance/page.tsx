@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiError, apiFetch, authToken, formatCurrency, formatDate } from "@/lib/api";
+import Icon from "@/components/ui/icons";
 
 type Metric = { key: string; label: string; value: number | string; format: string; hint: string | null; tone: string };
 type Point = { label: string; value: number; secondary: number | null };
@@ -129,7 +130,7 @@ export default function MyPerformancePage() {
               <p className="mt-1 text-sm text-indigo-100">{performance.momentum_label}</p>
             </div>
             <div className="rounded-2xl bg-surface/10 px-4 py-3 text-center">
-              <p className="text-2xl font-bold">🔥 {performance.streak_days}</p>
+              <p className="flex items-center justify-center gap-1.5 text-2xl font-bold"><Icon name="flame" className="h-5 w-5" /> {performance.streak_days}</p>
               <p className="text-[10px] uppercase tracking-wide text-indigo-200">day streak</p>
             </div>
           </div>

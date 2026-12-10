@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 
 import { apiFetch, authToken, formatDate } from "@/lib/api";
 import { useFeedback } from "@/components/ui/feedback";
+import Icon from "@/components/ui/icons";
 import { activityFormSchema, validateOrReport } from "@/lib/validation";
 
 type Lead = {
@@ -337,7 +338,7 @@ export default function LeadDetailPage() {
     <div className="p-5 md:p-8">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link href="/" className="text-sm font-medium text-indigo-600">← Back to leads</Link>
+          <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600"><Icon name="arrow-left" className="h-4 w-4" /> Back to leads</Link>
           <h1 className="mt-2 text-3xl font-bold tracking-tight">{lead.first_name} {lead.last_name}</h1>
           <p className="mt-1 text-sm text-slate-500">{lead.email ?? "No email"} · {lead.phone ?? "No phone"} · Source: {lead.source ?? "—"}</p>
         </div>

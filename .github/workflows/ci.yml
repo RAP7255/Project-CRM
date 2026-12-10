@@ -3,6 +3,16 @@ name: CRM CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      bootstrap_admin:
+        description: "One-time create/promote the initial Superadmin; re-running also resets that account password"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   backend:
@@ -32,4 +42,78 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm run build -- --webpack
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  deploy:
+    name: Deploy production (free-tier)
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Apply backward-compatible migrations before replacing the running API.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt -r requirements-crm.txt
+      - name: Apply database migrations
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+        run: |
+          test -n "$DATABASE_URL" || { echo "Set the DATABASE_URL_DIRECT repository secret."; exit 1; }
+          alembic upgrade head
+
+      - name: Bootstrap the initial Superadmin (manual one-time option)
+        if: github.event_name == 'workflow_dispatch' && inputs.bootstrap_admin
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+          BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          BOOTSTRAP_ADMIN_NAME: ${{ vars.BOOTSTRAP_ADMIN_NAME || 'IT Administrator' }}
+        run: python scripts/bootstrap_it_admin.py
+
+      - name: Trigger Render API deployment
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$DEPLOY_HOOK" || { echo "Set the RENDER_DEPLOY_HOOK repository secret."; exit 1; }
+          curl --fail --silent --show-error --request POST "$DEPLOY_HOOK"
+
+      - name: Wait for API health
+        env:
+          API_URL: ${{ vars.RENDER_API_URL }}
+        run: |
+          test -n "$API_URL" || { echo "Set the RENDER_API_URL repository variable (for example https://clarity-api.onrender.com)."; exit 1; }
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error "$API_URL/api/v1/health"; then
+              echo "API health check passed."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "API did not become healthy within 10 minutes."
+          exit 1
+
+      # This CLI deployment runs only after CI, migrations, and the API health check.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Vercel CLI
+        run: npm install --global vercel
+      - name: Deploy frontend to Vercel
+        working-directory: frontend
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          test -n "$VERCEL_TOKEN" -a -n "$VERCEL_ORG_ID" -a -n "$VERCEL_PROJECT_ID" || {
+            echo "Set VERCEL_TOKEN, VERCEL_ORG_ID, and VERCEL_PROJECT_ID repository secrets."; exit 1;
+          }
+          vercel deploy --prod --yes --token "$VERCEL_TOKEN"

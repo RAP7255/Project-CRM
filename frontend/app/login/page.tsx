@@ -7,6 +7,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { apiBase, apiFetch, authToken, clearToken, saveSession } from "@/lib/api";
 import { authFormSchema, validateOrReport } from "@/lib/validation";
 import ThemeToggle from "@/components/theme-toggle";
+import BrandMark from "@/components/brand-mark";
+import Icon from "@/components/ui/icons";
 
 type Profile = {
   id: number;
@@ -95,7 +97,7 @@ export default function LoginPage() {
     return (
       <div className="grid min-h-screen place-items-center bg-slate-950 text-white">
         <div className="text-center">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-500 text-2xl font-black">C</span>
+          <BrandMark className="mx-auto h-14 w-14" />
           <p className="mt-4 text-sm text-slate-400">Checking your session…</p>
         </div>
       </div>
@@ -109,7 +111,7 @@ export default function LoginPage() {
         <div className="absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-sky-500/20 blur-3xl" />
         <div className="relative">
           <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-indigo-500 text-xl font-black text-white">C</span>
+            <BrandMark className="h-11 w-11" />
             <div>
               <p className="text-lg font-semibold text-white">Clarity</p>
               <p className="text-xs text-slate-400">AI-powered CRM</p>
@@ -124,22 +126,22 @@ export default function LoginPage() {
           </p>
           <ul className="mt-10 grid max-w-lg gap-4 text-sm text-slate-300 sm:grid-cols-2">
             <li className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <span className="text-lg text-indigo-300">◎</span>
+              <Icon name="target" className="h-5 w-5 text-indigo-300" />
               <p className="mt-2 font-medium text-white">Your day, ranked</p>
               <p className="mt-1 text-xs text-slate-400">Overdue follow-ups and risky deals surface first.</p>
             </li>
             <li className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <span className="text-lg text-indigo-300">✦</span>
+              <Icon name="ai" className="h-5 w-5 text-indigo-300" />
               <p className="mt-2 font-medium text-white">Helpful suggestions</p>
               <p className="mt-1 text-xs text-slate-400">Next actions, deal risks, and call summaries from simple rules.</p>
             </li>
             <li className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <span className="text-lg text-indigo-300">◈</span>
+              <Icon name="reports" className="h-5 w-5 text-indigo-300" />
               <p className="mt-2 font-medium text-white">One customer timeline</p>
               <p className="mt-1 text-xs text-slate-400">Calls, notes, tasks, files, and deals stay together.</p>
             </li>
             <li className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <span className="text-lg text-indigo-300">⚿</span>
+              <Icon name="admin" className="h-5 w-5 text-indigo-300" />
               <p className="mt-2 font-medium text-white">Private by default</p>
               <p className="mt-1 text-xs text-slate-400">Private notes stay author-only. Access is logged.</p>
             </li>
@@ -152,7 +154,7 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 lg:hidden">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
+              <BrandMark className="h-10 w-10" />
               <div>
                 <p className="font-semibold text-slate-900">Clarity</p>
                 <p className="text-xs text-slate-500">AI-powered CRM</p>

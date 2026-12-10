@@ -158,9 +158,9 @@ Results must not be read as a capacity certification.
 
 ## 9. Evidence
 
-- `docs/qa_results.json` — per-check `duration_ms` and HTTP status.
-- `docs/qa_results_summary.json` — category/module totals (Performance: 10 PASS).
-- `docs/qa_run_log.txt` — raw run output.
-- `backend/scripts/qa_full_suite.py` — timing harness.
-- `backend/scripts/qa_perf_stats.py` — median/p95/slowest computation.
+- `FEATURE_TEST_RESULTS.xlsx` — Performance sheet (10 PASS) and category/module totals.
+- `PERFORMANCE_REPORT.md` (this report) — median, p95, and slowest-endpoint tables.
+- `docs/crm-test-report.md` — dated functional run.
 - Browser Navigation Timing captured during the UI pass (9 routes).
+
+> Raw QA JSON/log outputs and the timing scripts were removed after the audit; the measurements above are the retained record.

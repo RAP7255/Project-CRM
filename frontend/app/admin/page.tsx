@@ -48,6 +48,10 @@ type Invite = {
   revoked_at: string | null;
   created_at: string;
   invite_url?: string;
+  email_sent_at?: string | null;
+  email_last_error?: string | null;
+  email_sent?: boolean;
+  email_detail?: string | null;
 };
 type Audit = { id: number; actor_id: number | null; actor_name: string | null; actor_employee_id: string | null; action: string; entity_type: string; entity_id: number | null; details: Record<string, unknown> | null; changes: Record<string, unknown> | null; request_id: string | null; ip_address: string | null; success: boolean; created_at: string };
 type Security = { active_users: number; deactivated_users: number; pending_invites: number; active_sessions: number; failed_logins_7d: number; successful_logins_7d: number; failed_logins_24h: number; locked_accounts: number; stale_accounts: number; sessions_expiring_24h: number; recent_events: Audit[] };
@@ -109,6 +113,7 @@ export default function AdminPage() {
   const [userModal, setUserModal] = useState<{ kind: "create" } | { kind: "edit"; user: AdminUser } | { kind: "sessions"; user: AdminUser } | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [inviteLink, setInviteLink] = useState("");
+  const [inviteDelivery, setInviteDelivery] = useState<{ sent: boolean; detail: string } | null>(null);
   const [auditAction, setAuditAction] = useState("");
   const [auditEntity, setAuditEntity] = useState("");
   const [auditRequest, setAuditRequest] = useState("");
@@ -253,7 +258,7 @@ export default function AdminPage() {
       await apiFetch<AdminUser>("/admin/users", { method: "POST", body: JSON.stringify(payload) });
       setUserModal(null);
       await loadDirectory();
-      setMessage(`Created ${payload.full_name}.`);
+      setMessage(`Created ${payload.full_name}. A welcome email was sent if mail delivery is configured.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create the user.");
     }
@@ -356,6 +361,7 @@ export default function AdminPage() {
     const formElement = event.currentTarget;
     setError("");
     setInviteLink("");
+    setInviteDelivery(null);
     const form = new FormData(formElement);
     const values = Object.fromEntries(
       ["email", "full_name", "role", "team_id", "manager_id", "territory_id"]
@@ -375,9 +381,14 @@ export default function AdminPage() {
     try {
       const invite = await apiFetch<Invite>("/admin/invites", { method: "POST", body: JSON.stringify(payload) });
       setInviteLink(invite.invite_url ?? "");
+      setInviteDelivery({ sent: Boolean(invite.email_sent), detail: invite.email_detail ?? "" });
       formElement.reset();
       await loadDirectory();
-      setMessage(`Invitation created for ${invite.email}. Share the one-time link securely.`);
+      setMessage(
+        invite.email_sent
+          ? `Invitation created for ${invite.email} and emailed. A backup one-time link is shown below.`
+          : `Invitation created for ${invite.email}, but the email could not be sent. Share the one-time link below securely.`,
+      );
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not create the invitation.");
     }
@@ -715,7 +726,7 @@ export default function AdminPage() {
         <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
           <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm">
             <h2 className="font-semibold">Invite a teammate</h2>
-            <p className="mt-1 text-sm text-slate-500">The invite link is shown once. Share it over a secure channel.</p>
+            <p className="mt-1 text-sm text-slate-500">The invitation is emailed automatically. A one-time link is also shown once as a backup.</p>
             <form onSubmit={createInvite} className="mt-4 space-y-3">
               <label className="field-label">Full name
                 <input name="full_name" className="input" placeholder="Full name, e.g. Ada Lovelace" required />
@@ -751,8 +762,10 @@ export default function AdminPage() {
               <button className="primary-button w-full">Create invitation</button>
             </form>
             {inviteLink && (
-              <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
-                <p className="font-semibold">One-time invite link</p>
+              <div className={`mt-4 rounded-xl border p-3 text-xs ${inviteDelivery?.sent ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>
+                <p className="font-semibold">{inviteDelivery?.sent ? "Invitation emailed" : "Email not sent — share this link"}</p>
+                {inviteDelivery?.detail && <p className="mt-1">{inviteDelivery.detail}</p>}
+                <p className="mt-2 font-semibold">One-time invite link</p>
                 <p className="mt-1 break-all">{inviteLink}</p>
                 <button onClick={() => void navigator.clipboard.writeText(inviteLink)} className="mt-2 font-semibold underline">Copy link</button>
               </div>
@@ -766,22 +779,26 @@ export default function AdminPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
-                  <tr><th className="px-5 py-3">Invitee</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Expires</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr>
+                  <tr><th className="px-5 py-3">Invitee</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Expires</th><th className="px-5 py-3">Email</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Actions</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {invites.map((invite) => {
                     const status = invite.accepted_at ? "Accepted" : invite.revoked_at ? "Revoked" : new Date(invite.expires_at) < new Date() ? "Expired" : "Pending";
+                    const emailStatus = invite.email_sent_at ? "Sent" : invite.email_last_error ? "Failed" : "Not sent";
                     return (
                       <tr key={invite.id}>
                         <td className="px-5 py-3"><span className="block font-medium">{invite.full_name}</span><span className="block text-xs text-slate-500">{invite.email}</span></td>
                         <td className="px-5 py-3 text-slate-600">{ROLES.find((role) => role.value === invite.role)?.label ?? invite.role}</td>
                         <td className="px-5 py-3 text-slate-500">{formatDate(invite.expires_at, true)}</td>
+                        <td className="px-5 py-3">
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${emailStatus === "Sent" ? "bg-emerald-50 text-emerald-700" : emailStatus === "Failed" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-500"}`} title={invite.email_last_error ?? undefined}>{emailStatus}</span>
+                        </td>
                         <td className="px-5 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${status === "Pending" ? "bg-amber-50 text-amber-700" : status === "Accepted" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{status}</span></td>
                         <td className="px-5 py-3">{status === "Pending" && <button onClick={() => void revokeInvite(invite)} className="text-xs font-medium text-rose-600">Revoke</button>}</td>
                       </tr>
                     );
                   })}
-                  {invites.length === 0 && <tr><td colSpan={5} className="px-5 py-10 text-center text-slate-500">No invitations yet.</td></tr>}
+                  {invites.length === 0 && <tr><td colSpan={6} className="px-5 py-10 text-center text-slate-500">No invitations yet.</td></tr>}
                 </tbody>
               </table>
             </div>

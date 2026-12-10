@@ -49,6 +49,7 @@ from app.schemas.admin import (
     UserSessionResponse,
 )
 from app.services.employee_ids import ensure_employee_id, generate_employee_id, validate_employee_id
+from app.services.mailer import send_invite_email, send_welcome_email
 from app.services.notifications import notify_assignment
 
 router = APIRouter(prefix="/admin")
@@ -179,6 +180,18 @@ def create_user(
     )
     db.commit()
     db.refresh(user)
+    welcome = send_welcome_email(db, user, actor)
+    record_audit(
+        db,
+        action="user.welcome_email",
+        entity_type="user",
+        entity_id=user.id,
+        actor=actor,
+        details={"email": user.email, "delivered": welcome.delivered, "detail": welcome.detail},
+        ip_address=client_ip(request),
+        success=welcome.delivered,
+    )
+    db.commit()
     return user
 
 
@@ -569,10 +582,30 @@ def create_invite(
     db.commit()
     db.refresh(invite)
     invite_url = f"{settings.frontend_url}/accept-invite?token={raw_token}"
+    delivery = send_invite_email(db, invite, invite_url, actor)
+    if delivery.delivered:
+        invite.email_sent_at = datetime.utcnow()
+        invite.email_last_error = None
+    else:
+        invite.email_last_error = delivery.detail[:255]
+    record_audit(
+        db,
+        action="invite.email_delivery",
+        entity_type="invite",
+        entity_id=invite.id,
+        actor=actor,
+        details={"email": email, "delivered": delivery.delivered, "detail": delivery.detail},
+        ip_address=client_ip(request),
+        success=delivery.delivered,
+    )
+    db.commit()
+    db.refresh(invite)
     return InviteCreatedResponse(
         **InviteResponse.model_validate(invite).model_dump(),
         token=raw_token,
         invite_url=invite_url,
+        email_sent=delivery.delivered,
+        email_detail=delivery.detail,
     )
 
 

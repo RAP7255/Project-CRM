@@ -146,6 +146,12 @@ npm run dev
 
 Open `http://localhost:3000`. You are redirected to the dedicated `/login` page; there is no public sign-up. Accounts are created by the Superadmin through the admin console or a one-time invitation link. For local development, the frontend stores the session token in local storage.
 
+### 6. Configure email delivery (optional)
+
+Invitations and account emails are sent through the signed-in Superadmin's mailbox. Each user can add their own SMTP account under **Settings → Email**. Passwords are encrypted at rest and never returned by the API.
+
+To use one shared relay instead, set the `SMTP_*` values in `backend/.env` (see `backend/.env.example`). If neither is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely.
+
 ## Frontend routes
 
 | Route | Purpose |
@@ -158,13 +164,20 @@ Open `http://localhost:3000`. You are redirected to the dedicated `/login` page;
 | `/cockpit` | Manager view of forecast, team workload, hygiene, and coaching |
 | `/today` | Role-scoped work queue with next actions and deal risks |
 | `/my-performance` | Sales Agent personal performance, momentum, and focus list |
-| `/profile` | Self-service name, phone, job title, password, and active sessions |
 | `/contacts` | Contacts and company records |
 | `/pipeline` | Opportunity Kanban board and deal creation |
 | `/activities` | Tasks, notes, calls, meetings, and follow-ups |
+| `/chat` | Encrypted internal direct and group conversations |
+| `/reports` | Generate, review, and export role-scoped sales reports |
 | `/ai-assist` | Lead scoring, email drafts, and conversation summaries |
 | `/call-notes` | Summarize a call and create linked follow-up tasks |
+| `/settings` | Profile, security, sessions, mail account, and appearance settings |
+| `/notification-settings` | Event and channel notification preferences |
+| `/profile` | Redirects to profile and session controls in Settings |
+| `/info` | Product guide and frequently asked questions |
 | `/admin` | Superadmin console: accounts, monitoring, health, sessions, and audit logs |
+
+The leads list is currently at `/`; `/leads` is not a supported alias yet. See [page coverage, open gaps, and free deployment setup](docs/coverage-and-free-deployment.md) before a pilot deployment.
 
 ## API modules
 

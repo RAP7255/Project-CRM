@@ -19,6 +19,7 @@ import {
   unwrapConversationKey,
   wrapConversationKey,
 } from "@/lib/chat-crypto";
+import Icon from "@/components/ui/icons";
 
 type Profile = { id: number; full_name: string; employee_id: string | null; role: string; role_label?: string | null };
 type DecryptedMessage = EncryptedMessage & { text: string; failed?: boolean };
@@ -524,10 +525,10 @@ export default function ChatPage() {
         <button
           type="button"
           onClick={() => setMobileListOpen(true)}
-          className="soft-button absolute left-3 top-3 z-30 md:hidden"
+          className="soft-button absolute left-3 top-3 z-30 inline-flex items-center gap-1.5 md:hidden"
           aria-label="Open conversations"
         >
-          ☰ Chats
+          <Icon name="menu" className="h-4 w-4" /> Chats
         </button>
         <aside className={`${mobileListOpen ? "absolute inset-0 z-40 flex bg-surface" : "hidden"} flex-col border-r border-slate-200 md:static md:z-auto md:flex`}>
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
@@ -535,10 +536,10 @@ export default function ChatPage() {
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setMobileListOpen(false)}
-                className="grid h-7 w-7 place-items-center rounded-lg text-lg leading-none text-slate-500 hover:bg-slate-100 md:hidden"
+                className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 md:hidden"
                 aria-label="Close conversations"
               >
-                ×
+                <Icon name="close" />
               </button>
               <button
                 onClick={() => setShowNew((open) => !open)}

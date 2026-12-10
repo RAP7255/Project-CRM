@@ -264,14 +264,14 @@ Add `max-h-[calc(100dvh-2rem)] overflow-y-auto` to the panel as a second safety 
 3. **D-04**, **D-05**, **D-09** as UI polish.
 4. **D-06**, **D-08** opportunistically.
 
-After fixes, rerun: `backend/scripts/qa_full_suite.py`, `qa_db_verify.py`, and the UI checks in `docs/qa_ui_checks.json` (or the `UI UX Checks` sheet).
+After fixes, rerun the backend suite (`cd backend; .\venv\Scripts\python.exe -m pytest -q`) and repeat the browser checks described in this report. The one-off QA harness scripts were removed after the audit.
 
 ---
 
 ## 5. Evidence
 
 - `FEATURE_TEST_RESULTS.xlsx` → **Defects** and **UI UX Checks** sheets.
-- `docs/qa_defects.json` / `docs/qa_ui_checks.json`.
+- `FEATURE_TEST_RESULTS.xlsx` (defects and UI UX Checks sheets).
 - Browser screenshots captured during the session under  
   `C:\Users\Rajvardhan Pilankar\.cache\opencode\browser-exports\...` (transient session artefacts).
 - Network captures: PATCH `/opportunities/10 → 200`, POST `/reports/generate → 201`, DELETE `/reports/14 → 204`, PUT `/notifications/preferences → 200`, POST `/notifications/read-all → 200`, PATCH `/leads/10 → 200` (×2), PATCH `/contacts/3 → 200`, GET `/notifications → 403` for Superadmin.

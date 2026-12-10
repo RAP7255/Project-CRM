@@ -188,18 +188,16 @@ Full numbers, thresholds and caveats are in `PERFORMANCE_REPORT.md`.
 | Artefact | Purpose |
 | --- | --- |
 | `FEATURE_TEST_RESULTS.xlsx` | Full PASS/FAIL/BLOCKED/NOT TESTED matrix + defects |
-| `docs/qa_results.json` / `docs/qa_results_summary.json` | 160 API/security/business/performance checks |
-| `docs/qa_db_verification.json` | 17 database integrity/identity checks |
-| `docs/qa_ui_checks.json` / `docs/qa_defects.json` | Browser checks and defect records |
-| `docs/qa_seed_summary.json` | Seeded users, teams, managers, phones |
-| `docs/qa_run_log.txt` | API run log |
+| `QA_EXECUTIVE_SUMMARY.md` | Audit scope, results, and caveats |
+| `SECURITY_AUDIT.md` | Security findings and remediation evidence |
+| `BUG_REPORT.md` | Defect log and fix status |
+| `PERFORMANCE_REPORT.md` | Latency and index measurements |
+| `MISSING_FEATURES.md` | Gap analysis and recommendations |
+| `docs/crm-test-report.md` | Phase-by-phase functional test report |
+| `docs/test-report-2026-11-28.md` | Dated test report |
 | `backups/ai-crm_pre_reset_20261204_204322.dump` | Pre-reset database backup |
-| `backend/scripts/qa_reset_and_seed.py` | Dev-only reset and seed |
-| `backend/scripts/qa_verify_logins.py` | 13/13 credential verification |
-| `backend/scripts/qa_full_suite.py` | 160-check harness |
-| `backend/scripts/qa_db_verify.py` | DB verifier |
-| `backend/scripts/qa_crosscheck.py` | Dashboard/cockpit DB reconciliation |
-| `backend/scripts/qa_report_crosscheck.py` | Report metric reconciliation |
+
+> The one-off QA harness scripts and raw JSON/log outputs were removed after the audit. The retained reports and spreadsheets above are the authoritative record of the results.
 
 ---
 

@@ -15,6 +15,7 @@ from app.models.contact import Contact
 from app.models.employee_id import EmployeeIdSequence
 from app.models.invite import UserInvite
 from app.models.lead import Lead
+from app.models.mail_account import UserMailAccount
 from app.models.notification import Notification
 from app.models.opportunity import Opportunity
 from app.models.report import Report
@@ -46,6 +47,7 @@ __all__ = [
     "User",
     "UserChatKey",
     "UserInvite",
+    "UserMailAccount",
     "UserSession",
     "UserTeam",
 ]

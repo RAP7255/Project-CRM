@@ -72,7 +72,7 @@ The API already returned 403 for every customer endpoint. A client-side guard wa
 
 - The portal-to-client email feature (compose page, lead-detail shortcut, SMTP sender, delivery history, `/mail` API) was removed at the product owner's request.
 - Migration `0014_remove_email` drops the `email_messages` table; the earlier `0011_email_messages` migration remains in history for databases that already applied it.
-- Contact and lead email addresses remain normal CRM fields. AI Assist can still draft email text, but nothing sends mail from the application.
+- Contact and lead email addresses remain normal CRM fields. AI Assist can still draft email text. The removed client-email feature is not coming back; account email for invitations, welcome messages, and mailbox tests is handled separately (see *Account email delivery*).
 
 ## Wave 5 — Today view and explainable AI insights ✅
 
@@ -224,16 +224,24 @@ Planned: refresh-token rotation, password reset, rate limiting, security headers
 ## Phase G — Production hardening (December 2026)
 
 - **Theme:** Emerald three-colour system (emerald brand, ink neutrals, mist surfaces) with a light/dark toggle, no-flash theme bootstrap, and CSS-variable remapping so existing utilities switch automatically.
-- **Feedback UX:** Custom toast, confirm, and prompt provider with focus trap, Escape handling, ole="dialog"/ria-modal, and typed validation. All browser lert/confirm/prompt calls replaced.
-- **Error pages:** App Router 
-ot-found, error, and global-error pages with recovery actions and error references.
+- **Feedback UX:** Custom toast, confirm, and prompt provider with focus trap, Escape handling, role="dialog"/aria-modal, and typed validation. All browser alert/confirm/prompt calls replaced.
+- **Error pages:** App Router not-found, error, and global-error pages with recovery actions and error references.
 - **Sessions:** Refresh tokens are issued at login, hashed at rest, rotated on every /auth/refresh, and bound to revocable device sessions. Access tokens carry the session id, so revocation is immediate. The frontend refreshes once on a 401 with a single-flight request and falls back to sign-in.
 - **Dual-device:** Each PC gets an independent session; the profile screen lists devices for every role and can revoke one device or all others.
 - **RBAC/access:** Verified unauthenticated API calls are rejected, Superadmin cannot read customer data, and managers/agents remain owner-scoped.
 - **Rate limiting:** Sliding-window limiter per IP with separate credential and general API buckets, X-RateLimit-* headers, and Retry-After on 429.
-- **Security headers:** CSP, X-Frame-Options, 
-osniff, referrer/permissions policy, COOP/CORP, and production HSTS. Auth responses are 
-o-store.
+- **Security headers:** CSP, X-Frame-Options, nosniff, referrer/permissions policy, COOP/CORP, and production HSTS. Auth responses are no-store.
 - **Passwords:** Shared policy enforces stronger production passwords while keeping local fixtures usable.
-- **Database:** Explicit PostgreSQL pool sizing/LIFO reuse, guaranteed rollback on request failure, and migration  017_performance_indexes for owner/status/stage/timeline query paths.
-- **Verification:** ackend/scripts/qa_hardening_verify.py (27/27), ackend/scripts/qa_concurrency_verify.py (10/10), ackend/tests/test_rate_limit_and_headers.py, plus the existing suite (53 tests).
+- **Database:** Explicit PostgreSQL pool sizing/LIFO reuse, guaranteed rollback on request failure, and migration 0017_performance_indexes for owner/status/stage/timeline query paths.
+- **Verification:** 27/27 live hardening checks, 10/10 concurrency and rollback checks, backend/tests/test_rate_limit_and_headers.py, plus the existing suite (53 tests). Results are recorded in the retained QA reports.
+
+## Account email delivery (December 2026) ✅
+
+- **Per-user mailbox:** Every role, including the Superadmin, can configure an SMTP account under **Settings → Email** (`user_mail_accounts`, migration `0018_mail_accounts`). The API exposes `GET/PUT/DELETE /auth/mail-account` and `POST /auth/mail-account/test`.
+- **Encrypted secrets:** SMTP passwords are encrypted with Fernet using a key derived from `SECRET_KEY`, never returned by the API, and re-entered if the application secret rotates.
+- **Fallback relay:** If the sender has no mailbox, the workspace `SMTP_*` configuration is used. If neither exists, sending fails with a helpful message and the caller keeps working.
+- **Invitations:** Creating an invitation emails the one-time activation link to the invitee. Delivery status (`email_sent_at` / `email_last_error`) is shown in the admin invitations table; the link is still shown once as a secure fallback. Failures never block invitation creation.
+- **Welcome mail:** Directly created accounts receive a welcome email with the sign-in URL and a reminder that the password was provided by the Superadmin.
+- **Guarded acceptance:** `POST /auth/invite/validate` checks the token before `/accept-invite` renders the setup form. Missing, expired, revoked, used, or already-registered tokens show an informational state instead.
+- **Docs/config:** `backend/.env.example` documents the SMTP relay, and `backend/requirements-crm.txt` pins `cryptography`.
+- **Verification:** 62 backend tests (including fake-SMTP delivery, fallback, encryption, mail-account CRUD, and invite acceptance), frontend lint and production build, and a dark-mode browser smoke test of the no-token invite page, Settings → Email save/remove, and the admin invitation email-status flow.

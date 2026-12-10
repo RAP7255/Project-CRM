@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import ThemeToggle from "@/components/theme-toggle";
+import BrandMark from "@/components/brand-mark";
+import Icon, { type IconName } from "@/components/ui/icons";
 import { useFeedback } from "@/components/ui/feedback";
 import {
   AUTH_EVENT,
@@ -44,28 +46,27 @@ type SearchHit = {
   link: string;
 };
 
-type NavItem = { href: string; label: string; glyph: string; roles?: string[] };
+type NavItem = { href: string; label: string; icon: IconName; roles?: string[] };
 
 const SALES_ROLES = ["admin", "sales_manager", "sales_admin", "sales_representative"];
 const MANAGER_ROLES = ["admin", "sales_manager", "sales_admin"];
 
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", glyph: "▦" },
-  { href: "/cockpit", label: "Team cockpit", glyph: "▥", roles: MANAGER_ROLES },
-  { href: "/today", label: "Today", glyph: "☀", roles: SALES_ROLES },
-  { href: "/my-performance", label: "My performance", glyph: "◔", roles: SALES_ROLES },
-  { href: "/", label: "Leads", glyph: "◉", roles: SALES_ROLES },
-  { href: "/contacts", label: "Contacts", glyph: "○", roles: SALES_ROLES },
-  { href: "/pipeline", label: "Pipeline", glyph: "◇", roles: SALES_ROLES },
-  { href: "/activities", label: "Activities", glyph: "✓", roles: SALES_ROLES },
-  { href: "/chat", label: "Internal chat", glyph: "💬", roles: SALES_ROLES },
-  { href: "/reports", label: "Reports", glyph: "▤", roles: SALES_ROLES },
-  { href: "/info", label: "Info & FAQ", glyph: "?" },
-  { href: "/ai-assist", label: "AI Assist", glyph: "✦", roles: SALES_ROLES },
-  { href: "/call-notes", label: "Call notes", glyph: "✎", roles: SALES_ROLES },
-  { href: "/notification-settings", label: "Notifications", glyph: "🔔", roles: SALES_ROLES },
-  { href: "/profile", label: "My profile", glyph: "☺" },
-  { href: "/admin", label: "Admin console", glyph: "⚙", roles: ["it_admin"] },
+  { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+  { href: "/cockpit", label: "Team cockpit", icon: "team", roles: MANAGER_ROLES },
+  { href: "/today", label: "Today", icon: "today", roles: SALES_ROLES },
+  { href: "/my-performance", label: "My performance", icon: "performance", roles: SALES_ROLES },
+  { href: "/", label: "Leads", icon: "leads", roles: SALES_ROLES },
+  { href: "/contacts", label: "Contacts", icon: "contacts", roles: SALES_ROLES },
+  { href: "/pipeline", label: "Pipeline", icon: "pipeline", roles: SALES_ROLES },
+  { href: "/activities", label: "Activities", icon: "activities", roles: SALES_ROLES },
+  { href: "/chat", label: "Internal chat", icon: "chat", roles: SALES_ROLES },
+  { href: "/reports", label: "Reports", icon: "reports", roles: SALES_ROLES },
+  { href: "/info", label: "Info & FAQ", icon: "info" },
+  { href: "/ai-assist", label: "AI Assist", icon: "ai", roles: SALES_ROLES },
+  { href: "/call-notes", label: "Call notes", icon: "call-notes", roles: SALES_ROLES },
+  { href: "/settings", label: "Settings", icon: "settings" },
+  { href: "/admin", label: "Admin console", icon: "admin", roles: ["it_admin"] },
 ];
 
 function greeting(name: string): string {
@@ -302,7 +303,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="grid min-h-screen place-items-center bg-app">
         <div className="text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-indigo-600 text-lg font-black text-white">C</span>
+          <BrandMark className="mx-auto h-12 w-12" />
           <p className="mt-3 text-sm text-slate-500">Taking you to sign in…</p>
         </div>
       </div>
@@ -321,7 +322,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <div className="mx-auto flex min-h-screen max-w-[1700px]">
         <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-surface px-5 py-7 lg:flex">
           <Link href="/dashboard" className="mb-10 flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
+            <BrandMark className="h-9 w-9" />
             <span>
               <span className="block font-semibold">Clarity</span>
               <span className="block text-xs text-slate-400">AI-powered CRM</span>
@@ -336,7 +337,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   className={`flex items-center gap-3 rounded-xl px-3 py-2.5 transition ${active ? "bg-indigo-50 text-indigo-700" : "text-slate-500 hover:bg-slate-50"}`}
                 >
-                  <span aria-hidden className="text-base">{item.glyph}</span>
+                  <Icon name={item.icon} className="h-4 w-4 shrink-0" />
                   {item.label}
                 </Link>
               );
@@ -350,7 +351,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="min-w-0 flex-1">
           <header className="sticky top-0 z-30 border-b border-slate-200 bg-surface/95 backdrop-blur">
             <div className="flex flex-wrap items-center gap-3 px-4 py-3 md:px-6">
-              <button onClick={() => setMobileOpen(true)} className="soft-button lg:hidden" aria-label="Open navigation">☰</button>
+              <button onClick={() => setMobileOpen(true)} className="soft-button lg:hidden" aria-label="Open navigation"><Icon name="menu" /></button>
               <form onSubmit={submitSearch} className="relative min-w-0 flex-1" role="search">
                 <input
                   value={query}
@@ -389,7 +390,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                     aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
                     aria-expanded={panelOpen}
                   >
-                    🔔
+                    <Icon name="bell" className="h-4 w-4" />
                     {unread > 0 && (
                       <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
                         {unread > 9 ? "9+" : unread}
@@ -419,7 +420,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                           </button>
                         ))}
                       </div>
-                      <Link href="/notification-settings" onClick={() => setPanelOpen(false)} className="block border-t border-slate-100 px-4 py-3 text-center text-xs font-medium text-indigo-600 hover:bg-slate-50">
+                      <Link href="/settings?tab=notifications" onClick={() => setPanelOpen(false)} className="block border-t border-slate-100 px-4 py-3 text-center text-xs font-medium text-indigo-600 hover:bg-slate-50">
                         Notification settings
                       </Link>
                     </div>
@@ -450,8 +451,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                           <p className="mt-1 truncate text-xs text-slate-500">{user.email}</p>
                           <p className="mt-1 text-xs text-indigo-600">{user.role_label ?? user.role}</p>
                           <div className="mt-4 space-y-1 border-t border-slate-100 pt-3">
-                            <Link href="/profile" onClick={() => setAccountOpen(false)} className="block rounded-lg px-2 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
-                              My profile & security
+                            <Link href="/settings" onClick={() => setAccountOpen(false)} className="block rounded-lg px-2 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
+                              Settings & security
                             </Link>
                             {user.role !== "it_admin" && (
                               <Link href="/my-performance" onClick={() => setAccountOpen(false)} className="block rounded-lg px-2 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
@@ -495,15 +496,15 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <aside className="relative flex h-full w-72 flex-col bg-surface px-5 py-6 shadow-2xl">
             <div className="mb-8 flex items-center justify-between">
               <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-3">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-indigo-600 font-black text-white">C</span>
+                <BrandMark className="h-9 w-9" />
                 <span className="font-semibold">Clarity</span>
               </Link>
-              <button onClick={() => setMobileOpen(false)} className="text-xl text-slate-400" aria-label="Close navigation">×</button>
+              <button onClick={() => setMobileOpen(false)} className="text-slate-400" aria-label="Close navigation"><Icon name="close" /></button>
             </div>
             <nav aria-label="Mobile" className="space-y-1.5 text-sm font-medium">
               {nav.map((item) => (
                 <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-slate-600 hover:bg-slate-50">
-                  <span aria-hidden>{item.glyph}</span>{item.label}
+                  <Icon name={item.icon} className="h-4 w-4 shrink-0" />{item.label}
                 </Link>
               ))}
             </nav>

@@ -20,4 +20,6 @@ class UserInvite(Base):
     accepted_at = Column(DateTime, nullable=True)
     revoked_at = Column(DateTime, nullable=True)
     invited_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    email_sent_at = Column(DateTime, nullable=True)
+    email_last_error = Column(String(255), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

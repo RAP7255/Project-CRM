@@ -54,6 +54,21 @@ class Settings:
     enable_scheduler: bool = os.getenv(
         "ENABLE_SCHEDULER", "false" if os.getenv("ENVIRONMENT", "development") == "testing" else "true"
     ).lower() == "true"
+    # Outgoing email. Leave SMTP_HOST empty to run without delivery; invitations
+    # still work and the one-time link is shown in the admin console.
+    smtp_host: str = os.getenv("SMTP_HOST", "")
+    smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
+    smtp_username: str = os.getenv("SMTP_USERNAME", "")
+    smtp_password: str = os.getenv("SMTP_PASSWORD", "")
+    smtp_from_email: str = os.getenv("SMTP_FROM_EMAIL", "")
+    smtp_from_name: str = os.getenv("SMTP_FROM_NAME", "Clarity CRM")
+    smtp_use_tls: bool = _bool("SMTP_USE_TLS", True)
+    smtp_use_ssl: bool = _bool("SMTP_USE_SSL", False)
+    smtp_timeout_seconds: int = int(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host.strip() and self.smtp_from_email.strip())
 
     @property
     def is_production(self) -> bool:

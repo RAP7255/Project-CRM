@@ -2,6 +2,8 @@
 
 import { useCallback, useLayoutEffect, useSyncExternalStore } from "react";
 
+import Icon from "@/components/ui/icons";
+
 export type Theme = "light" | "dark";
 
 export const THEME_EVENT = "clarity-theme-changed";
@@ -59,7 +61,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       aria-label={label}
       title={label}
     >
-      <span aria-hidden className="text-base leading-none">{theme === "dark" ? "☀" : "☾"}</span>
+      <Icon name={theme === "dark" ? "sun" : "moon"} className="h-4 w-4" />
       <span className="hidden text-xs sm:inline">{theme === "dark" ? "Light" : "Dark"}</span>
     </button>
   );

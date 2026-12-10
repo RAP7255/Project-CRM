@@ -223,7 +223,7 @@ Also add `Cache-Control: no-store` on authenticated responses.
 | Remaining authorization and privacy checks | 4 | PASS |
 | **Total** | **42** | **42 PASS** |
 
-Full check-level evidence: `docs/qa_results.json` (filter `category = Security`) and `FEATURE_TEST_RESULTS.xlsx` → **API Checks**.
+Full check-level evidence: `FEATURE_TEST_RESULTS.xlsx` → **API Checks** (filter `category = Security`) and the retained reports at the repository root.
 
 ---
 
@@ -248,10 +248,9 @@ Full check-level evidence: `docs/qa_results.json` (filter `category = Security`)
 
 ## 6. Evidence
 
-- `docs/qa_results.json` — 42 security-category checks, all PASS.
-- `docs/qa_db_verification.json` — hashes, orphans, chat ciphertext, schema head.
-- `docs/qa_seed_summary.json` — identity/team/manager baseline.
+- `SECURITY_AUDIT.md` (this report) — 42 security-category checks, all PASS.
+- `FEATURE_TEST_RESULTS.xlsx` — Security and database/schema sheets.
 - `backend/app/core/access.py`, `dependencies.py`, `security.py`, `audit.py`, `audit_middleware.py`.
 - `backend/app/api/*` routers and `backend/app/main.py` (`business_only` dependencies, CORS).
-- `backend/scripts/qa_audit_privacy_check.py` — secret/private-text search in `audit_logs`.
-- `backend/scripts/qa_hash_check.py` — password hash format verification.
+
+> Raw QA JSON outputs and the one-off hash/privacy probe scripts were removed after the audit; the findings above are the retained record.

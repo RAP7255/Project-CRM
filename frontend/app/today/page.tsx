@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { apiFetch, formatDate } from "@/lib/api";
+import Icon, { type IconName } from "@/components/ui/icons";
 
 type TodayCounts = { overdue: number; due_soon: number; at_risk_deals: number; leads_need_attention: number };
 type TodayItem = {
@@ -29,11 +30,11 @@ const PRIORITY: Record<string, string> = {
   low: "bg-slate-50 text-slate-600 border-slate-100",
 };
 
-const ICON: Record<string, string> = {
-  overdue_follow_up: "⏰",
-  due_soon: "◷",
-  lead_follow_up: "◎",
-  deal_risk: "⚠",
+const ICON: Record<string, IconName> = {
+  overdue_follow_up: "clock",
+  due_soon: "calendar",
+  lead_follow_up: "target",
+  deal_risk: "alert",
 };
 
 function greeting(): string {
@@ -158,7 +159,7 @@ function Metric({ label, value, hint, tone }: { label: string; value: number; hi
 function Row({ item }: { item: TodayItem }) {
   return (
     <Link href={item.link} className="flex gap-3 p-4 transition hover:bg-slate-50">
-      <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-base">{ICON[item.kind] ?? "•"}</span>
+      <span aria-hidden className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600"><Icon name={ICON[item.kind] ?? "target"} className="h-4 w-4" /></span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-slate-900">{item.title}</span>

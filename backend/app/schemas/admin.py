@@ -148,6 +148,8 @@ class InviteResponse(BaseModel):
     expires_at: datetime
     accepted_at: datetime | None
     revoked_at: datetime | None
+    email_sent_at: datetime | None = None
+    email_last_error: str | None = None
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -156,6 +158,8 @@ class InviteResponse(BaseModel):
 class InviteCreatedResponse(InviteResponse):
     token: str
     invite_url: str
+    email_sent: bool = False
+    email_detail: str | None = None
 
 
 class InviteAcceptRequest(SanitizedModel):

@@ -18,9 +18,11 @@ from app.core.security import (
     verify_password,
 )
 from app.models.invite import UserInvite
+from app.models.mail_account import UserMailAccount
 from app.models.session import UserSession
 from app.models.user import User, UserRole
 from app.services.employee_ids import ensure_employee_id
+from app.services.mailer import send_email
 from app.schemas.auth import (
     LoginRequest,
     PasswordChangeRequest,
@@ -31,6 +33,14 @@ from app.schemas.auth import (
     UserResponse,
 )
 from app.schemas.admin import InviteAcceptRequest, UserSessionResponse
+from app.schemas.mail import (
+    InviteValidateRequest,
+    InviteValidateResponse,
+    MailAccountResponse,
+    MailAccountUpsert,
+    MailResultResponse,
+)
+from app.core.crypto import encrypt_secret
 
 router = APIRouter(prefix="/auth")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
@@ -99,11 +109,10 @@ def register_user(payload: RegisterRequest, db: Annotated[Session, Depends(get_d
     return token_response(user, session, refresh_token)
 
 
-@router.post("/accept-invite", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(get_db)], request: Request):
+def _resolve_invite(db: Session, raw_token: str) -> UserInvite:
     invite = (
         db.query(UserInvite)
-        .filter(UserInvite.token_hash == hash_token(payload.token))
+        .filter(UserInvite.token_hash == hash_token(raw_token))
         .first()
     )
     if not invite:
@@ -114,6 +123,26 @@ def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(g
         raise HTTPException(status_code=400, detail="Invitation has already been used")
     if invite.expires_at < datetime.utcnow():
         raise HTTPException(status_code=400, detail="Invitation has expired")
+    return invite
+
+
+@router.post("/invite/validate", response_model=InviteValidateResponse)
+def validate_invite(payload: InviteValidateRequest, db: Annotated[Session, Depends(get_db)]):
+    invite = _resolve_invite(db, payload.token)
+    if db.query(User).filter(User.email == invite.email).first():
+        raise HTTPException(status_code=409, detail="Email is already registered")
+    return InviteValidateResponse(
+        email=invite.email,
+        full_name=invite.full_name,
+        role=invite.role,
+        role_label=UserRole.LABELS.get(invite.role, invite.role),
+        expires_at=invite.expires_at,
+    )
+
+
+@router.post("/accept-invite", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(get_db)], request: Request):
+    invite = _resolve_invite(db, payload.token)
     if db.query(User).filter(User.email == invite.email).first():
         raise HTTPException(status_code=409, detail="Email is already registered")
 
@@ -317,6 +346,131 @@ def update_me(
         db.commit()
         db.refresh(current_user)
     return current_user
+
+
+@router.get("/mail-account", response_model=MailAccountResponse | None)
+def get_mail_account(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    account = (
+        db.query(UserMailAccount)
+        .filter(UserMailAccount.user_id == current_user.id)
+        .first()
+    )
+    return MailAccountResponse.from_model(account) if account else None
+
+
+@router.put("/mail-account", response_model=MailAccountResponse)
+def upsert_mail_account(
+    payload: MailAccountUpsert,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    request: Request,
+):
+    account = (
+        db.query(UserMailAccount)
+        .filter(UserMailAccount.user_id == current_user.id)
+        .first()
+    )
+    created = account is None
+    if account is None:
+        account = UserMailAccount(user_id=current_user.id)
+        db.add(account)
+    account.email_address = payload.email_address
+    account.display_name = payload.display_name
+    account.smtp_host = payload.smtp_host
+    account.smtp_port = payload.smtp_port
+    account.smtp_username = payload.smtp_username
+    account.use_tls = payload.use_tls
+    account.use_ssl = payload.use_ssl
+    if payload.smtp_password:
+        account.smtp_password_encrypted = encrypt_secret(payload.smtp_password)
+    account.is_verified = False
+    account.last_verified_at = None
+    record_audit(
+        db,
+        action="mail_account.created" if created else "mail_account.updated",
+        entity_type="user",
+        entity_id=current_user.id,
+        actor=current_user,
+        details={
+            "email_address": account.email_address,
+            "smtp_host": account.smtp_host,
+            "password_changed": bool(payload.smtp_password),
+        },
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    db.refresh(account)
+    return MailAccountResponse.from_model(account)
+
+
+@router.delete("/mail-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_mail_account(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    request: Request,
+):
+    account = (
+        db.query(UserMailAccount)
+        .filter(UserMailAccount.user_id == current_user.id)
+        .first()
+    )
+    if not account:
+        raise HTTPException(status_code=404, detail="No mail account is configured")
+    db.delete(account)
+    record_audit(
+        db,
+        action="mail_account.deleted",
+        entity_type="user",
+        entity_id=current_user.id,
+        actor=current_user,
+        details={"email_address": account.email_address},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+
+
+@router.post("/mail-account/test", response_model=MailResultResponse)
+def test_mail_account(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    request: Request,
+):
+    account = (
+        db.query(UserMailAccount)
+        .filter(UserMailAccount.user_id == current_user.id)
+        .first()
+    )
+    if not account:
+        raise HTTPException(status_code=404, detail="Add and save your mail account before testing it")
+    result = send_email(
+        db,
+        to=account.email_address,
+        subject="Clarity CRM mail account test",
+        text=(
+            f"Hello {current_user.full_name},\n\n"
+            "This is a test message from Clarity CRM. If you received it, "
+            "your mail account is ready to send invitations and notifications.\n"
+        ),
+        sender=current_user,
+    )
+    if result.delivered:
+        account.is_verified = True
+        account.last_verified_at = datetime.utcnow()
+        db.commit()
+    record_audit(
+        db,
+        action="mail_account.tested",
+        entity_type="user",
+        entity_id=current_user.id,
+        actor=current_user,
+        details={"delivered": result.delivered},
+        ip_address=client_ip(request),
+        success=result.delivered,
+    )
+    return MailResultResponse(delivered=result.delivered, detail=result.detail)
 
 
 @router.get("/onboarding")
