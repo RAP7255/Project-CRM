@@ -8,7 +8,10 @@ from app.core.database import Base
 import app.models  # noqa: F401  (registers every model with the metadata)
 
 config = context.config
-config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url")))
+migration_url = os.getenv("DATABASE_URL_UNPOOLED") or os.getenv("DATABASE_URL") or config.get_main_option("sqlalchemy.url")
+# ConfigParser treats percent signs as interpolation markers; Neon URLs can
+# contain percent-encoded credentials, so escape them before setting the option.
+config.set_main_option("sqlalchemy.url", migration_url.replace("%", "%%"))
 if config.config_file_name:
     fileConfig(config.config_file_name)
 

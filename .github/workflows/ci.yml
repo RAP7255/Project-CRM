@@ -63,16 +63,16 @@ jobs:
       - name: Apply database migrations
         working-directory: backend
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
-          test -n "$DATABASE_URL" || { echo "Set the DATABASE_URL_DIRECT repository secret."; exit 1; }
+          test -n "$DATABASE_URL_UNPOOLED" || { echo "Set the DATABASE_URL_UNPOOLED repository secret."; exit 1; }
           alembic upgrade head
 
       - name: Bootstrap the initial Superadmin (manual one-time option)
         if: github.event_name == 'workflow_dispatch' && inputs.bootstrap_admin
         working-directory: backend
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BOOTSTRAP_ADMIN_EMAIL: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
           BOOTSTRAP_ADMIN_PASSWORD: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
           BOOTSTRAP_ADMIN_NAME: ${{ vars.BOOTSTRAP_ADMIN_NAME || 'IT Administrator' }}

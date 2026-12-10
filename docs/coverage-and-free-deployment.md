@@ -43,7 +43,8 @@ Use GitHub Actions for CI/CD, Render Free for the FastAPI container, Neon Free f
 5. Create a Vercel project rooted at `frontend`. Set its production environment variable `NEXT_PUBLIC_API_URL` to `https://<render-service>.onrender.com/api/v1`. Turn off Vercel's Git auto-deploy if GitHub Actions is to be the single production deploy path.
 6. In GitHub repository **Settings → Secrets and variables → Actions**, create these repository secrets:
 
-   - `DATABASE_URL_DIRECT` — Neon direct URL with SSL enabled, used only by the migration step.
+   - `DATABASE_URL` — Neon pooled URL with SSL enabled, used by the one-time Superadmin bootstrap step.
+   - `DATABASE_URL_UNPOOLED` — Neon direct URL with SSL enabled, used only by the migration step.
    - `RENDER_DEPLOY_HOOK` — Render service deploy hook URL.
    - `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` — Vercel CLI credentials/IDs for the target production project.
    - `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` — initial Superadmin credentials, needed only for first setup.
