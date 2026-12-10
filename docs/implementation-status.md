@@ -254,3 +254,14 @@ Planned: refresh-token rotation, password reset, rate limiting, security headers
 - **Management:** The same dialog can replace or delete the saved backup. Audit entries `chat.key_backup_saved` and `chat.key_backup_deleted` never include secret material.
 - **Security boundary:** The passphrase never leaves the browser, so the server cannot decrypt the backup or chat history. There is deliberately no password reset for chat.
 - **Verification:** 68 backend tests (six new backup lifecycle tests), frontend lint and production build, plus a browser round trip on a fresh agent account: save backup → remove the browser secret → reload → restore → chat unlocks. The test backup was deleted afterwards.
+
+## Notification email delivery (December 2026) ✅
+
+- **Gap:** Notification preferences offered an email channel, but nothing ever sent mail; only in-app rows were written.
+- **Queue:** Every alert a user has enabled for email is written to `email_outbox` (migration `0020_email_outbox`) inside the same transaction as the in-app notification. The rendered subject, text, and HTML are stored, so retries cannot drift from the event that created them.
+- **Worker:** A background task polls due rows every 30 seconds (`EMAIL_OUTBOX_INTERVAL_SECONDS`), sends off the event loop, and retries failures after 1, 5, 15, 60, and 180 minutes before marking the row failed. Each row is committed individually, so a crash or restart resumes cleanly and never loses a queued alert.
+- **Channels:** In-app and email preferences are independent. Turning email on does not duplicate the bell entry, and turning in-app off suppresses only the in-app row. Events without an explicit dedupe window get a 60-second per-recipient throttle so a burst cannot send one email per record.
+- **Sender:** The workspace relay is used when configured; otherwise the recipient's own mailbox sends the mail. If neither exists, the row retries with a clear "email delivery is not configured" message and business actions are unaffected.
+- **Content:** Emails carry the alert title, body, a branded Emerald HTML shell, and an absolute deep link built from `FRONTEND_URL`; chat alerts never include message text.
+- **UI:** Settings → Notifications now states whether email alerts will use the user's verified mailbox, an unverified saved mailbox, or need a mailbox/relay. The channel toggles use the Emerald accent.
+- **Verification:** 78 backend tests (ten new outbox tests covering opt-in, email-only mode, duplicate suppression, throttling, successful delivery, backoff, attempt exhaustion, inactive recipients, and future retries), frontend lint and production build, and a live check where a queued alert was attempted by the running worker, failed with the expected configuration message, and was rescheduled.

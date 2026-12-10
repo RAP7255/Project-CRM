@@ -55,7 +55,7 @@ export type SettingsTab = "profile" | "notifications" | "email" | "security";
 
 const CHANNELS: { key: Preference["channel"]; label: string; hint: string }[] = [
   { key: "in_app", label: "In-app", hint: "Bell and notification centre" },
-  { key: "email", label: "Email", hint: "Only when email delivery is configured" },
+  { key: "email", label: "Email", hint: "Sent to your account email; requires a mailbox or relay" },
 ];
 
 const TABS: { key: SettingsTab; label: string }[] = [
@@ -513,6 +513,13 @@ export default function SettingsClient({ initialTab }: { initialTab: SettingsTab
             <div className="border-b border-slate-100 p-5">
               <h2 className="font-semibold">Alerts</h2>
               <p className="mt-1 text-sm text-slate-500">Choose which alerts reach you in the bell and which can be emailed. Alerts stay scoped to your own records and team.</p>
+              <p className="mt-2 text-xs text-slate-400">
+                {mailAccount
+                  ? mailAccount.is_verified
+                    ? `Email alerts are sent from your verified mailbox, ${mailAccount.email_address}.`
+                    : `Email alerts will use your saved mailbox, ${mailAccount.email_address}. Send a test email from the Email tab to verify it.`
+                  : "Email alerts need your own mailbox on the Email tab, or a workspace mail server configured by your Superadmin."}
+              </p>
             </div>
             <div className="divide-y divide-slate-100">
               {events.map((item) => (
@@ -528,7 +535,7 @@ export default function SettingsClient({ initialTab }: { initialTab: SettingsTab
                           type="checkbox"
                           checked={Boolean(item.channels[channel.key])}
                           onChange={() => toggle(item.event, channel.key)}
-                          className="h-4 w-4 accent-indigo-600"
+                          className="h-4 w-4 accent-emerald-600"
                         />
                         <span>
                           <span className="font-medium">{channel.label}</span>

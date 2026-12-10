@@ -152,6 +152,8 @@ Invitations and account emails are sent through the signed-in Superadmin's mailb
 
 To use one shared relay instead, set the `SMTP_*` values in `backend/.env` (see `backend/.env.example`). If neither is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely.
 
+Notification alerts are emailed only for the events a user enables under **Settings → Notifications**. Each email is queued in the `email_outbox` table inside the transaction that creates the in-app alert, then delivered by a background worker with retries and backoff, so a mail outage never fails the business action. Delivery uses the workspace relay when configured and otherwise the recipient's own mailbox. Turn the worker off with `ENABLE_EMAIL_WORKER=false` when an external process handles the queue; tune the poll interval with `EMAIL_OUTBOX_INTERVAL_SECONDS`.
+
 ## Frontend routes
 
 | Route | Purpose |

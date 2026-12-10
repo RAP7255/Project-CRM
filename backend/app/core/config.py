@@ -54,6 +54,10 @@ class Settings:
     enable_scheduler: bool = os.getenv(
         "ENABLE_SCHEDULER", "false" if os.getenv("ENVIRONMENT", "development") == "testing" else "true"
     ).lower() == "true"
+    enable_email_worker: bool = os.getenv(
+        "ENABLE_EMAIL_WORKER", "false" if os.getenv("ENVIRONMENT", "development") == "testing" else "true"
+    ).lower() == "true"
+    email_outbox_interval_seconds: int = int(os.getenv("EMAIL_OUTBOX_INTERVAL_SECONDS", "30"))
     # Outgoing email. Leave SMTP_HOST empty to run without delivery; invitations
     # still work and the one-time link is shown in the admin console.
     smtp_host: str = os.getenv("SMTP_HOST", "")

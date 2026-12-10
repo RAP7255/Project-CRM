@@ -29,6 +29,7 @@ from app.core.database import engine
 from app.core.dependencies import business_user
 from app.core.rate_limit import RateLimitMiddleware
 from app.core.security_headers import SecurityHeadersMiddleware
+from app.services.email_outbox import email_outbox_worker
 from app.services.scheduler import notification_scheduler
 
 settings = get_settings()
@@ -37,9 +38,12 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     task = asyncio.create_task(notification_scheduler()) if settings.enable_scheduler else None
+    email_task = asyncio.create_task(email_outbox_worker()) if settings.enable_email_worker else None
     yield
     if task:
         task.cancel()
+    if email_task:
+        email_task.cancel()
 
 
 app = FastAPI(

@@ -14,6 +14,7 @@ from app.models.notification import Notification, NotificationPreference
 from app.models.opportunity import Opportunity, OpportunityStage
 from app.models.team import Team
 from app.models.user import User
+from app.services.email_outbox import queue_notification_email, recent_email_exists
 
 EVENTS: dict[str, dict] = {
     "client.created": {"label": "New client added", "severity": "info"},
@@ -37,6 +38,7 @@ EVENTS: dict[str, dict] = {
 }
 
 DEFAULT_CHANNELS = {"in_app": True, "email": False}
+EMAIL_THROTTLE_SECONDS = 60
 
 
 def manager_ids(db: Session, user: User) -> set[int]:
@@ -91,16 +93,14 @@ def notify(
     entity_id: int | None = None,
     link: str | None = None,
     severity: str | None = None,
-    channel: str = "in_app",
     dedupe_hours: int | None = None,
 ) -> list[Notification]:
     created: list[Notification] = []
     severity = severity or EVENTS.get(event, {}).get("severity", "info")
+    since = datetime.utcnow() - timedelta(hours=dedupe_hours) if dedupe_hours is not None else None
+
     for user_id in {int(uid) for uid in user_ids if uid}:
-        if not preference_enabled(db, user_id, event, channel):
-            continue
-        if dedupe_hours is not None:
-            since = datetime.utcnow() - timedelta(hours=dedupe_hours)
+        if since is not None:
             query = db.query(Notification.id).filter(
                 Notification.user_id == user_id,
                 Notification.event == event,
@@ -112,20 +112,49 @@ def notify(
                 query = query.filter(Notification.entity_id == entity_id)
             if query.first():
                 continue
-        notification = Notification(
-            user_id=user_id,
-            title=title,
-            body=body,
-            kind=kind,
-            event=event,
-            channel=channel,
-            severity=severity,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            link=link,
-        )
-        db.add(notification)
-        created.append(notification)
+
+        if preference_enabled(db, user_id, event, "in_app"):
+            notification = Notification(
+                user_id=user_id,
+                title=title,
+                body=body,
+                kind=kind,
+                event=event,
+                channel="in_app",
+                severity=severity,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                link=link,
+            )
+            db.add(notification)
+            created.append(notification)
+
+        if preference_enabled(db, user_id, event, "email"):
+            user = db.get(User, user_id)
+            # Events without a dedupe window still get a short flood guard so a
+            # burst of activity cannot generate one email per record.
+            email_since = since or datetime.utcnow() - timedelta(seconds=EMAIL_THROTTLE_SECONDS)
+            if user and user.email and not recent_email_exists(
+                db,
+                user_id=user_id,
+                event=event,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                since=email_since,
+            ):
+                queue_notification_email(
+                    db,
+                    user,
+                    event=event,
+                    title=title,
+                    body=body,
+                    link=link,
+                    entity_type=entity_type,
+                    entity_id=entity_id,
+                )
+                # Autoflush is disabled; flush so later calls in the same
+                # transaction honour the throttle above.
+                db.flush()
     return created
 
 

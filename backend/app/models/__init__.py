@@ -17,7 +17,7 @@ from app.models.employee_id import EmployeeIdSequence
 from app.models.invite import UserInvite
 from app.models.lead import Lead
 from app.models.mail_account import UserMailAccount
-from app.models.notification import Notification
+from app.models.notification import EmailOutbox, Notification, NotificationPreference
 from app.models.opportunity import Opportunity
 from app.models.report import Report
 from app.models.session import UserSession
@@ -34,6 +34,7 @@ __all__ = [
     "Conversation",
     "ConversationKey",
     "ConversationMember",
+    "EmailOutbox",
     "EmployeeIdSequence",
     "Lead",
     "Message",
@@ -41,6 +42,7 @@ __all__ = [
     "MessageRead",
     "MessageStatus",
     "Notification",
+    "NotificationPreference",
     "Opportunity",
     "Report",
     "Team",
