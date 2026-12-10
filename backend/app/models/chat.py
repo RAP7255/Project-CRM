@@ -20,6 +20,25 @@ class UserChatKey(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
+class UserChatKeyBackup(Base):
+    """A passphrase-wrapped copy of the browser chat secret.
+
+    The passphrase never leaves the browser. PBKDF2 derives an AES-GCM key and
+    the server stores only the resulting ciphertext, so it cannot unlock chat
+    history without the user's backup passphrase.
+    """
+
+    __tablename__ = "user_chat_key_backups"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    wrapped_secret = Column(Text, nullable=False)
+    salt = Column(String(64), nullable=False)
+    iv = Column(String(64), nullable=False)
+    kdf_iterations = Column(Integer, default=600_000, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 class Conversation(Base):
     __tablename__ = "conversations"
 

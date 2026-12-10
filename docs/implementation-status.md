@@ -245,3 +245,12 @@ Planned: refresh-token rotation, password reset, rate limiting, security headers
 - **Guarded acceptance:** `POST /auth/invite/validate` checks the token before `/accept-invite` renders the setup form. Missing, expired, revoked, used, or already-registered tokens show an informational state instead.
 - **Docs/config:** `backend/.env.example` documents the SMTP relay, and `backend/requirements-crm.txt` pins `cryptography`.
 - **Verification:** 62 backend tests (including fake-SMTP delivery, fallback, encryption, mail-account CRUD, and invite acceptance), frontend lint and production build, and a dark-mode browser smoke test of the no-token invite page, Settings → Email save/remove, and the admin invitation email-status flow.
+
+## Chat key backup and recovery (December 2026) ✅
+
+- **Problem:** Chat keys were bound to one browser's `localStorage`; clearing storage or moving to a new device lost access to conversation history permanently.
+- **Backup:** The chat key button opens **Back up chat key**. The browser derives an AES-GCM key from a user-chosen passphrase with PBKDF2-SHA256 (600,000 iterations) and wraps the chat secret. `GET/PUT/DELETE /chat/key-backup` stores or removes the opaque ciphertext, salt, IV, and iteration count in `user_chat_key_backups` (migration `0019_chat_key_backup`).
+- **Recovery:** When a browser cannot unlock the key, `/chat` shows a restore banner and passphrase form. A correct passphrase writes the secret back to this browser and reloads the private key; a wrong passphrase leaves local state unchanged.
+- **Management:** The same dialog can replace or delete the saved backup. Audit entries `chat.key_backup_saved` and `chat.key_backup_deleted` never include secret material.
+- **Security boundary:** The passphrase never leaves the browser, so the server cannot decrypt the backup or chat history. There is deliberately no password reset for chat.
+- **Verification:** 68 backend tests (six new backup lifecycle tests), frontend lint and production build, plus a browser round trip on a fresh agent account: save backup → remove the browser secret → reload → restore → chat unlocks. The test backup was deleted afterwards.

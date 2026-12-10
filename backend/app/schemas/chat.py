@@ -31,6 +31,21 @@ class ChatKeyResponse(BaseModel):
     salt: str | None = None
 
 
+class ChatKeyBackupUpsert(SanitizedModel):
+    wrapped_secret: str = Field(min_length=20, max_length=20_000)
+    salt: str = Field(min_length=8, max_length=64)
+    iv: str = Field(min_length=8, max_length=64)
+    kdf_iterations: int = Field(default=600_000, ge=100_000, le=2_000_000)
+
+
+class ChatKeyBackupResponse(BaseModel):
+    wrapped_secret: str
+    salt: str
+    iv: str
+    kdf_iterations: int
+    updated_at: UtcTimestamp
+
+
 class ChatContact(BaseModel):
     id: int
     full_name: str

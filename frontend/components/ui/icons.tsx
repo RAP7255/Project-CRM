@@ -26,7 +26,8 @@ export type IconName =
   | "clock"
   | "alert"
   | "flame"
-  | "target";
+  | "target"
+  | "key";
 
 const PATHS: Record<IconName, ReactNode> = {
   dashboard: (
@@ -169,6 +170,14 @@ const PATHS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="9" />
       <circle cx="12" cy="12" r="5" />
       <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="m10.8 12.2 8.2-8.2" />
+      <path d="m15.5 4.5 4 4" />
+      <path d="m13 7 3 3" />
     </>
   ),
 };

@@ -9,6 +9,7 @@ from app.models.chat import (
     MessageRead,
     MessageStatus,
     UserChatKey,
+    UserChatKeyBackup,
 )
 from app.models.company import Company
 from app.models.contact import Contact
@@ -46,6 +47,7 @@ __all__ = [
     "Territory",
     "User",
     "UserChatKey",
+    "UserChatKeyBackup",
     "UserInvite",
     "UserMailAccount",
     "UserSession",

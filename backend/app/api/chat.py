@@ -23,10 +23,13 @@ from app.models.chat import (
     MessageRead,
     MessageStatus,
     UserChatKey,
+    UserChatKeyBackup,
 )
 from app.models.user import User, UserRole
 from app.schemas.chat import (
     ChatContact,
+    ChatKeyBackupResponse,
+    ChatKeyBackupUpsert,
     ChatKeyRegister,
     ChatKeyResponse,
     ConversationCreate,
@@ -182,6 +185,76 @@ def read_public_chat_key(
     if not key:
         raise HTTPException(status_code=404, detail="Chat key has not been set up")
     return key_response(key, include_private=False)
+
+
+def backup_response(backup: UserChatKeyBackup) -> ChatKeyBackupResponse:
+    return ChatKeyBackupResponse(
+        wrapped_secret=backup.wrapped_secret,
+        salt=backup.salt,
+        iv=backup.iv,
+        kdf_iterations=backup.kdf_iterations,
+        updated_at=backup.updated_at,
+    )
+
+
+@router.get("/key-backup", response_model=ChatKeyBackupResponse)
+def read_key_backup(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    backup = db.get(UserChatKeyBackup, current_user.id)
+    if not backup:
+        raise HTTPException(status_code=404, detail="No chat key backup has been saved")
+    return backup_response(backup)
+
+
+@router.put("/key-backup", response_model=ChatKeyBackupResponse)
+def save_key_backup(
+    payload: ChatKeyBackupUpsert,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    if db.get(UserChatKey, current_user.id) is None:
+        raise HTTPException(status_code=400, detail="Set up chat before saving a key backup")
+    backup = db.get(UserChatKeyBackup, current_user.id)
+    if backup is None:
+        backup = UserChatKeyBackup(user_id=current_user.id)
+        db.add(backup)
+    backup.wrapped_secret = payload.wrapped_secret
+    backup.salt = payload.salt
+    backup.iv = payload.iv
+    backup.kdf_iterations = payload.kdf_iterations
+    record_audit(
+        db,
+        action="chat.key_backup_saved",
+        entity_type="user",
+        entity_id=current_user.id,
+        actor=current_user,
+        details={"kdf_iterations": payload.kdf_iterations},
+    )
+    db.commit()
+    db.refresh(backup)
+    return backup_response(backup)
+
+
+@router.delete("/key-backup", status_code=status.HTTP_204_NO_CONTENT)
+def delete_key_backup(
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    backup = db.get(UserChatKeyBackup, current_user.id)
+    if backup is not None:
+        db.delete(backup)
+        record_audit(
+            db,
+            action="chat.key_backup_deleted",
+            entity_type="user",
+            entity_id=current_user.id,
+            actor=current_user,
+            details={},
+        )
+        db.commit()
+    return None
 
 
 @router.get("/contacts", response_model=list[ChatContact])

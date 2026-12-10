@@ -7,8 +7,10 @@ import { ChangeEvent, FormEvent, type MouseEvent as ReactMouseEvent, useCallback
 import { apiBase, apiFetch, authToken, initials } from "@/lib/api";
 import {
   ChatContact,
+  ChatKeyBackup,
   ConversationSummary,
   EncryptedMessage,
+  createChatKeyBackup,
   ensureChatKeys,
   decryptText,
   encryptFile,
@@ -16,6 +18,7 @@ import {
   loadPrivateKey,
   newConversationKey,
   parseFilePayload,
+  restoreChatKeyBackup,
   unwrapConversationKey,
   wrapConversationKey,
 } from "@/lib/chat-crypto";
@@ -162,6 +165,13 @@ export default function ChatPage() {
   const [infoId, setInfoId] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [keyMismatch, setKeyMismatch] = useState(false);
+  const [keyUnlocked, setKeyUnlocked] = useState(false);
+  const [keyDialog, setKeyDialog] = useState<"backup" | "restore" | null>(null);
+  const [hasBackup, setHasBackup] = useState(false);
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyError, setKeyError] = useState("");
+  const [keySaved, setKeySaved] = useState("");
+  const [confirmDeleteBackup, setConfirmDeleteBackup] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const privateKeyRef = useRef<CryptoKey | null>(null);
@@ -195,8 +205,10 @@ export default function ChatPage() {
         if (disposed) return;
         try {
           privateKeyRef.current = await loadPrivateKey(profile.employee_id ?? "");
+          setKeyUnlocked(true);
         } catch {
           privateKeyRef.current = null;
+          setKeyUnlocked(false);
           setKeyMismatch(true);
         }
         const [contactList, conversationList] = await Promise.all([
@@ -504,6 +516,98 @@ export default function ChatPage() {
     return (index >= 0 ? active?.member_names[index] : null) ?? `User #${userId}`;
   }
 
+  async function openKeyDialog(mode: "backup" | "restore") {
+    setKeyDialog(mode);
+    setKeyError("");
+    setKeySaved("");
+    setConfirmDeleteBackup(false);
+    try {
+      await apiFetch<ChatKeyBackup>("/chat/key-backup");
+      setHasBackup(true);
+    } catch {
+      setHasBackup(false);
+    }
+  }
+
+  function closeKeyDialog() {
+    if (keyBusy) return;
+    setKeyDialog(null);
+    setKeyError("");
+    setKeySaved("");
+    setConfirmDeleteBackup(false);
+  }
+
+  async function saveKeyBackup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setKeyError("");
+    setKeySaved("");
+    const form = new FormData(event.currentTarget);
+    const passphrase = String(form.get("passphrase") ?? "");
+    const confirmation = String(form.get("confirm_passphrase") ?? "");
+    if (passphrase.length < 10) {
+      setKeyError("Use a backup passphrase of at least 10 characters.");
+      return;
+    }
+    if (passphrase !== confirmation) {
+      setKeyError("The two passphrases do not match.");
+      return;
+    }
+    setKeyBusy(true);
+    try {
+      const payload = await createChatKeyBackup(passphrase);
+      await apiFetch<ChatKeyBackup>("/chat/key-backup", { method: "PUT", body: JSON.stringify(payload) });
+      setHasBackup(true);
+      setKeySaved("Backup saved. Store this passphrase safely — it cannot be recovered.");
+    } catch (reason) {
+      setKeyError(reason instanceof Error ? reason.message : "Could not save the backup.");
+    } finally {
+      setKeyBusy(false);
+    }
+  }
+
+  async function restoreKey(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setKeyError("");
+    setKeySaved("");
+    if (!hasBackup) {
+      setKeyError("No saved backup was found for this account.");
+      return;
+    }
+    const form = new FormData(event.currentTarget);
+    const passphrase = String(form.get("passphrase") ?? "");
+    if (!passphrase) {
+      setKeyError("Enter the backup passphrase you saved.");
+      return;
+    }
+    setKeyBusy(true);
+    try {
+      const backup = await apiFetch<ChatKeyBackup>("/chat/key-backup");
+      await restoreChatKeyBackup(backup, passphrase);
+      setKeySaved("Chat key restored. Reloading your conversations…");
+      window.setTimeout(() => window.location.reload(), 600);
+    } catch (reason) {
+      setKeyError(reason instanceof Error ? reason.message : "Could not restore the chat key.");
+    } finally {
+      setKeyBusy(false);
+    }
+  }
+
+  async function deleteKeyBackup() {
+    setKeyError("");
+    setKeySaved("");
+    setKeyBusy(true);
+    try {
+      await apiFetch("/chat/key-backup", { method: "DELETE" });
+      setHasBackup(false);
+      setConfirmDeleteBackup(false);
+      setKeySaved("Saved backup deleted. This browser keeps its current chat key.");
+    } catch (reason) {
+      setKeyError(reason instanceof Error ? reason.message : "Could not delete the backup.");
+    } finally {
+      setKeyBusy(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="p-5 md:p-8">
@@ -516,10 +620,15 @@ export default function ChatPage() {
     <div className="p-4 md:p-6">
       {error && <p className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm text-rose-700">{error}</p>}
       {keyMismatch && (
-        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
-          This browser can’t unlock your chat key. Open chat in the browser you used before, or send a message to make a new
-          conversation.
-        </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <p>
+            This browser can’t unlock your chat key. Restore it with your backup passphrase, or open chat in the browser you
+            used before.
+          </p>
+          <button type="button" onClick={() => void openKeyDialog("restore")} className="soft-button text-xs">
+            Restore key
+          </button>
+        </div>
       )}
       <div className="relative grid h-[calc(100vh-9rem)] min-h-[560px] overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm md:grid-cols-[300px_1fr]">
         <button
@@ -540,6 +649,14 @@ export default function ChatPage() {
                 aria-label="Close conversations"
               >
                 <Icon name="close" />
+              </button>
+              <button
+                onClick={() => void openKeyDialog(keyUnlocked ? "backup" : "restore")}
+                className="grid h-7 w-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label={keyUnlocked ? "Back up chat key" : "Restore chat key"}
+                title={keyUnlocked ? "Back up chat key" : "Restore chat key"}
+              >
+                <Icon name="key" className="h-4 w-4" />
               </button>
               <button
                 onClick={() => setShowNew((open) => !open)}
@@ -875,6 +992,91 @@ export default function ChatPage() {
                   <p className="py-4 text-center text-xs text-slate-400">No recipients.</p>
                 )}
               </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {keyDialog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="chat-key-dialog-title"
+          className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h2 id="chat-key-dialog-title" className="text-lg font-bold">
+                  {keyDialog === "backup" ? "Back up chat key" : "Restore chat key"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {keyDialog === "backup"
+                    ? "Encrypt this browser’s chat key with a passphrase. The server stores only the encrypted copy."
+                    : "Use the backup passphrase to unlock your encrypted conversations on this browser."}
+                </p>
+              </div>
+              <button type="button" onClick={closeKeyDialog} className="text-xl text-slate-400" aria-label="Close dialog">
+                ×
+              </button>
+            </div>
+
+            {keyDialog === "backup" ? (
+              <form onSubmit={saveKeyBackup} className="space-y-3">
+                <label className="field-label">
+                  Backup passphrase
+                  <input name="passphrase" type="password" minLength={10} className="input" autoComplete="new-password" required />
+                </label>
+                <label className="field-label">
+                  Confirm passphrase
+                  <input name="confirm_passphrase" type="password" minLength={10} className="input" autoComplete="new-password" required />
+                </label>
+                <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  There is no password reset for chat. If you forget this passphrase, the saved backup cannot be opened.
+                </p>
+                {keyError && <p className="text-sm text-rose-600">{keyError}</p>}
+                {keySaved && <p className="text-sm text-emerald-600">{keySaved}</p>}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button type="submit" className="primary-button" disabled={keyBusy || !keyUnlocked}>
+                    {keyBusy ? "Saving…" : hasBackup ? "Replace backup" : "Save backup"}
+                  </button>
+                  {hasBackup &&
+                    (confirmDeleteBackup ? (
+                      <span className="flex items-center gap-2 text-xs">
+                        <button type="button" onClick={() => void deleteKeyBackup()} className="text-rose-600" disabled={keyBusy}>
+                          Yes, delete
+                        </button>
+                        <button type="button" onClick={() => setConfirmDeleteBackup(false)} className="text-slate-500">
+                          Cancel
+                        </button>
+                      </span>
+                    ) : (
+                      <button type="button" onClick={() => setConfirmDeleteBackup(true)} className="text-xs text-rose-600">
+                        Delete saved backup
+                      </button>
+                    ))}
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={restoreKey} className="space-y-3">
+                <label className="field-label">
+                  Backup passphrase
+                  <input name="passphrase" type="password" className="input" autoComplete="current-password" required />
+                </label>
+                <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                  Restoring replaces the chat key stored in this browser. Conversations stay end-to-end encrypted.
+                </p>
+                {!hasBackup && (
+                  <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    No saved backup was found for this account.
+                  </p>
+                )}
+                {keyError && <p className="text-sm text-rose-600">{keyError}</p>}
+                {keySaved && <p className="text-sm text-emerald-600">{keySaved}</p>}
+                <button type="submit" className="primary-button w-full" disabled={keyBusy || !hasBackup}>
+                  {keyBusy ? "Restoring…" : "Restore key"}
+                </button>
+              </form>
             )}
           </div>
         </div>

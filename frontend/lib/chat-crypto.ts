@@ -140,6 +140,72 @@ export async function registerChatKeys(employeeId: string): Promise<void> {
   });
 }
 
+export type ChatKeyBackup = {
+  wrapped_secret: string;
+  salt: string;
+  iv: string;
+  kdf_iterations: number;
+};
+
+const BACKUP_ITERATIONS = 600_000;
+
+async function deriveBackupKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
+  const material = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(passphrase),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+
+export async function createChatKeyBackup(passphrase: string): Promise<ChatKeyBackup> {
+  const secret = window.localStorage.getItem(SECRET_KEY);
+  if (!secret) {
+    throw new Error("This browser has no chat key to back up.");
+  }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveBackupKey(passphrase, salt, BACKUP_ITERATIONS);
+  const wrapped = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(secret),
+  );
+  return {
+    wrapped_secret: toBase64(new Uint8Array(wrapped)),
+    salt: toBase64(salt),
+    iv: toBase64(iv),
+    kdf_iterations: BACKUP_ITERATIONS,
+  };
+}
+
+export async function restoreChatKeyBackup(backup: ChatKeyBackup, passphrase: string): Promise<void> {
+  const key = await deriveBackupKey(passphrase, fromBase64(backup.salt), backup.kdf_iterations);
+  let plain: ArrayBuffer;
+  try {
+    plain = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: fromBase64(backup.iv) },
+      key,
+      fromBase64(backup.wrapped_secret),
+    );
+  } catch {
+    throw new Error("That backup passphrase is not correct.");
+  }
+  const secret = new TextDecoder().decode(plain);
+  if (!/^[A-Za-z0-9+/=]+$/.test(secret)) {
+    throw new Error("The saved backup could not be restored.");
+  }
+  window.localStorage.setItem(SECRET_KEY, secret);
+}
+
 export async function loadPrivateKey(employeeId: string): Promise<CryptoKey> {
   const record = await apiFetch<ChatKeyResponse>("/chat/keys/me");
   if (!record.salt || !record.private_iv || !record.encrypted_private_key) {
