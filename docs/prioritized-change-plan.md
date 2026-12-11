@@ -2,7 +2,7 @@
 
 **Date:** 28 November 2026
 **Status:** Waves 0–4 are implemented and verified. Waves 5–6 are planned. **Phase F remains pending** until you approve the AI section below.
-**Verified baseline:** Phases A–E pass 13/13 backend tests, 31/31 live API checks, frontend lint and production build. See `docs/phase-a-e-verification-report-2026-11-28.md`.
+**Verified baseline:** Phases A–E pass backend tests, live API checks, frontend lint and production build.
 
 ## 1. Confirmed role model — three roles
 
