@@ -265,3 +265,13 @@ Planned: refresh-token rotation, password reset, rate limiting, security headers
 - **Content:** Emails carry the alert title, body, a branded Emerald HTML shell, and an absolute deep link built from `FRONTEND_URL`; chat alerts never include message text.
 - **UI:** Settings → Notifications now states whether email alerts will use the user's verified mailbox, an unverified saved mailbox, or need a mailbox/relay. The channel toggles use the Emerald accent.
 - **Verification:** 78 backend tests (ten new outbox tests covering opt-in, email-only mode, duplicate suppression, throttling, successful delivery, backoff, attempt exhaustion, inactive recipients, and future retries), frontend lint and production build, and a live check where a queued alert was attempted by the running worker, failed with the expected configuration message, and was rescheduled.
+
+## Export auditing and canonical routes (December 2026) ✅
+
+- **Gap:** Report CSV downloads and the in-browser lead CSV export were untracked bulk reads, and `/leads` returned 404 for bookmarks and integrations.
+- **Server-side lead export:** `GET /leads/export` applies the same owner scoping and `status`/`search`/`owner_id` filters as the list endpoint, caps output at 5,000 rows (flagged via `X-Export-Truncated`), and throttles each user to six exports a minute with `Retry-After`. It returns UTF-8 CSV with the row count in `X-Export-Rows`.
+- **Audit trail:** Lead exports write `data.exported` and report downloads write `report.exported`, each recording actor, entity, row count, filters or period, and client IP. Both commit with the response-producing request and never include row data.
+- **UI:** **Export CSV** now downloads the audited server file, shows progress while it streams, reports the row count, and notes that the export was recorded. Filters and search carry into the file.
+- **CORS:** `X-Export-Rows`, `X-Export-Truncated`, and `Content-Disposition` are readable by the frontend.
+- **Route:** `/leads` is now a supported alias that redirects (307) to `/` with the query string preserved, so filtered bookmarks and partner links keep working.
+- **Verification:** 84 backend tests (six new scope, filter, cap, throttle, and audit tests), frontend lint and production build, plus live checks: `/leads?search=acme&status=qualified` redirects to `/?search=acme&status=qualified`; a manager export produced `data.exported` with 10 rows and the caller's IP; a qualified-only export recorded `status: qualified` and 3 rows; a report CSV download produced `report.exported` with 76 rows.

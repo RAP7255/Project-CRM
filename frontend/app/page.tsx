@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
-import { apiFetch, authToken, clearToken, formatDate } from "@/lib/api";
+import { apiDownload, apiFetch, authToken, clearToken, formatDate } from "@/lib/api";
 import { useFeedback } from "@/components/ui/feedback";
 import { leadFormSchema, validateOrReport } from "@/lib/validation";
 
@@ -41,6 +41,7 @@ export default function Home() {
   const [message, setMessage] = useState("Loading leads…");
   const [views, setViews] = useState<SavedView[]>([]);
   const [activeView, setActiveView] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   const fetchLeads = useCallback(async () => {
     try {
@@ -180,21 +181,34 @@ export default function Home() {
       setError("There are no leads in the current view to export.");
       return;
     }
-    const rows = [
-      ["First name", "Last name", "Email", "Phone", "Source", "Status", "Created"],
-      ...shown.map((lead) => [lead.first_name, lead.last_name, lead.email ?? "", lead.phone ?? "", lead.source ?? "", lead.status, lead.created_at]),
-    ];
-    const csv = rows
-      .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(","))
-      .join("\r\n");
-    const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `clarity-leads-${new Date().toISOString().slice(0, 10)}.csv`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-    toast({ title: "Export ready", description: `${shown.length} lead${shown.length === 1 ? "" : "s"} downloaded as CSV.`, tone: "success" });
+    void downloadExport();
+  }
+
+  async function downloadExport() {
+    setError("");
+    setExporting(true);
+    const params = new URLSearchParams();
+    if (filter !== "all") params.set("status", filter);
+    if (search.trim()) params.set("search", search.trim());
+    try {
+      const { blob, filename, rows, truncated } = await apiDownload(`/leads/export?${params.toString()}`);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename ?? `clarity-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      const count = rows ?? shown.length;
+      toast({
+        title: "Export ready",
+        description: `${count} lead${count === 1 ? "" : "s"} downloaded as CSV${truncated ? " (first 5,000 rows)" : ""}. The export was recorded in the audit log.`,
+        tone: "success",
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not export leads.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -206,7 +220,9 @@ export default function Home() {
           <p className="mt-2 text-sm text-slate-500">Capture, qualify, and convert every opportunity.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={exportLeads} className="soft-button">Export CSV</button>
+          <button onClick={exportLeads} className="soft-button" disabled={exporting}>
+            {exporting ? "Exporting…" : "Export CSV"}
+          </button>
           <button onClick={openLead} className="primary-button">+ New lead</button>
         </div>
       </header>

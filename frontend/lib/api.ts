@@ -122,6 +122,50 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = 
   return (await response.json()) as T;
 }
 
+export type DownloadResult = {
+  blob: Blob;
+  filename: string | null;
+  rows: number | null;
+  truncated: boolean;
+};
+
+// Downloads a streamed file (CSV export) with the same single-flight refresh
+// behaviour as apiFetch. Metadata travels in response headers.
+export async function apiDownload(path: string, init: RequestInit = {}, retry = true): Promise<DownloadResult> {
+  const headers = new Headers(init.headers);
+  const bearer = authToken();
+  if (bearer) headers.set("Authorization", `Bearer ${bearer}`);
+
+  const response = await fetch(`${apiBase}${path}`, { ...init, headers });
+
+  if (response.status === 401 && retry && refreshToken()) {
+    const refreshed = await refreshOnce();
+    if (refreshed) return apiDownload(path, init, false);
+  }
+
+  if (!response.ok) {
+    let detail = `Request failed (${response.status})`;
+    try {
+      const payload = (await response.json()) as { detail?: unknown };
+      if (typeof payload.detail === "string") detail = payload.detail;
+    } catch {
+      // Keep the status-based message when the body is not JSON.
+    }
+    throw new ApiError(detail, response.status);
+  }
+
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = /filename="?([^";]+)"?/i.exec(disposition)?.[1] ?? null;
+  const rowsHeader = response.headers.get("X-Export-Rows");
+  const rows = rowsHeader !== null && rowsHeader.trim() !== "" ? Number(rowsHeader) : null;
+  return {
+    blob: await response.blob(),
+    filename,
+    rows: rows === null || Number.isNaN(rows) ? null : rows,
+    truncated: response.headers.get("X-Export-Truncated") === "true",
+  };
+}
+
 export function formatCurrency(value: number | string | null | undefined): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",

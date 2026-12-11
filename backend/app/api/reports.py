@@ -1,19 +1,25 @@
 import json
+import math
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.access import can_manage_team_data, visible_owner_ids
+from app.core.audit import client_ip, record_audit
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import limiter
 from app.models.report import Report
 from app.models.user import User
 from app.schemas.report import ReportListItem, ReportResponse
 from app.services.reports import build_report_payload, report_csv, report_title
 
 router = APIRouter(prefix="/reports")
+
+# Bulk reads are throttled per user and capped like the leads export.
+EXPORT_LIMIT_PER_MINUTE = 6
 
 
 def scoped_reports(db: Session, user: User):
@@ -109,18 +115,48 @@ def read_report(
 @router.get("/{report_id}/csv")
 def download_report_csv(
     report_id: int,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
 ):
     report = scoped_reports(db, current_user).filter(Report.id == report_id).first()
     if not report:
         raise HTTPException(status_code=404, detail="Report not found")
+
+    allowed, retry_after, _ = limiter.check(f"export:{current_user.id}", EXPORT_LIMIT_PER_MINUTE, 60)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many exports. Try again in a minute.",
+            headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+        )
+
     payload = json.loads(report.payload)
+    csv_text = report_csv(payload)
     filename = f"{report.period}-report-{report.period_end:%Y%m%d}.csv"
+    record_audit(
+        db,
+        action="report.exported",
+        entity_type="report",
+        entity_id=report.id,
+        actor=current_user,
+        details={
+            "format": "csv",
+            "period": report.period,
+            "period_start": payload.get("period_start"),
+            "period_end": payload.get("period_end"),
+            "rows": max(0, len(csv_text.splitlines()) - 1),
+        },
+        ip_address=client_ip(request),
+    )
+    db.commit()
     return Response(
-        content=report_csv(payload),
+        content=csv_text,
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Export-Rows": str(max(0, len(csv_text.splitlines()) - 1)),
+        },
     )
 
 

@@ -5,6 +5,7 @@ os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
 from fastapi import HTTPException
 import pytest
+from starlette.requests import Request
 
 from app.api.reports import download_report_csv, generate_report, list_reports, read_report
 from app.core.database import Base, SessionLocal, engine
@@ -13,6 +14,10 @@ from app.models import Activity, Lead, Opportunity, Team, User
 from app.models.activity import ActivityType
 from app.models.opportunity import OpportunityStage
 from app.models.user import UserRole
+
+
+def fake_request() -> Request:
+    return Request({"type": "http", "method": "GET", "path": "/api/v1/reports/1/csv", "headers": [], "client": ("127.0.0.1", 5000), "query_string": b"", "scheme": "http", "server": ("testserver", 80)})
 
 
 def setup_database():
@@ -77,7 +82,7 @@ def test_weekly_report_metrics_lost_reasons_and_private_notes():
     assert any("renewal" in recommendation.lower() for recommendation in report.payload["recommendations"])
     assert any("gross margin" in recommendation.lower() for recommendation in report.payload["recommendations"])
 
-    csv_response = download_report_csv(report.id, db, manager)
+    csv_response = download_report_csv(report.id, fake_request(), db, manager)
     body = csv_response.body.decode()
     assert "Metrics,won_revenue,300000" in body
     assert "Lost reasons,Budget" in body

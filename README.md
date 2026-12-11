@@ -161,6 +161,7 @@ Notification alerts are emailed only for the events a user enables under **Setti
 | `/login` | Dedicated sign-in page; no public registration |
 | `/accept-invite` | One-time invitation acceptance and first password setup |
 | `/` | Leads: create, search, filter, and advance leads |
+| `/leads` | Canonical alias for the leads workspace; redirects to `/` and keeps query filters |
 | `/leads/[id]` | Lead detail: timeline, next best action, duplicate detection and merge |
 | `/dashboard` | Live sales KPIs, reminders, and notifications |
 | `/cockpit` | Manager view of forecast, team workload, hygiene, and coaching |
@@ -179,7 +180,7 @@ Notification alerts are emailed only for the events a user enables under **Setti
 | `/info` | Product guide and frequently asked questions |
 | `/admin` | Superadmin console: accounts, monitoring, health, sessions, and audit logs |
 
-The leads list is currently at `/`; `/leads` is not a supported alias yet. See [page coverage, open gaps, and free deployment setup](docs/coverage-and-free-deployment.md) before a pilot deployment.
+The leads workspace is served at `/`; `/leads` is a supported alias that redirects there and forwards query filters, so bookmarks and integrations keep working. See [page coverage, open gaps, and free deployment setup](docs/coverage-and-free-deployment.md) before a pilot deployment.
 
 ## API modules
 

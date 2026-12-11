@@ -1,12 +1,18 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+import csv
+import io
+import math
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.access import WRITE_ROLES, apply_owner_scope, resolve_owner
 from app.core.audit import client_ip, record_audit
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles
+from app.core.rate_limit import limiter
 from app.models.lead import Lead, LeadStatus
 from app.models.opportunity import Opportunity
 from app.models.user import User
@@ -24,6 +30,11 @@ from app.services.lead_duplicates import find_duplicate_leads, merge_leads
 from app.services.notifications import manager_ids, notify_assignment, notify_client_created, notify
 
 router = APIRouter(prefix="/leads")
+
+# Exports are capped so one request cannot stream the whole database, and they
+# are throttled per user because each export is a bulk read of customer data.
+EXPORT_MAX_ROWS = 5000
+EXPORT_LIMIT_PER_MINUTE = 6
 
 # Canonical progression. A move to an earlier stage, or away from a terminal
 # stage, is a reversal and is escalated to the agent's manager.
@@ -121,6 +132,92 @@ def create_lead(
     db.commit()
     db.refresh(lead)
     return lead
+
+
+@router.get("/export")
+def export_leads(
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    status_filter: Annotated[LeadStatus | None, Query(alias="status")] = None,
+    search: str | None = None,
+    owner_id: int | None = None,
+):
+    """Download the caller's visible leads as CSV and audit the export.
+
+    Uses the same owner scoping and filters as the list endpoint, so an export
+    can never contain rows the caller cannot already read.
+    """
+
+    allowed, retry_after, _ = limiter.check(
+        f"export:{current_user.id}", EXPORT_LIMIT_PER_MINUTE, 60
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many exports. Try again in a minute.",
+            headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+        )
+
+    query = db.query(Lead).filter(Lead.is_archived.is_(False))
+    query = apply_owner_scope(query, Lead.owner_id, db, current_user)
+    if status_filter:
+        query = query.filter(Lead.status == status_filter)
+    if owner_id is not None:
+        query = query.filter(Lead.owner_id == owner_id)
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            (Lead.first_name.ilike(term)) | (Lead.last_name.ilike(term)) | (Lead.email.ilike(term))
+        )
+    rows = query.order_by(Lead.created_at.desc()).limit(EXPORT_MAX_ROWS + 1).all()
+    truncated = len(rows) > EXPORT_MAX_ROWS
+    leads = rows[:EXPORT_MAX_ROWS]
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(["First name", "Last name", "Email", "Phone", "Source", "Status", "Created"])
+    for lead in leads:
+        writer.writerow([
+            lead.first_name,
+            lead.last_name,
+            lead.email or "",
+            lead.phone or "",
+            lead.source or "",
+            lead.status,
+            lead.created_at.isoformat() if lead.created_at else "",
+        ])
+
+    record_audit(
+        db,
+        action="data.exported",
+        entity_type="lead",
+        actor=current_user,
+        details={
+            "dataset": "leads",
+            "format": "csv",
+            "rows": len(leads),
+            "truncated": truncated,
+            "filters": {
+                "status": status_filter.value if status_filter else None,
+                "search": search[:120] if search else None,
+                "owner_id": owner_id,
+            },
+        },
+        ip_address=client_ip(request),
+    )
+    db.commit()
+
+    filename = f"clarity-leads-{datetime.utcnow():%Y-%m-%d}.csv"
+    return Response(
+        content="\ufeff" + buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Export-Rows": str(len(leads)),
+            "X-Export-Truncated": "true" if truncated else "false",
+        },
+    )
 
 
 @router.get("/{lead_id}", response_model=LeadResponse)
