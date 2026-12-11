@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -19,13 +20,19 @@ from app.core.security import (
 )
 from app.models.invite import UserInvite
 from app.models.mail_account import UserMailAccount
+from app.models.password_reset import PasswordResetToken
 from app.models.session import UserSession
 from app.models.user import User, UserRole
 from app.services.employee_ids import ensure_employee_id
-from app.services.mailer import send_email
+from app.services.mailer import send_email, send_password_reset_email
 from app.schemas.auth import (
     LoginRequest,
     PasswordChangeRequest,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    PasswordResetRequestedResponse,
+    PasswordResetValidate,
+    PasswordResetValidateResponse,
     ProfileUpdate,
     RefreshRequest,
     RegisterRequest,
@@ -44,6 +51,7 @@ from app.core.crypto import encrypt_secret
 
 router = APIRouter(prefix="/auth")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+logger = logging.getLogger(__name__)
 
 
 def create_user_session(db: Session, user: User, request: Request | None) -> tuple[UserSession, str]:
@@ -548,6 +556,133 @@ def revoke_my_session(
     if not session or session.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Session not found")
     session.revoked_at = datetime.utcnow()
+    db.commit()
+
+
+def _resolve_reset_token(db: Session, raw_token: str) -> tuple[PasswordResetToken, User]:
+    record = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == hash_token(raw_token))
+        .first()
+    )
+    if not record or record.used_at is not None or record.expires_at <= datetime.utcnow():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This password reset link is invalid or has expired. Request a new one.",
+        )
+    user = db.get(User, record.user_id)
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This password reset link is invalid or has expired. Request a new one.",
+        )
+    return record, user
+
+
+@router.post("/forgot-password", response_model=PasswordResetRequestedResponse, status_code=status.HTTP_202_ACCEPTED)
+def forgot_password(
+    payload: PasswordResetRequest,
+    db: Annotated[Session, Depends(get_db)],
+    request: Request,
+):
+    """Start a self-service reset.
+
+    The response is identical whether or not the address belongs to an active
+    account, so the endpoint cannot be used to discover valid work emails.
+    """
+
+    settings = get_settings()
+    email = payload.email.strip().lower()
+    user = (
+        db.query(User)
+        .filter(User.email == email, User.is_active.is_(True))
+        .first()
+    )
+    delivered = False
+    if user:
+        now = datetime.utcnow()
+        expires_at = now + timedelta(minutes=settings.password_reset_expire_minutes)
+        raw_token = generate_secure_token()
+        reset_url = f"{settings.frontend_url}/reset-password?token={raw_token}"
+        result = send_password_reset_email(db, user, reset_url, expires_at)
+        delivered = result.delivered
+        if delivered:
+            # Retire older links so only the newest email works.
+            db.query(PasswordResetToken).filter(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+            ).update({"used_at": now})
+            db.add(
+                PasswordResetToken(
+                    user_id=user.id,
+                    token_hash=hash_token(raw_token),
+                    expires_at=expires_at,
+                    requested_ip=client_ip(request),
+                )
+            )
+        else:
+            logger.warning("Password reset email to user %s was not delivered: %s", user.id, result.detail)
+    record_audit(
+        db,
+        action="auth.password_reset_requested",
+        entity_type="user",
+        entity_id=user.id if user else None,
+        actor=user,
+        details={
+            "email": email,
+            "delivery": "sent" if delivered else ("failed" if user else "no_match"),
+        },
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    return PasswordResetRequestedResponse(
+        detail="If that email belongs to an active account, a reset link is on its way.",
+        expires_in_minutes=settings.password_reset_expire_minutes,
+    )
+
+
+@router.post("/reset-password/validate", response_model=PasswordResetValidateResponse)
+def validate_reset_token(
+    payload: PasswordResetValidate,
+    db: Annotated[Session, Depends(get_db)],
+):
+    record, user = _resolve_reset_token(db, payload.token)
+    return PasswordResetValidateResponse(email=user.email, expires_at=record.expires_at)
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(
+    payload: PasswordResetConfirm,
+    db: Annotated[Session, Depends(get_db)],
+    request: Request,
+):
+    record, user = _resolve_reset_token(db, payload.token)
+    now = datetime.utcnow()
+    user.hashed_password = hash_password(payload.new_password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    record.used_at = now
+    # A reset invalidates every other outstanding link and every live session.
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id,
+        PasswordResetToken.used_at.is_(None),
+    ).update({"used_at": now})
+    sessions = (
+        db.query(UserSession)
+        .filter(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+        .all()
+    )
+    for session in sessions:
+        session.revoked_at = now
+    record_audit(
+        db,
+        action="auth.password_reset_completed",
+        entity_type="user",
+        entity_id=user.id,
+        actor=user,
+        details={"revoked_sessions": len(sessions)},
+        ip_address=client_ip(request),
+    )
     db.commit()
 
 

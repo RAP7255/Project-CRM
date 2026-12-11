@@ -19,6 +19,7 @@ from app.models.lead import Lead
 from app.models.mail_account import UserMailAccount
 from app.models.notification import EmailOutbox, Notification, NotificationPreference
 from app.models.opportunity import Opportunity
+from app.models.password_reset import PasswordResetToken
 from app.models.report import Report
 from app.models.session import UserSession
 from app.models.team import Team, UserTeam
@@ -44,6 +45,7 @@ __all__ = [
     "Notification",
     "NotificationPreference",
     "Opportunity",
+    "PasswordResetToken",
     "Report",
     "Team",
     "Territory",

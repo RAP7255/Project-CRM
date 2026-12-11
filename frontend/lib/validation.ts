@@ -38,6 +38,18 @@ export const acceptInviteSchema = z.object({
   full_name: optionalText,
 });
 
+export const passwordResetRequestSchema = z.object({ email: emailSchema });
+
+export const passwordResetSchema = z
+  .object({
+    new_password: z.string().min(8, "Password must be at least 8 characters"),
+    confirm_password: z.string().min(8, "Confirm your new password"),
+  })
+  .refine((values) => values.new_password === values.confirm_password, {
+    message: "The passwords do not match",
+    path: ["confirm_password"],
+  });
+
 export const leadFormSchema = z.object({
   first_name: trimmed.min(1, "First name is required").max(100),
   last_name: trimmed.min(1, "Last name is required").max(100),

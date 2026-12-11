@@ -9,6 +9,7 @@ The project uses a Next.js frontend, FastAPI backend, PostgreSQL database, SQLAl
 ### CRM workspace
 
 - JWT sign-in, sign-out, dedicated `/login`, and protected API access; accounts are provisioned by the Superadmin
+- Self-service password reset by emailed single-use link, plus admin-initiated resets
 - Exactly three roles: Superadmin (accounts, logs, monitoring), Manager (team data), and Sales Agent (own data)
 - Lead creation, search, filtering, status updates, and archiving
 - Contact and company management with contact-to-company linking
@@ -154,11 +155,15 @@ To use one shared relay instead, set the `SMTP_*` values in `backend/.env` (see 
 
 Notification alerts are emailed only for the events a user enables under **Settings → Notifications**. Each email is queued in the `email_outbox` table inside the transaction that creates the in-app alert, then delivered by a background worker with retries and backoff, so a mail outage never fails the business action. Delivery uses the workspace relay when configured and otherwise the recipient's own mailbox. Turn the worker off with `ENABLE_EMAIL_WORKER=false` when an external process handles the queue; tune the poll interval with `EMAIL_OUTBOX_INTERVAL_SECONDS`.
 
+Password reset emails always use the workspace relay (`SMTP_*`), because the person requesting a reset cannot sign in and therefore cannot rely on their own mailbox settings. Reset links are stored only as SHA-256 hashes, expire after `PASSWORD_RESET_EXPIRE_MINUTES` (default 60), work once, and revoke the account's other sessions when used. Without a configured relay, users see the generic "check your inbox" message but no mail is sent; Superadmins can still reset passwords from `/admin`.
+
 ## Frontend routes
 
 | Route | Purpose |
 | --- | --- |
 | `/login` | Dedicated sign-in page; no public registration |
+| `/forgot-password` | Request a single-use password reset link by work email |
+| `/reset-password` | Choose a new password from an emailed reset link |
 | `/accept-invite` | One-time invitation acceptance and first password setup |
 | `/` | Leads: create, search, filter, and advance leads |
 | `/leads` | Canonical alias for the leads workspace; redirects to `/` and keeps query filters |

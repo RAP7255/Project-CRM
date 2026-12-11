@@ -70,6 +70,20 @@ class PasswordResetRequest(SanitizedModel):
     email: str = Field(min_length=5, max_length=255)
 
 
+class PasswordResetRequestedResponse(BaseModel):
+    detail: str
+    expires_in_minutes: int
+
+
+class PasswordResetValidate(SanitizedModel):
+    token: str = Field(min_length=20)
+
+
+class PasswordResetValidateResponse(BaseModel):
+    email: str
+    expires_at: datetime
+
+
 class PasswordChangeRequest(SanitizedModel):
     current_password: str = Field(min_length=8, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)

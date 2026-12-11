@@ -205,6 +205,70 @@ def send_invite_email(
     )
 
 
+def _password_reset_copy(user: User, reset_url: str, expires_at: datetime) -> tuple[str, str, str]:
+    name = html.escape(user.full_name)
+    url = html.escape(reset_url, quote=True)
+    expiry = expires_at.strftime("%d %b %Y, %H:%M UTC")
+    subject = "Reset your Clarity CRM password"
+    text = (
+        f"Hello {user.full_name},\n\n"
+        "We received a request to reset the password for your Clarity CRM account.\n"
+        f"Choose a new password here:\n{reset_url}\n\n"
+        f"This link expires on {expiry} and can be used once. "
+        "If you did not request a reset, you can ignore this email; your password "
+        "will not change.\n"
+    )
+    html_body = f"""\
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:24px;background:#f4f7f5;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+      <tr><td align="center">
+        <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
+          <tr>
+            <td style="background:#047857;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:700">Clarity CRM</td>
+          </tr>
+          <tr>
+            <td style="padding:28px">
+              <h1 style="margin:0 0 12px;font-size:22px">Hello {name},</h1>
+              <p style="margin:0 0 16px;line-height:1.6">
+                We received a request to reset the password for your Clarity CRM account.
+              </p>
+              <p style="margin:24px 0">
+                <a href="{url}" style="background:#059669;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">Choose a new password</a>
+              </p>
+              <p style="margin:0 0 8px;line-height:1.6;color:#475569;font-size:13px">
+                This link expires on {html.escape(expiry)} and can be used once.
+              </p>
+              <p style="margin:0;line-height:1.6;color:#64748b;font-size:12px">
+                If you did not request a reset, you can ignore this email; your password will not change.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+  </body>
+</html>"""
+    return subject, text, html_body
+
+
+def send_password_reset_email(
+    db: Session,
+    user: User,
+    reset_url: str,
+    expires_at: datetime,
+) -> MailResult:
+    """Send the reset link from the workspace relay.
+
+    No sender mailbox is used: a reset request comes from someone who cannot sign
+    in, so delivery must not depend on that person's own SMTP settings.
+    """
+
+    subject, text, html_body = _password_reset_copy(user, reset_url, expires_at)
+    return send_email(db, to=user.email, subject=subject, text=text, html_body=html_body)
+
+
 def send_welcome_email(db: Session, user: User, actor: User) -> MailResult:
     settings = get_settings()
     sign_in_url = f"{settings.frontend_url}/login"

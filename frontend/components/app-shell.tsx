@@ -106,7 +106,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useFeedback();
-  const isPublic = pathname === "/login" || pathname.startsWith("/accept-invite");
+  const isPublic =
+    pathname === "/login" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname.startsWith("/accept-invite");
   const [user, setUser] = useState<ShellUser | null>(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);

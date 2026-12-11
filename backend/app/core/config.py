@@ -25,6 +25,7 @@ class Settings:
     refresh_token_expire_days: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30"))
     allow_public_registration: bool = os.getenv("ALLOW_PUBLIC_REGISTRATION", "false").lower() == "true"
     invite_expire_hours: int = int(os.getenv("INVITE_EXPIRE_HOURS", "72"))
+    password_reset_expire_minutes: int = int(os.getenv("PASSWORD_RESET_EXPIRE_MINUTES", "60"))
     max_failed_logins: int = int(os.getenv("MAX_FAILED_LOGINS", "5"))
     lockout_minutes: int = int(os.getenv("LOCKOUT_MINUTES", "15"))
     rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "120"))

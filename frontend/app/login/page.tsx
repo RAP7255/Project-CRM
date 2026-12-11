@@ -207,6 +207,11 @@ export default function LoginPage() {
                 </button>
               </div>
             </label>
+            <div className="flex justify-end">
+              <Link href="/forgot-password" className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+                Forgot password?
+              </Link>
+            </div>
             <button className="primary-button w-full" disabled={working}>
               {working ? "Signing in…" : "Sign in"}
             </button>

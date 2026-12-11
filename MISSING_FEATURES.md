@@ -119,7 +119,8 @@
 | --- | --- |
 | **Priority** | P2 |
 | **Area** | Authentication |
-| **Current state** | The login page instructs users to ask their Superadmin. There is no “forgot password” endpoint or email reset flow; the schema contains reset request/confirm models but no public route. |
+| **Status** | **Implemented (December 2026)** — `POST /auth/forgot-password`, `POST /auth/reset-password/validate`, `POST /auth/reset-password`, and the `/forgot-password` and `/reset-password` pages. |
+| **Current state** | Users can request a reset link from the sign-in page. Tokens are stored only as SHA-256 hashes, expire after 60 minutes by default, work once, and are mailed from the workspace relay. A completed reset clears lockout state and revokes every other session. Responses do not reveal whether an email is registered, and requests are audited (`auth.password_reset_requested`, `auth.password_reset_completed`). Admin-initiated resets still exist for accounts without email delivery. |
 | **Impact** | Administrative burden and lockout delays; poor experience for remote users. |
 | **Recommendation** | If policy allows, add a tokenized email reset flow with single-use, short-lived tokens and audit events; otherwise document the admin-only policy in the UI/FAQ (already partially stated). |
 
