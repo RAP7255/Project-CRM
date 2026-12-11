@@ -15,6 +15,10 @@ frontend/.next/
 # Uploads
 backend/uploads/
 
+# Local database and database backups are never committed.
+backend/ai_crm.db
+backups/
+
 # IDE
 .vscode/
 .idea/
