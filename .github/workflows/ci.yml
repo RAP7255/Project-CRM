@@ -1,8 +1,15 @@
 name: CRM CI
 
+# Branch model:
+#   main        -> integration branch; tests only
+#   production  -> release branch; same tests, then deploy
+# A push or pull request to either branch runs the identical backend and
+# frontend checks. Only `production` reaches the deploy job.
 on:
   push:
+    branches: [main, production]
   pull_request:
+    branches: [main, production]
   workflow_dispatch:
     inputs:
       bootstrap_admin:
@@ -47,9 +54,18 @@ jobs:
 
   deploy:
     name: Deploy production (free-tier)
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    if: github.ref == 'refs/heads/production' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     needs: [backend, frontend]
     runs-on: ubuntu-latest
+    # Never let two releases overlap. A queued release waits for the current one.
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    # Optional GitHub Environment: add required reviewers or environment
+    # secrets under Settings -> Environments -> production.
+    environment:
+      name: production
+      url: ${{ vars.RENDER_API_URL }}
     steps:
       - uses: actions/checkout@v4
 

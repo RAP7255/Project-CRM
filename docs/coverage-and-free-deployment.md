@@ -2,12 +2,32 @@
 
 This guide reflects the 20 user-facing routes and code in the current working tree. The QA and gap reports dated 5 December 2026 are historical evidence, not a live re-check of this newer UI. Treat their open/closed labels as needing confirmation against the current app.
 
+## Branch model
+
+| Branch | Purpose | What runs on push / PR |
+| --- | --- | --- |
+| `main` | Integration and ongoing feature work | Backend `pytest`; frontend ESLint, TypeScript check, and production build. No deployment. |
+| `production` | Production release branch | The identical test suite, then migrations, the Render deploy, an API health check, and the Vercel deploy. |
+
+Promote tested work from `main` to `production` with a fast-forward merge so the release history stays linear:
+
+```powershell
+git checkout main
+git pull origin main
+git checkout production
+git pull origin production
+git merge --ff-only main
+git push origin production
+```
+
+Protect both branches: require the CI checks on `main` and `production`, and block force-pushes and deletions. Optionally require a pull request on `production` for a release review; if you do, promote through that pull request instead of pushing directly. Optionally add required reviewers under **Settings → Environments → production**; the workflow already targets that environment.
+
 ## Current page map
 
 | Area | Route(s) | Coverage in the implementation | Review focus |
 | --- | --- | --- | --- |
 | Sign-in and onboarding | `/login`, `/accept-invite` | Password sign-in, invitation validation and acceptance; no public signup flow | Expired/revoked invite, bad credentials, keyboard and small-screen layout |
-| Leads | `/`, `/leads/[id]` | Search/filter/create, lead detail, timeline, scoring, duplicate review/merge | Short viewport create modal; `/leads` is not currently a list route or redirect |
+| Leads | `/`, `/leads`, `/leads/[id]` | Search/filter/create, canonical `/leads` redirect, lead detail, timeline, scoring, duplicate review/merge | Short viewport create modal |
 | Sales workspaces | `/dashboard`, `/today`, `/cockpit`, `/my-performance` | Dashboard, role-scoped queue, manager cockpit and personal metrics | Test each page as agent, manager and Superadmin; confirm unauthorized routes recover cleanly |
 | Contacts and companies | `/contacts` | Contact and company lists, create/edit, linking | Empty states, long lists and narrow layout; there is no separate `/companies` page |
 | Pipeline and activities | `/pipeline`, `/activities`, `/call-notes` | Opportunity stages/deals, work items and call summaries with follow-up tasks | Drag/drop keyboard alternative, overdue states, attachment failures |
@@ -25,7 +45,7 @@ This guide reflects the 20 user-facing routes and code in the current working tr
 4. **Fresh accessibility pass.** Check keyboard focus, Escape, focus return, accessible names, contrast, zoom, and screen-reader dialog announcements across every modal. Shared feedback dialogs manage focus; page-level dialogs still need a control-by-control pass.
 5. **Audit exports.** Add audit events to report CSV and lead data exports, including actor and export scope/row count.
 6. **Notification email delivery.** SMTP account configuration and invite/welcome mail exist in the current tree. Verify which notification events actually send email; preference controls and transport configuration alone do not deliver every notification. Add retries/outbox and delivery logs if email alerts are required.
-7. **Account recovery and privileged login.** Password reset, MFA and SSO are not implemented. Define the recovery policy and add MFA at least for Superadmins before production use.
+7. **Privileged login.** Self-service password reset is implemented; MFA and SSO are still pending. Define the recovery policy and add MFA at least for Superadmins before production use.
 8. **Operations.** Define audit retention, backups/restore tests, attachment persistence, and error/uptime alerts. Free hosting is suitable for preview/demo, not customer data or an availability promise.
 
 The D-01 and D-02 findings appear addressed in the current source: the lead modal is scrollable and chat has a mobile conversation drawer. D-03 and D-09 are also stale: the shell skips notification polling for `it_admin`, and `/profile` now redirects to Settings where profile and session controls exist. Lead detail now uses owner names and human-readable event titles for the examples cited in D-04/D-05. Re-run these checks before marking the historical reports closed. The UI itself was not browser-tested as part of this repository review.
@@ -36,7 +56,7 @@ Use GitHub Actions for CI/CD, Render Free for the FastAPI container, Neon Free f
 
 ### One-time platform setup
 
-1. Push this repository to GitHub and confirm the production branch is named `main`. The deploy job runs only for pushes to `main` or a manual `workflow_dispatch`.
+1. Push this repository to GitHub and confirm both `main` and `production` exist. Production deployments run only for pushes to `production` or a manual `workflow_dispatch` on `production`; `main` runs the same tests without deploying.
 2. Create a Neon PostgreSQL project. Use its **pooled** connection URL for the running API and its **direct** URL for migrations. Enable SSL (`sslmode=require`) and allow GitHub Actions to connect for migrations. Create no production accounts until the migration and sign-in flow are verified.
 3. Create a Render **Web Service** from the `backend` directory with Docker. Set its health check path to `/api/v1/health`; copy its deploy hook URL and public service URL.
 4. Set Render environment values: `DATABASE_URL` (Neon pooled URL), a unique random `SECRET_KEY`, `ENVIRONMENT=production`, `FRONTEND_URL` (Vercel production origin), `CORS_ORIGINS` (that same exact origin), `COOKIE_SECURE=true`, `PASSWORD_REQUIRE_COMPLEXITY=true`, `DB_POOL_SIZE=2`, `DB_MAX_OVERFLOW=3`, and `ENABLE_SCHEDULER=true`. Set `TRUST_PROXY_HEADERS=true` only because Render is the trusted reverse proxy. Keep `AI_PROVIDER=none` unless a separate provider is deliberately configured. Do not set SMTP on Render Free; outbound SMTP is blocked there.
@@ -51,11 +71,11 @@ Use GitHub Actions for CI/CD, Render Free for the FastAPI container, Neon Free f
 
    Create the repository variables `RENDER_API_URL` (Render service origin, without a trailing slash) and optionally `BOOTSTRAP_ADMIN_NAME`. The `NEXT_PUBLIC_API_URL` value must also be set in Vercel's production project environment before the first deploy.
 
-7. For the first deployment, use **Actions → CRM CI → Run workflow**, select `main`, and enable the one-time `bootstrap_admin` option. This applies migrations, creates/promotes the initial Superadmin using the two bootstrap secrets, and deploys the services. Running this option again resets that account's password. Later deployments should leave it unchecked; the application has no public account signup.
-8. Protect `main` with required CI checks. Ensure the migrations in this project are backward-compatible before deploying: the pipeline applies migrations before replacing the API container.
+7. For the first deployment, create and push the `production` branch, switch to it in GitHub, then use **Actions → CRM CI → Run workflow**, select `production`, and enable the one-time `bootstrap_admin` option. This applies migrations, creates/promotes the initial Superadmin using the two bootstrap secrets, and deploys the services. Running this option again resets that account's password. Later deployments should leave it unchecked; the application has no public account signup.
+8. Protect `main` and `production` with required CI checks and blocked force-pushes/deletions. Optionally require a pull request into `production` for release review. Ensure the migrations in this project are backward-compatible before deploying: the pipeline applies migrations before replacing the API container.
 
 ### Pipeline behavior
 
-Every push and pull request runs backend `pytest`, frontend ESLint, TypeScript checking and a production build. A push to `main` (or manually dispatched run on `main`) waits for those checks, applies Alembic migrations using the direct Neon URL, optionally bootstraps the initial Superadmin when explicitly selected, triggers Render, polls the API health endpoint for up to ten minutes, and only then deploys the frontend to Vercel. A failed check, migration, API deployment/health check or frontend deployment fails the workflow.
+Every push and pull request to `main` or `production` runs backend `pytest`, frontend ESLint, TypeScript checking and a production build. A push to `production` (or manually dispatched run on `production`) waits for those checks, applies Alembic migrations using the direct Neon URL, optionally bootstraps the initial Superadmin when explicitly selected, triggers Render, polls the API health endpoint for up to ten minutes, and only then deploys the frontend to Vercel. A failed check, migration, API deployment/health check or frontend deployment fails the workflow. Only one production release runs at a time.
 
 The workflow requires the secrets above before the first production run. It does not provision accounts, domains, backups or file storage. Back up the database independently and test restoration before storing any real records.

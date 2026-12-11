@@ -251,12 +251,21 @@ For production, keep PostgreSQL private, put the frontend and backend behind HTT
 
 ## Development workflow
 
-1. Create a feature branch.
+1. Create a feature branch from `main`.
 2. Add a reviewed Alembic migration for every database schema change.
 3. Run backend tests, frontend linting, type-checking, and production build.
-4. Commit and open a pull request.
+4. Commit and open a pull request into `main`.
+5. Merge into `main`; GitHub Actions runs the full test suite but does not deploy.
+6. Promote the tested commit to production with a fast-forward merge:
 
-GitHub Actions runs backend tests and frontend quality checks for pushes and pull requests.
+```powershell
+git checkout production
+git pull origin production
+git merge --ff-only main
+git push origin production
+```
+
+The same backend and frontend checks run on both branches. Only a push to `production` (or a manual run on that branch) applies migrations and deploys the API and frontend. See [branch model and free deployment](docs/coverage-and-free-deployment.md#branch-model).
 
 ## Additional documentation
 

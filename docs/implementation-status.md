@@ -287,6 +287,13 @@ Planned: refresh-token rotation, password reset, rate limiting, security headers
 - **UI:** The sign-in page links to `/forgot-password`; both `/forgot-password` and `/reset-password` render outside the authenticated app shell. The reset page validates the link on load, shows the account email, and ends on a "Password updated" step.
 - **Verification:** 93 backend tests (eight new reset tests covering hashed storage, generic unknown-email response, link retirement, failed delivery, validation, session revocation, lockout clearing, expiry, and inactive accounts), frontend lint and production build, plus a live browser run: an unknown email produced the generic card; a seeded single-use link reset a temporary account, showed "Password updated", and allowed an API sign-in with the new password; the token was marked used and `auth.password_reset_completed` was recorded. Temporary accounts, tokens, sessions, and audit rows were removed after the check.
 
+## Separate integration and production branches (December 2026)
+
+- **Branch model:** `main` is the integration branch and runs the full test suite on every push and pull request without deploying. `production` is the release branch and runs the identical suite, then migrations, the Render deploy, the API health check, and the Vercel deploy.
+- **Promotion:** fast-forward `production` to the tested `main` commit (`git merge --ff-only main`) and push. The release history stays linear and only the tested commit ships.
+- **Workflow:** `.github/workflows/ci.yml` now triggers on `main` and `production`, gates the deploy job on `refs/heads/production`, runs one production release at a time, and targets the optional `production` GitHub Environment for approvals.
+- **Docs:** README development workflow and the free-deployment guide describe the branch model, first-run bootstrap on `production`, and branch protection recommendations.
+
 ## Repository cleanup (December 2026)
 
 - **Removed dead code:** deleted the unrouted `backend/app/api/test.py` endpoint (never imported by `router.py` or `main.py`) and the empty accidental `backend/package-lock.json` inside the Python backend.
