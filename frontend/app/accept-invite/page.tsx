@@ -7,7 +7,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import BrandMark from "@/components/brand-mark";
 import Icon from "@/components/ui/icons";
 import { apiBase, saveSession } from "@/lib/api";
-import { acceptInviteSchema, validateOrReport } from "@/lib/validation";
+import { acceptInviteSchema, PASSWORD_HINT, validateOrReport } from "@/lib/validation";
 
 type Invite = {
   email: string;
@@ -161,8 +161,9 @@ export default function AcceptInvitePage() {
                 <input name="full_name" className="input" defaultValue={invite.full_name} placeholder="Full name, e.g. Ada Lovelace" required />
               </label>
               <label className="field-label">Password
-                <input name="password" type="password" minLength={8} className="input" placeholder="Password (8+ characters)" required />
+                <input name="password" type="password" minLength={12} className="input" placeholder="Password (12+ characters)" required />
               </label>
+              <p className="-mt-1 text-xs text-slate-400">{PASSWORD_HINT}</p>
               <label className="field-label">Confirm password
                 <input name="confirm_password" type="password" minLength={8} className="input" placeholder="Confirm password" required />
               </label>

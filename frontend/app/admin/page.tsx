@@ -320,10 +320,10 @@ export default function AdminPage() {
   async function resetPassword(user: AdminUser) {
     const newPassword = await prompt({
       title: `Reset password for ${user.full_name}`,
-      description: "Use at least 8 characters. Existing sessions will be revoked and the user will sign in with the new password.",
+      description: "Use at least 12 characters with three of: uppercase, lowercase, numbers, symbols. Existing sessions will be revoked and the user will sign in with the new password.",
       label: "New password",
       type: "password",
-      minLength: 8,
+      minLength: 12,
       required: true,
       confirmLabel: "Reset password",
     });
@@ -912,7 +912,7 @@ export default function AdminPage() {
                   <input name="email" type="email" className="input" placeholder="Work email, e.g. agent@company.com" required />
                 </label>
                 <label className="field-label">Temporary password
-                  <input name="password" type="password" minLength={8} className="input" placeholder="Temporary password (8+ characters)" required />
+                  <input name="password" type="password" minLength={12} className="input" placeholder="Temporary password (12+ characters)" required />
                 </label>
                 <label className="field-label">Role
                   <select name="role" className="input bg-surface" defaultValue="sales_representative">

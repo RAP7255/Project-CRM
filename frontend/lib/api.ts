@@ -90,6 +90,24 @@ function refreshOnce(): Promise<boolean> {
   return refreshInFlight;
 }
 
+function formatApiDetail(detail: unknown, status: number): string {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail.flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const entry = item as { loc?: unknown; msg?: unknown };
+      const field = Array.isArray(entry.loc)
+        ? entry.loc.filter((part) => part !== "body" && part !== "query" && part !== "path" && part !== "header").join(".")
+        : "";
+      const message = (typeof entry.msg === "string" ? entry.msg : "").replace(/^Value error,\s*/i, "").trim();
+      if (!message) return [];
+      return [field ? `${field}: ${message}` : message];
+    });
+    if (parts.length) return parts.join(" · ");
+  }
+  return `Request failed (${status})`;
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   const send = async (bearer: string | null): Promise<Response> => {
     const headers = new Headers(init.headers);
@@ -109,14 +127,13 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = 
   }
 
   if (!response.ok) {
-    let detail = `Request failed (${response.status})`;
+    let detail: unknown;
     try {
-      const payload = (await response.json()) as { detail?: unknown };
-      if (typeof payload.detail === "string") detail = payload.detail;
+      detail = ((await response.json()) as { detail?: unknown }).detail;
     } catch {
-      // Keep the status-based message when the body is not JSON.
+      // Non-JSON error body: fall back to the status-based message.
     }
-    throw new ApiError(detail, response.status);
+    throw new ApiError(formatApiDetail(detail, response.status), response.status);
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -144,14 +161,13 @@ export async function apiDownload(path: string, init: RequestInit = {}, retry = 
   }
 
   if (!response.ok) {
-    let detail = `Request failed (${response.status})`;
+    let detail: unknown;
     try {
-      const payload = (await response.json()) as { detail?: unknown };
-      if (typeof payload.detail === "string") detail = payload.detail;
+      detail = ((await response.json()) as { detail?: unknown }).detail;
     } catch {
-      // Keep the status-based message when the body is not JSON.
+      // Non-JSON error body: fall back to the status-based message.
     }
-    throw new ApiError(detail, response.status);
+    throw new ApiError(formatApiDetail(detail, response.status), response.status);
   }
 
   const disposition = response.headers.get("Content-Disposition") ?? "";

@@ -10,6 +10,25 @@ const employeeId = z
 export const emailSchema = z.email("Enter a valid email address");
 export const emailFieldSchema = z.object({ email: emailSchema });
 
+// Mirrors the backend policy used in production: 12+ characters and at least
+// three of four character classes. Keeping the browser rule at production
+// strength means a password that passes here is always accepted by the API.
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_HINT = "Use 12+ characters with at least three of: uppercase, lowercase, numbers, symbols.";
+
+const PASSWORD_CLASSES = [/[A-Z]/, /[a-z]/, /\d/, /[^A-Za-z0-9]/];
+
+export const strongPassword = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters`)
+  .max(128, "Password must be at most 128 characters")
+  .refine(
+    (value) => PASSWORD_CLASSES.filter((pattern) => pattern.test(value)).length >= 3,
+    "Use at least three of: uppercase letters, lowercase letters, numbers, symbols",
+  );
+
+// Sign-in deliberately stays at 8 characters so older accounts can still reach
+// the change-password flow instead of being blocked before they can fix it.
 export const authFormSchema = z.object({
   email: emailSchema,
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -24,7 +43,7 @@ export const profileFormSchema = z.object({
 export const passwordChangeSchema = z
   .object({
     current_password: z.string().min(8, "Current password must be at least 8 characters"),
-    new_password: z.string().min(8, "New password must be at least 8 characters"),
+    new_password: strongPassword,
     confirm_password: z.string().min(8, "Confirm your new password"),
   })
   .refine((values) => values.new_password === values.confirm_password, {
@@ -33,7 +52,7 @@ export const passwordChangeSchema = z
   });
 
 export const acceptInviteSchema = z.object({
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: strongPassword,
   confirm_password: z.string().min(8, "Confirm your password"),
   full_name: optionalText,
 });
@@ -42,7 +61,7 @@ export const passwordResetRequestSchema = z.object({ email: emailSchema });
 
 export const passwordResetSchema = z
   .object({
-    new_password: z.string().min(8, "Password must be at least 8 characters"),
+    new_password: strongPassword,
     confirm_password: z.string().min(8, "Confirm your new password"),
   })
   .refine((values) => values.new_password === values.confirm_password, {
@@ -84,7 +103,7 @@ export const meetingSummarySchema = z.object({
 export const userCreateSchema = z.object({
   email: emailSchema,
   full_name: trimmed.min(2, "Full name must be at least 2 characters"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: strongPassword,
   role: z.enum(["it_admin", "admin", "sales_representative"]),
   employee_id: z.union([employeeId, z.literal("")]).optional(),
   team_id: trimmed.optional(),

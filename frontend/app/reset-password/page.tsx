@@ -7,7 +7,7 @@ import BrandMark from "@/components/brand-mark";
 import ThemeToggle from "@/components/theme-toggle";
 import Icon from "@/components/ui/icons";
 import { apiBase } from "@/lib/api";
-import { passwordResetSchema, validateOrReport } from "@/lib/validation";
+import { passwordResetSchema, PASSWORD_HINT, validateOrReport } from "@/lib/validation";
 
 type Status = "checking" | "ready" | "invalid" | "done";
 
@@ -170,12 +170,13 @@ export default function ResetPasswordPage() {
                   name="new_password"
                   type="password"
                   autoComplete="new-password"
-                  minLength={8}
+                  minLength={12}
                   required
                   className="input"
-                  placeholder="At least 8 characters"
+                  placeholder="At least 12 characters"
                 />
               </label>
+              <p className="-mt-2 text-xs text-slate-400">{PASSWORD_HINT}</p>
               <label className="field-label">
                 Confirm new password
                 <input

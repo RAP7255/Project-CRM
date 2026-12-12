@@ -642,14 +642,14 @@ export default function SettingsClient({ initialTab }: { initialTab: SettingsTab
         <div role="tabpanel" id="settings-panel-security" aria-labelledby="settings-tab-security" className="grid gap-6">
           <section className="rounded-2xl border border-slate-200 bg-surface p-5 shadow-sm md:p-6">
             <h2 className="text-lg font-semibold">Change password</h2>
-            <p className="mt-1 text-sm text-slate-500">Changing your password signs out every device, including this one.</p>
+            <p className="mt-1 text-sm text-slate-500">Use 12+ characters with at least three of: uppercase, lowercase, numbers, symbols. Changing your password signs out every device, including this one.</p>
             <form onSubmit={changePassword} className="mt-5 space-y-4">
               <label className="field-label">Current password
                 <input name="current_password" type="password" autoComplete="current-password" minLength={8} className="input" placeholder="Current password" required />
               </label>
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="field-label">New password
-                  <input name="new_password" type="password" autoComplete="new-password" minLength={8} className="input" placeholder="New password (8+ characters)" required />
+                  <input name="new_password" type="password" autoComplete="new-password" minLength={12} className="input" placeholder="New password (12+ characters)" required />
                 </label>
                 <label className="field-label">Confirm new password
                   <input name="confirm_password" type="password" autoComplete="new-password" minLength={8} className="input" placeholder="Repeat the new password" required />
