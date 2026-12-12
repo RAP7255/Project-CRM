@@ -4,6 +4,14 @@ Set BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_PASSWORD, and optionally
 BOOTSTRAP_ADMIN_NAME, then run this script from backend/.
 """
 import os
+import sys
+from pathlib import Path
+
+# Allow `python scripts/bootstrap_it_admin.py` from backend/ without requiring
+# PYTHONPATH or an editable install.
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.core.database import SessionLocal
 from app.core.security import hash_password
