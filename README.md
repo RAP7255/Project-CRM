@@ -130,9 +130,9 @@ uvicorn app.main:app --reload
 
 Useful URLs:
 
-- API documentation: `http://localhost:8000/docs`
+- API documentation: `http://localhost:8000/docs` (branded sign-in at `/docs-login`; set `DOCS_USERNAME` and `DOCS_PASSWORD`; move the paths with `DOCS_PATH`/`OPENAPI_PATH`)
 - Health check: `http://localhost:8000/api/v1/health`
-- Database check: `http://localhost:8000/db-test`
+- Database check: `http://localhost:8000/db-test` (development only; returns 404 in production)
 
 ### 5. Configure and start the frontend
 
@@ -206,7 +206,7 @@ All application API routes are prefixed with `/api/v1`.
 | Notifications | `/notifications` |
 | AI assistance | `/ai` |
 
-Use `http://localhost:8000/docs` for full request, response, and bearer-token authorization details.
+Use `http://localhost:8000/docs` for full request, response, and bearer-token authorization details. Swagger UI and the OpenAPI JSON are protected by a branded sign-in page at `/docs-login`; there is no Basic-auth prompt and no anonymous access. A successful sign-in creates a signed, HttpOnly session cookie that expires after `DOCS_SESSION_MINUTES` (default 480) and is invalidated automatically if `DOCS_USERNAME` or `DOCS_PASSWORD` changes. Login attempts are throttled per IP. If either credential is unset, the docs routes are not registered at all. The routes are configurable with `DOCS_PATH`, `REDOC_PATH`, `OPENAPI_PATH`, `DOCS_LOGIN_PATH`, and `DOCS_LOGOUT_PATH`.
 
 ## Verification
 
@@ -245,9 +245,9 @@ docker compose up --build
 After startup:
 
 - Frontend: `http://localhost:3000`
-- Backend API docs: `http://localhost:8000/docs`
+- Backend API docs: `http://localhost:8000/docs` (sign in at `/docs-login`; set `DOCS_USERNAME` and `DOCS_PASSWORD`)
 
-For production, keep PostgreSQL private, put the frontend and backend behind HTTPS, provide secrets through the deployment platform, and configure PostgreSQL backups.
+For production, keep PostgreSQL private, put the frontend and backend behind HTTPS, provide secrets through the deployment platform, and configure PostgreSQL backups. Swagger stays disabled in production unless `DOCS_ENABLED=true` is set together with `DOCS_USERNAME` and `DOCS_PASSWORD`. When enabled, it is protected by the docs login page and signed session cookie; no unauthenticated request reaches `/docs`, `/redoc`, or the OpenAPI JSON. Set `DOCS_PATH`/`OPENAPI_PATH` to non-obvious values if you also want to keep it off the default `/docs` path.
 
 ## Development workflow
 

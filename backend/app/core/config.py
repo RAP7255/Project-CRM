@@ -11,6 +11,35 @@ def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, "true" if default else "false").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def normalize_route_path(value: str | None, fallback: str) -> str:
+    """Normalise a configurable URL path such as /docs or /internal/api-docs."""
+    cleaned = (value or "").strip()
+    if not cleaned:
+        return fallback
+    if not cleaned.startswith("/"):
+        cleaned = f"/{cleaned}"
+    cleaned = cleaned.rstrip("/")
+    return cleaned or fallback
+
+
+def docs_enabled_for(
+    environment: str,
+    raw: str | None,
+    username: str = "",
+    password: str = "",
+) -> bool:
+    """API docs are only served when credentials are configured.
+
+    Production defaults to off; set DOCS_ENABLED=true to enable them there.
+    Without DOCS_USERNAME and DOCS_PASSWORD the docs stay disabled everywhere.
+    """
+    if not username.strip() or not password:
+        return False
+    if raw is not None:
+        return raw.strip().lower() in {"1", "true", "yes", "on"}
+    return environment.strip().lower() != "production"
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = os.getenv("APP_NAME", "AI CRM API")
@@ -34,7 +63,22 @@ class Settings:
     trust_proxy_headers: bool = _bool("TRUST_PROXY_HEADERS", False)
     security_headers_enabled: bool = _bool("SECURITY_HEADERS_ENABLED", True)
     hsts_seconds: int = int(os.getenv("HSTS_SECONDS", "31536000"))
-    docs_enabled: bool = _bool("DOCS_ENABLED", os.getenv("ENVIRONMENT", "development").lower() != "production")
+    docs_path: str = normalize_route_path(os.getenv("DOCS_PATH"), "/docs")
+    redoc_path: str = normalize_route_path(os.getenv("REDOC_PATH"), "/redoc")
+    openapi_path: str = normalize_route_path(os.getenv("OPENAPI_PATH"), "/openapi.json")
+    docs_login_path: str = normalize_route_path(os.getenv("DOCS_LOGIN_PATH"), "/docs-login")
+    docs_logout_path: str = normalize_route_path(os.getenv("DOCS_LOGOUT_PATH"), "/docs-logout")
+    docs_session_minutes: int = int(os.getenv("DOCS_SESSION_MINUTES", "480"))
+    docs_login_rate_limit: int = int(os.getenv("DOCS_LOGIN_RATE_LIMIT", "5"))
+    docs_login_window_seconds: int = int(os.getenv("DOCS_LOGIN_WINDOW_SECONDS", "300"))
+    docs_username: str = os.getenv("DOCS_USERNAME", "")
+    docs_password: str = os.getenv("DOCS_PASSWORD", "")
+    docs_enabled: bool = docs_enabled_for(
+        os.getenv("ENVIRONMENT", "development"),
+        os.getenv("DOCS_ENABLED"),
+        os.getenv("DOCS_USERNAME", ""),
+        os.getenv("DOCS_PASSWORD", ""),
+    )
     password_min_length: int = int(os.getenv("PASSWORD_MIN_LENGTH", "8"))
     password_require_complexity: bool = _bool("PASSWORD_REQUIRE_COMPLEXITY", False)
     db_pool_size: int = int(os.getenv("DB_POOL_SIZE", "10"))

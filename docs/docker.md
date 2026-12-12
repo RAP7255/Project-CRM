@@ -10,7 +10,7 @@ Get-Content .env.docker | ForEach-Object { $name, $value = $_ -split '=', 2; Set
 docker compose up --build
 ```
 
-The frontend is served on `http://localhost:3000`; FastAPI documentation is at `http://localhost:8000/docs`.
+The frontend is served on `http://localhost:3000`; FastAPI documentation is available at `http://localhost:8000/docs` only when `DOCS_USERNAME` and `DOCS_PASSWORD` are set. Visitors sign in through the branded `/docs-login` page, which issues a signed, HttpOnly session cookie; there is no Basic-auth fallback. Use `DOCS_PATH`/`OPENAPI_PATH` to move the docs off the default paths and `DOCS_LOGIN_PATH`/`DOCS_LOGOUT_PATH` to move the sign-in routes.
 
 ## Production note
 

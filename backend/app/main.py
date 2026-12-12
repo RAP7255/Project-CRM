@@ -1,7 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -27,6 +27,7 @@ from app.core.audit_middleware import audit_request
 from app.core.config import get_settings
 from app.core.database import engine
 from app.core.dependencies import business_user
+from app.core.docs_auth import DocsAuthMiddleware, register_docs_auth_routes
 from app.core.rate_limit import RateLimitMiddleware
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.services.email_outbox import email_outbox_worker
@@ -50,15 +51,36 @@ app = FastAPI(
     title=settings.app_name,
     version="0.3.0",
     lifespan=lifespan,
-    docs_url="/docs" if settings.docs_enabled else None,
-    redoc_url="/redoc" if settings.docs_enabled else None,
-    openapi_url="/openapi.json" if settings.docs_enabled else None,
+    docs_url=settings.docs_path if settings.docs_enabled else None,
+    redoc_url=settings.redoc_path if settings.docs_enabled else None,
+    openapi_url=settings.openapi_path if settings.docs_enabled else None,
+    swagger_ui_oauth2_redirect_url=(
+        f"{settings.docs_path}/oauth2-redirect" if settings.docs_enabled else None
+    ),
 )
 
 # Middleware order: the last added runs first. Security headers wrap everything
 # so even error responses carry them; rate limiting is applied before routing.
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware)
+
+# Swagger/ReDoc expose the whole API surface, so they require a signed-in
+# documentation session. Docs are only enabled when DOCS_USERNAME and
+# DOCS_PASSWORD are configured; there is no anonymous or Basic-auth fallback.
+if settings.docs_enabled:
+    app.add_middleware(
+        DocsAuthMiddleware,
+        username=settings.docs_username,
+        password=settings.docs_password,
+        secret_key=settings.secret_key,
+        login_path=settings.docs_login_path,
+        protected_paths=(
+            settings.docs_path,
+            settings.redoc_path,
+            settings.openapi_path,
+            f"{settings.docs_path}/oauth2-redirect",
+        ),
+    )
 
 # Every mutating request is audited with a request ID; private bodies are redacted.
 app.middleware("http")(audit_request)
@@ -96,14 +118,26 @@ app.include_router(chat_ws_router, prefix=settings.api_prefix, tags=["chat"])
 app.include_router(reports_router, prefix=settings.api_prefix, tags=["reports"], dependencies=business_only)
 app.include_router(admin_router, prefix=settings.api_prefix, tags=["administration"])
 
+if settings.docs_enabled:
+    register_docs_auth_routes(app, settings)
+
 
 @app.get("/")
 def root():
     return {"message": "AI CRM API is running"}
 
 
+@app.get("/health", include_in_schema=False)
+def health_alias():
+    """Root-level health probe; the canonical route is /api/v1/health."""
+    return {"status": "healthy"}
+
+
 @app.get("/db-test")
 def database_test():
+    # Integrated development aid only; never exposed on a production deployment.
+    if settings.is_production:
+        raise HTTPException(status_code=404, detail="Not Found")
     with engine.connect() as connection:
         result = connection.execute(text("SELECT 1"))
         return {"database": "connected", "result": result.scalar()}
