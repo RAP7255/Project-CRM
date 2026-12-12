@@ -1,91 +1,329 @@
+<div align="center">
+
 # Clarity AI CRM
 
-Clarity is a full-stack, AI-assisted customer relationship management application. It helps sales teams manage leads, contacts, companies, opportunities, activities, reminders, and sales insights from one workspace.
+**An AI-assisted customer relationship workspace for modern sales teams.**
 
-The project uses a Next.js frontend, FastAPI backend, PostgreSQL database, SQLAlchemy, Alembic migrations, and Docker support.
+Manage leads, contacts, companies, pipeline, activities, and coaching insights — all from one clean, role-aware workspace.
 
-## Features
+[![CI](https://github.com/RAP7255/Project-CRM/actions/workflows/ci.yml/badge.svg)](https://github.com/RAP7255/Project-CRM/actions/workflows/ci.yml)
+[![Next.js](https://img.shields.io/badge/Next.js-16.3.5-black?logo=nextdotjs)](https://nextjs.org)
+[![React](https://img.shields.io/badge/React-19.2-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.141-009688?logo=fastapi)](https://fastapi.tiangolo.com)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%2B-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 
-### CRM workspace
+[Live app](https://clarity-chi-plum.vercel.app) · [API health](https://project-crm-6r3u.onrender.com/api/v1/health) · [Documentation](#documentation-index)
 
-- JWT sign-in, sign-out, dedicated `/login`, and protected API access; accounts are provisioned by the Superadmin
-- Self-service password reset by emailed single-use link, plus admin-initiated resets
-- Exactly three roles: Superadmin (accounts, logs, monitoring), Manager (team data), and Sales Agent (own data)
-- Lead creation, search, filtering, status updates, and archiving
-- Contact and company management with contact-to-company linking
-- Opportunity pipeline with deal value, probability, expected close date, and drag-and-drop stages
-- Activities for calls, emails, meetings, notes, tasks, and follow-ups
-- Due-date tracking, completion state, notifications, and overdue reminders
-- Dashboard metrics for leads, pipeline value, won revenue, opportunities, and follow-ups
+</div>
 
-### AI assistance
+---
 
-- A role-scoped **Today** queue: overdue follow-ups, work due soon, leads needing contact, and at-risk deals
-- Explainable next-best-action for every lead, with reasons, channel, priority, and due date
-- Deal-risk flags on the pipeline and in the work queue
-- **Team cockpit** for managers: forecast, team workload, pipeline hygiene, coaching signals, and recent wins
-- **Call notes** that turn a transcript into a summary, objections, next actions, and follow-up tasks
-- **Duplicate lead detection** with an explained confidence score and a safe merge that keeps activity history
-- Explainable lead scoring with hot/warm/cold classification
-- Follow-up email drafting
-- Conversation summaries and suggested next actions
+## Table of contents
 
-Recommendations are rules-first and work without an external model. Set `AI_PROVIDER=openai` (any OpenAI-compatible endpoint) or `AI_PROVIDER=ollama` to let a model improve coaching notes, drafts, and summaries. If the provider fails, the CRM silently uses the built-in rules.
+- [What is Clarity?](#what-is-clarity)
+- [Highlights](#highlights)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Roles and permissions](#roles-and-permissions)
+- [User manual](#user-manual)
+  - [Sign-in and onboarding](#sign-in-and-onboarding)
+  - [Leads](#leads)
+  - [Contacts and companies](#contacts-and-companies)
+  - [Pipeline and opportunities](#pipeline-and-opportunities)
+  - [Activities and follow-ups](#activities-and-follow-ups)
+  - [Today queue](#today-queue)
+  - [Dashboard](#dashboard)
+  - [Manager cockpit](#manager-cockpit)
+  - [My performance](#my-performance)
+  - [Reports](#reports)
+  - [AI assistance](#ai-assistance)
+  - [Call notes](#call-notes)
+  - [Internal chat](#internal-chat)
+  - [Notifications and email](#notifications-and-email)
+  - [Settings and profile](#settings-and-profile)
+  - [Superadmin console](#superadmin-console)
+  - [Info and help](#info-and-help)
+- [Getting started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Quick start with Docker](#quick-start-with-docker)
+  - [Manual local setup](#manual-local-setup)
+  - [Creating the first Superadmin](#creating-the-first-superadmin)
+- [Configuration reference](#configuration-reference)
+- [API reference](#api-reference)
+- [Security model](#security-model)
+- [Testing and quality](#testing-and-quality)
+- [Deployment](#deployment)
+  - [Branch model](#branch-model)
+  - [Free-tier stack](#free-tier-stack)
+  - [One-time platform setup](#one-time-platform-setup)
+  - [CI/CD pipeline](#cicd-pipeline)
+- [Troubleshooting and FAQ](#troubleshooting-and-faq)
+- [Project structure](#project-structure)
+- [Known limitations and roadmap](#known-limitations-and-roadmap)
+- [Contributing](#contributing)
+- [Documentation index](#documentation-index)
+
+---
+
+## What is Clarity?
+
+**Clarity** is a full-stack, AI-assisted CRM for sales teams. It keeps the everyday sales workflow in one place: capture a lead, qualify it with explainable scoring, work it through a pipeline, log calls and follow-ups, and get coaching hints — without needing an external model to function.
+
+The product is built around three principles:
+
+1. **Role-scoped by default.** Managers see their team; agents see their own records. Nobody has unrestricted access to customer data.
+2. **Rules-first AI.** Recommendations, scores, and risk flags work out of the box. An AI provider is optional and only improves the wording.
+3. **Safe, self-hostable, deployable on free tiers.** JWT auth, rotating refresh tokens, encrypted chat, audited exports, and a hardened API-docs surface.
+
+> Clarity is suitable for demos, pilots, and internal evaluation on free hosting. Review the [security model](#security-model) and [known limitations](#known-limitations-and-roadmap) before storing real customer data.
+
+---
+
+## Highlights
+
+| Area | What you get |
+| --- | --- |
+| 🧭 **Workspace** | Leads, contacts, companies, opportunities, activities, reminders, and dashboards in one shell |
+| 🤖 **Explainable AI** | Next-best-action, lead scoring (hot/warm/cold), deal-risk flags, duplicate detection, call summaries, email drafts |
+| 🛡️ **Roles & RBAC** | Superadmin, Manager, and Sales Agent with strict data scoping |
+| 🔐 **Auth** | JWT access tokens + rotating refresh tokens, lockout, rate limiting, session management |
+| ✉️ **Email** | Self-service password reset, invitations, per-user SMTP, and a transactional notification outbox with retries |
+| 💬 **Encrypted chat** | End-to-end encrypted direct and group conversations with key backup and recovery |
+| 📊 **Reporting** | Role-scoped reports with CSV export and audit logging |
+| 🧾 **Audit** | Login, admin, and export events recorded for Superadmin review |
+| 📚 **Protected API docs** | Branded docs login, signed HttpOnly session cookie, CSRF, throttling, configurable paths, fail-closed |
+| 🚀 **Free-tier deploy** | Neon (Postgres) + Render (API) + Vercel (frontend) with a two-branch CI/CD model |
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Zod |
+| Backend | FastAPI, Starlette, Pydantic v2, Uvicorn |
+| Database | PostgreSQL 14+ in production, SQLite for quick local runs |
+| ORM & migrations | SQLAlchemy 2, Alembic |
+| Auth & crypto | PyJWT, `hashlib.scrypt` password hashing, `cryptography` for encrypted secrets/chat |
+| Email | SMTP (workspace relay or per-user mailbox) |
+| Realtime | WebSockets (internal chat) |
+| Testing | pytest (backend), ESLint + TypeScript + production build (frontend) |
+| Containers | Docker + Docker Compose |
+| CI/CD | GitHub Actions |
+
+---
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    U[Browser] -->|HTTPS| F[Next.js frontend<br/>Vercel]
+    F -->|REST / JWT| B[FastAPI backend<br/>Render]
+    B -->|SQLAlchemy| D[(PostgreSQL<br/>Neon)]
+    B -->|SMTP| M[Email relay]
+    B -->|optional| A[External AI provider]
+```
+
 ```text
-Next.js + React frontend       http://localhost:3000
-             │ REST API / JWT
+Next.js + React frontend        http://localhost:3000
+             │  REST API / JWT
              ▼
-FastAPI backend                http://localhost:8000
+FastAPI backend                 http://localhost:8000
              │
              ▼
 PostgreSQL + Alembic migrations
 ```
 
-## Repository layout
+- The frontend is a statically built Next.js app that talks to the API over HTTPS using a bearer token.
+- The backend is stateless apart from the database; background jobs (scheduler + email outbox) run inside the process, so **run a single instance** unless you move those workers out.
+- Database schema changes are versioned with Alembic and applied before each production release.
 
-```text
-Project-CRM/
-├── frontend/                 # Next.js CRM interface
-├── backend/
-│   ├── app/                  # FastAPI routes, models, schemas, security
-│   ├── migrations/           # Alembic migrations
-│   └── tests/                # Backend regression tests
-├── docs/                     # Module, Docker, and migration notes
-├── docker-compose.yml        # Full containerized stack
-└── .github/workflows/ci.yml  # GitHub Actions checks
+---
+
+## Roles and permissions
+
+Clarity has exactly **three active roles**. Business data is never unrestricted.
+
+| Capability | 🟣 Superadmin | 🟢 Manager | 🔵 Sales Agent |
+| --- | :---: | :---: | :---: |
+| Manage accounts, invites, teams, territories | ✅ | — | — |
+| View monitoring, health, sessions, audit logs | ✅ | — | — |
+| View **all** customer data | ❌ | ❌ | ❌ |
+| View own team's customer data | — | ✅ | — |
+| View only own customer data | — | — | ✅ |
+| Create / edit leads, contacts, deals, activities | — | ✅ | ✅ |
+| See private notes by other users | ❌ | ❌ | ❌ |
+| Access the Manager cockpit | — | ✅ | — |
+| Access personal performance | — | — | ✅ |
+
+**Important:** A Superadmin is a *system* role. It administers the workspace but **cannot read customer records**. This is deliberate separation of duties. Legacy roles (`hr_admin`, `viewer`) are inactive and exist only for data compatibility.
+
+---
+
+## User manual
+
+A route-by-route guide to the product. The same navigation appears in the app shell after sign-in.
+
+### Sign-in and onboarding
+
+- **`/login`** — Dedicated sign-in page. There is **no public sign-up**; accounts are provisioned by the Superadmin.
+- **`/accept-invite`** — Accept a one-time invitation and set your first password.
+- **`/forgot-password`** — Request a single-use reset link to your work email.
+- **`/reset-password`** — Choose a new password from an emailed link.
+
+Access tokens are short-lived and refreshed automatically. Refresh tokens rotate on every use, so a stolen token can be used at most once before the chain breaks.
+
+### Leads
+
+- **`/`** — The leads workspace: create, search, filter, and advance leads.
+- **`/leads`** — Canonical alias that redirects to `/` and preserves query filters (bookmarks and integrations keep working).
+- **`/leads/[id]`** — Lead detail: timeline, next best action, duplicate detection, and safe merge.
+
+**What you can do**
+
+- Create a lead, assign an owner (within your role scope), and track status.
+- Search and filter by status, owner, and other attributes.
+- See an explainable lead score (hot / warm / cold) with reasons.
+- Open a lead timeline of calls, emails, meetings, notes, and tasks.
+- Detect likely duplicates with an explained confidence score and merge without losing activity history.
+
+### Contacts and companies
+
+- **`/contacts`** — Manage contacts and company records, link contacts to companies, and view empty states, long lists, and related records.
+
+There is no separate `/companies` page; companies are managed from the contacts workspace.
+
+### Pipeline and opportunities
+
+- **`/pipeline`** — Kanban board of opportunities with drag-and-drop stages.
+
+Each deal carries value, probability, expected close date, and stage. At-risk deals are flagged on the board and in the work queue.
+
+### Activities and follow-ups
+
+- **`/activities`** — Tasks, notes, calls, meetings, and follow-ups.
+
+Track due dates, completion state, and overdue reminders. Private notes stay author-only — no oversight role can read them.
+
+### Today queue
+
+- **`/today`** — A role-scoped work queue that surfaces:
+  - overdue follow-ups,
+  - work due soon,
+  - leads that need contact,
+  - at-risk deals.
+
+Every item comes with a recommended next action, channel, priority, and due date.
+
+### Dashboard
+
+- **`/dashboard`** — Live KPIs: leads, pipeline value, won revenue, open opportunities, and follow-ups, plus reminders and notifications.
+
+### Manager cockpit
+
+- **`/cockpit`** — Manager-only view of forecast, team workload, pipeline hygiene, coaching signals, and recent wins.
+
+### My performance
+
+- **`/my-performance`** — A Sales Agent's personal metrics, momentum, and focus list.
+
+### Reports
+
+- **`/reports`** — Generate, review, and export role-scoped reports to CSV. Exports are audited with actor and scope.
+
+### AI assistance
+
+- **`/ai-assist`** — Lead scoring, follow-up email drafts, and conversation summaries.
+- **`/call-notes`** — Turn a call transcript into a summary, objections, next actions, and linked follow-up tasks.
+
+Recommendations are **rules-first** and work with no external model. Set `AI_PROVIDER=openai` (any OpenAI-compatible endpoint) or `AI_PROVIDER=ollama` to let a model improve coaching notes, drafts, and summaries. If the provider fails, the CRM silently falls back to the built-in rules.
+
+### Internal chat
+
+- **`/chat`** — End-to-end encrypted direct and group conversations with attachments and delivery state.
+
+Messages are encrypted in the browser. A password-wrapped key backup lets you recover chat history on a new browser or device. The server never sees plaintext message content.
+
+### Notifications and email
+
+- **`/notification-settings`** — Choose which events alert you and through which channel.
+
+In-app alerts are queued transactionally; email delivery runs through a background **outbox** with retries and backoff, so a mail outage never fails the business action. Invitations and account mail can use the workspace relay or each user's own SMTP mailbox. Password-reset mail always uses the workspace relay because the requester cannot sign in.
+
+> On Render Free, outbound SMTP ports 25/465/587 are blocked. Use a relay reachable on an allowed port, or run the API somewhere that permits SMTP.
+
+### Settings and profile
+
+- **`/settings`** — Profile, security, active sessions, mail account, and appearance.
+- **`/profile`** — Redirects to the profile and session controls in Settings.
+
+You can sign out other sessions, rotate your password, and store your own SMTP credentials (encrypted at rest and never returned by the API).
+
+### Superadmin console
+
+- **`/admin`** — Accounts, invitations, teams, territories, monitoring, health, sessions, and audit logs.
+
+Superadmins provision all accounts. Re-running the bootstrap resets that account's password and clears any lockout.
+
+### Info and help
+
+- **`/info`** — Product guide and frequently asked questions.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- **Python 3.11+**
+- **Node.js 22+** with npm
+- **PostgreSQL 14+** (or use SQLite for a quick local run)
+- **Git**
+- **Docker Desktop** (optional, for the containerized stack)
+
+### Quick start with Docker
+
+Docker Compose starts PostgreSQL, FastAPI, and Next.js together.
+
+```powershell
+cd Project-CRM
+Copy-Item .env.docker.example .env.docker
+# Edit .env.docker and set strong POSTGRES_PASSWORD and SECRET_KEY values.
+
+Get-Content .env.docker | ForEach-Object {
+  $name, $value = $_ -split '=', 2
+  Set-Item -Path "Env:$name" -Value $value
+}
+
+docker compose up --build
 ```
 
-## Prerequisites
+Then open:
 
-- Python 3.11 or newer
-- Node.js 22 or newer with npm
-- PostgreSQL 14 or newer
-- Git
-- Docker Desktop (optional)
+- Frontend: `http://localhost:3000`
+- Backend health: `http://localhost:8000/api/v1/health`
 
-## Run locally
+See [Docker deployment](docs/docker.md) for details.
 
-### 1. Create the PostgreSQL database
+### Manual local setup
 
-Start PostgreSQL, then create a database named `ai-crm`:
+#### 1. Create the database
+
+Start PostgreSQL and create a database (skip if it already exists):
 
 ```powershell
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -c "CREATE DATABASE \"ai-crm\";"
 ```
 
-Skip this command if it already exists.
-
-### 2. Configure the backend
+#### 2. Configure the backend
 
 ```powershell
-cd E:\Project-CRM\Project-CRM\backend
+cd backend
 Copy-Item .env.example .env
 ```
 
-Edit `backend/.env`:
+Edit `backend/.env` with your own values:
 
 ```env
 DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/ai-crm
@@ -95,7 +333,7 @@ SECRET_KEY=replace-with-a-long-random-secret-at-least-32-characters
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 ```
 
-If your password includes URL-reserved characters such as `#`, `@`, `:`, `/`, or `%`, URL-encode it. For example, `#` becomes `%23`.
+If your password contains URL-reserved characters (`#`, `@`, `:`, `/`, `%`), URL-encode them (for example, `#` becomes `%23`).
 
 Create a virtual environment and install dependencies:
 
@@ -106,111 +344,239 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt -r requirements-crm.txt
 ```
 
-### 3. Apply database migrations
+#### 3. Apply database migrations
 
-For a fresh database:
+Fresh database:
 
 ```powershell
 alembic upgrade head
 ```
 
-For an existing database that already has the CRM tables from an earlier setup, register it without recreating tables:
+Existing database that already has the CRM tables:
 
 ```powershell
 alembic stamp head
 ```
 
-### 4. Start the backend
+See [Database migrations](docs/migrations.md).
 
-From `backend/` with the virtual environment active:
+#### 4. Start the backend
 
 ```powershell
 uvicorn app.main:app --reload
 ```
 
-Useful URLs:
-
-- API documentation: `http://localhost:8000/docs` (branded sign-in at `/docs-login`; set `DOCS_USERNAME` and `DOCS_PASSWORD`; move the paths with `DOCS_PATH`/`OPENAPI_PATH`)
 - Health check: `http://localhost:8000/api/v1/health`
-- Database check: `http://localhost:8000/db-test` (development only; returns 404 in production)
+- Database check: `http://localhost:8000/db-test` (development only; `404` in production)
 
-### 5. Configure and start the frontend
+#### 5. Configure and start the frontend
 
-Open a second terminal:
+In a second terminal:
 
 ```powershell
-cd E:\Project-CRM\Project-CRM\frontend
+cd frontend
 Set-Content .env.local "NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1"
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. You are redirected to the dedicated `/login` page; there is no public sign-up. Accounts are created by the Superadmin through the admin console or a one-time invitation link. For local development, the frontend stores the session token in local storage.
+Open `http://localhost:3000`. You are redirected to `/login`. There is no public sign-up — create the first account with the bootstrap script below.
 
-### 6. Configure email delivery (optional)
+#### 6. Configure email delivery (optional)
 
-Invitations and account emails are sent through the signed-in Superadmin's mailbox. Each user can add their own SMTP account under **Settings → Email**. Passwords are encrypted at rest and never returned by the API.
+Invitations and account emails can use a signed-in Superadmin's mailbox, or a shared relay via the `SMTP_*` variables in `backend/.env`. If neither is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely.
 
-To use one shared relay instead, set the `SMTP_*` values in `backend/.env` (see `backend/.env.example`). If neither is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely.
+### Creating the first Superadmin
 
-Notification alerts are emailed only for the events a user enables under **Settings → Notifications**. Each email is queued in the `email_outbox` table inside the transaction that creates the in-app alert, then delivered by a background worker with retries and backoff, so a mail outage never fails the business action. Delivery uses the workspace relay when configured and otherwise the recipient's own mailbox. Turn the worker off with `ENABLE_EMAIL_WORKER=false` when an external process handles the queue; tune the poll interval with `EMAIL_OUTBOX_INTERVAL_SECONDS`.
+The app does **not** auto-create accounts. Provision the first Superadmin with the bootstrap script. Set the variables in your shell for that run only:
 
-Password reset emails always use the workspace relay (`SMTP_*`), because the person requesting a reset cannot sign in and therefore cannot rely on their own mailbox settings. Reset links are stored only as SHA-256 hashes, expire after `PASSWORD_RESET_EXPIRE_MINUTES` (default 60), work once, and revoke the account's other sessions when used. Without a configured relay, users see the generic "check your inbox" message but no mail is sent; Superadmins can still reset passwords from `/admin`.
+```powershell
+cd backend
 
-## Frontend routes
+$env:DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB?sslmode=require'
+$env:BOOTSTRAP_ADMIN_EMAIL='admin@example.com'
+$env:BOOTSTRAP_ADMIN_PASSWORD='choose-a-strong-password'
+$env:BOOTSTRAP_ADMIN_NAME='Workspace Admin'
 
-| Route | Purpose |
+.\venv\Scripts\python.exe scripts\bootstrap_it_admin.py
+```
+
+Expected output:
+
+```text
+IT Admin created: admin@example.com role=it_admin active=True locked=False db_host=... db=...
+```
+
+The script creates the account if missing, or promotes/resets an existing one. Re-running it also **clears failed-login lockouts**. Then sign in at `/login`.
+
+> In CI/CD, the same step runs as a one-time GitHub Actions job (see [One-time platform setup](#one-time-platform-setup)).
+
+---
+
+## Configuration reference
+
+All backend settings are environment variables (see `backend/.env.example`). Never commit real secrets.
+
+### Core
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `APP_NAME` | `AI CRM API` | Display name in API metadata |
+| `ENVIRONMENT` | `development` | `development`, `testing`, or `production` |
+| `DATABASE_URL` | `sqlite:///./ai_crm.db` | Runtime database connection |
+| `DATABASE_URL_UNPOOLED` | *(empty)* | Direct URL used by Alembic migrations (Neon) |
+| `FRONTEND_URL` | `http://localhost:3000` | Frontend origin for links and CORS |
+| `CORS_ORIGINS` | *(empty)* | Extra comma-separated allowed origins |
+| `SECRET_KEY` | dev placeholder | Token/session signing — **replace in production** |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | Access-token lifetime |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | `30` | Refresh-token lifetime |
+| `ALLOW_PUBLIC_REGISTRATION` | `false` | Keep false; accounts are admin-provisioned |
+| `INVITE_EXPIRE_HOURS` | `72` | Invitation lifetime |
+
+### Security and auth
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MAX_FAILED_LOGINS` | `5` | Failed attempts before lockout |
+| `LOCKOUT_MINUTES` | `15` | Lockout duration |
+| `RATE_LIMIT_PER_MINUTE` | `120` | General per-minute API limit |
+| `AUTH_RATE_LIMIT_PER_MINUTE` | `10` | Auth endpoint limit |
+| `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate-limit window |
+| `TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-*` from a reverse proxy |
+| `SECURITY_HEADERS_ENABLED` | `true` | Emit security headers |
+| `HSTS_SECONDS` | `31536000` | HSTS max-age |
+| `PASSWORD_MIN_LENGTH` | `8` | Minimum password length |
+| `PASSWORD_REQUIRE_COMPLEXITY` | `false` | Enforce complexity classes |
+| `PASSWORD_RESET_EXPIRE_MINUTES` | `60` | Reset-link expiry |
+| `COOKIE_SECURE` | `false` | Secure cookie flag (true on HTTPS) |
+| `COOKIE_DOMAIN` | *(empty)* | Cookie domain override |
+
+### API documentation (Swagger / ReDoc / OpenAPI)
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DOCS_ENABLED` | off in production | Must be `true` (with credentials) to serve docs in production |
+| `DOCS_USERNAME` | *(empty)* | Docs login username — docs disabled if unset |
+| `DOCS_PASSWORD` | *(empty)* | Docs login password — docs disabled if unset |
+| `DOCS_PATH` | `/docs` | Swagger UI path |
+| `REDOC_PATH` | `/redoc` | ReDoc path |
+| `OPENAPI_PATH` | `/openapi.json` | OpenAPI schema path |
+| `DOCS_LOGIN_PATH` | `/docs-login` | Branded login page path |
+| `DOCS_LOGOUT_PATH` | `/docs-logout` | Logout path |
+| `DOCS_SESSION_MINUTES` | `480` | Docs session lifetime |
+| `DOCS_LOGIN_RATE_LIMIT` | `5` | Login attempts per window |
+| `DOCS_LOGIN_WINDOW_SECONDS` | `300` | Login throttle window |
+
+Docs are **fail-closed**: if either credential is missing, the docs routes are not registered at all. See [Security model](#security-model).
+
+### Database pool
+
+| Variable | Default |
 | --- | --- |
-| `/login` | Dedicated sign-in page; no public registration |
-| `/forgot-password` | Request a single-use password reset link by work email |
-| `/reset-password` | Choose a new password from an emailed reset link |
-| `/accept-invite` | One-time invitation acceptance and first password setup |
-| `/` | Leads: create, search, filter, and advance leads |
-| `/leads` | Canonical alias for the leads workspace; redirects to `/` and keeps query filters |
-| `/leads/[id]` | Lead detail: timeline, next best action, duplicate detection and merge |
-| `/dashboard` | Live sales KPIs, reminders, and notifications |
-| `/cockpit` | Manager view of forecast, team workload, hygiene, and coaching |
-| `/today` | Role-scoped work queue with next actions and deal risks |
-| `/my-performance` | Sales Agent personal performance, momentum, and focus list |
-| `/contacts` | Contacts and company records |
-| `/pipeline` | Opportunity Kanban board and deal creation |
-| `/activities` | Tasks, notes, calls, meetings, and follow-ups |
-| `/chat` | Encrypted internal direct and group conversations |
-| `/reports` | Generate, review, and export role-scoped sales reports |
-| `/ai-assist` | Lead scoring, email drafts, and conversation summaries |
-| `/call-notes` | Summarize a call and create linked follow-up tasks |
-| `/settings` | Profile, security, sessions, mail account, and appearance settings |
-| `/notification-settings` | Event and channel notification preferences |
-| `/profile` | Redirects to profile and session controls in Settings |
-| `/info` | Product guide and frequently asked questions |
-| `/admin` | Superadmin console: accounts, monitoring, health, sessions, and audit logs |
+| `DB_POOL_SIZE` | `10` |
+| `DB_MAX_OVERFLOW` | `20` |
+| `DB_POOL_TIMEOUT` | `30` |
+| `DB_POOL_RECYCLE` | `1800` |
 
-The leads workspace is served at `/`; `/leads` is a supported alias that redirects there and forwards query filters, so bookmarks and integrations keep working. See [page coverage, open gaps, and free deployment setup](docs/coverage-and-free-deployment.md) before a pilot deployment.
+### AI (optional)
 
-## API modules
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AI_PROVIDER` | `none` | `none`, `openai` (OpenAI-compatible), `ollama` |
+| `AI_MODEL` | *(empty)* | Model name |
+| `AI_API_KEY` | *(empty)* | Provider API key |
+| `AI_BASE_URL` | *(empty)* | Custom endpoint |
+| `AI_TIMEOUT_SECONDS` | `20` | Request timeout |
 
-All application API routes are prefixed with `/api/v1`.
+### Email
 
-| Module | Base endpoint |
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `SMTP_HOST` | *(empty)* | Leave empty to run without the workspace relay |
+| `SMTP_PORT` | `587` | SMTP port |
+| `SMTP_USERNAME` | *(empty)* | SMTP user |
+| `SMTP_PASSWORD` | *(empty)* | SMTP password |
+| `SMTP_FROM_EMAIL` | *(empty)* | From address |
+| `SMTP_FROM_NAME` | `Clarity CRM` | From name |
+| `SMTP_USE_TLS` | `true` | STARTTLS (typically port 587) |
+| `SMTP_USE_SSL` | `false` | Implicit TLS (typically port 465) |
+| `SMTP_TIMEOUT_SECONDS` | `15` | SMTP timeout |
+
+### Background jobs and other
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ENABLE_SCHEDULER` | `true` (off in testing) | Reminder/notification scheduler |
+| `ENABLE_EMAIL_WORKER` | `true` (off in testing) | Email outbox worker |
+| `EMAIL_OUTBOX_INTERVAL_SECONDS` | `30` | Outbox poll interval |
+| `ATTACHMENT_DIR` | `./uploads` | Attachment storage path |
+| `ATTACHMENT_MAX_MB` | `10` | Max attachment size |
+| `MONTHLY_REVENUE_TARGET` | `1000000` | Report target |
+
+---
+
+## API reference
+
+All application routes are prefixed with `/api/v1`. Interactive docs are available only through the protected docs login.
+
+| Module | Base endpoint | Notes |
+| --- | --- | --- |
+| Authentication | `/auth` | Login, refresh, logout, forgot/reset password |
+| Leads | `/leads` | Includes `/{id}/duplicates` and `/{id}/merge` |
+| Contacts | `/contacts` | Contact records |
+| Companies | `/companies` | Company records |
+| Opportunities | `/opportunities` | Pipeline deals |
+| Activities | `/activities` | Tasks, notes, calls, meetings |
+| Dashboard | `/dashboard/summary`, `/dashboard/workspace` | KPIs and workspace data |
+| My performance | `/dashboard/my-performance` | Agent metrics |
+| Manager cockpit | `/cockpit` | Team forecast and coaching |
+| Reports | `/reports` | Role-scoped reports and CSV export |
+| Notifications | `/notifications` | In-app alerts and preferences |
+| AI assistance | `/ai` | Scoring, drafts, summaries |
+| Chat | `/chat` | Encrypted conversations (WebSocket) |
+| Administration | `/admin` | Users, invites, teams, territories, audit, health, sessions |
+| System | `/health` | `GET /api/v1/health` and root `GET /health` |
+
+**Authentication:** send `Authorization: Bearer <access_token>` on protected calls. Obtain tokens from `POST /auth/login`; rotate them with `POST /auth/refresh`.
+
+**Interactive docs:** `/docs`, `/redoc`, and the OpenAPI JSON are behind a branded login at `/docs-login`. A successful sign-in creates a signed, `HttpOnly`, `SameSite=Strict` session cookie. There is no Basic-auth prompt and no anonymous access. Paths and session lifetime are configurable (see the docs settings above).
+
+---
+
+## Security model
+
+| Control | Implementation |
 | --- | --- |
-| Authentication | `/auth` |
-| Leads | `/leads` (including `/{id}/duplicates` and `/{id}/merge`) |
-| Contacts | `/contacts` |
-| Companies | `/companies` |
-| Opportunities | `/opportunities` |
-| Activities | `/activities` |
-| Dashboard | `/dashboard/summary` and `/dashboard/workspace` |
-| My performance | `/dashboard/my-performance` |
-| Manager cockpit | `/cockpit` |
-| Administration | `/admin` (users, invites, teams, territories, audit, health, sessions) |
-| Notifications | `/notifications` |
-| AI assistance | `/ai` |
+| Password storage | `scrypt` with per-password salt |
+| Tokens | JWT access tokens + rotating refresh tokens |
+| Sessions | Server-side device sessions, revocable per user |
+| Lockout | After `MAX_FAILED_LOGINS`, account locks for `LOCKOUT_MINUTES` |
+| Rate limiting | Per-IP and per-account limits on auth and general traffic |
+| RBAC | Superadmin (system), Manager (team), Sales Agent (own data) |
+| Data scoping | No role reads all customer data; private notes are author-only |
+| Chat | End-to-end encryption; server never sees plaintext; key backup/recovery |
+| Secrets at rest | SMTP credentials encrypted; reset tokens stored as SHA-256 hashes |
+| Email reset | Single-use links, expiry, revoke other sessions on use |
+| API docs | Branded login, signed HttpOnly cookie, CSRF, throttling, configurable paths, fail-closed |
+| Headers | CSP-restricted docs pages, `no-store`, `noindex`, frame-deny, HSTS |
+| Audit | Login, admin actions, and exports recorded for Superadmin review |
+| Registration | Disabled by default; accounts provisioned by Superadmin |
 
-Use `http://localhost:8000/docs` for full request, response, and bearer-token authorization details. Swagger UI and the OpenAPI JSON are protected by a branded sign-in page at `/docs-login`; there is no Basic-auth prompt and no anonymous access. A successful sign-in creates a signed, HttpOnly session cookie that expires after `DOCS_SESSION_MINUTES` (default 480) and is invalidated automatically if `DOCS_USERNAME` or `DOCS_PASSWORD` changes. Login attempts are throttled per IP. If either credential is unset, the docs routes are not registered at all. The routes are configurable with `DOCS_PATH`, `REDOC_PATH`, `OPENAPI_PATH`, `DOCS_LOGIN_PATH`, and `DOCS_LOGOUT_PATH`.
+**Hardening checklist for production**
 
-## Verification
+- Set a long random `SECRET_KEY`.
+- Set `ENVIRONMENT=production`, `COOKIE_SECURE=true`, `PASSWORD_REQUIRE_COMPLEXITY=true`.
+- Set `FRONTEND_URL` and `CORS_ORIGINS` to your exact frontend origin.
+- Keep `ALLOW_PUBLIC_REGISTRATION=false`.
+- Keep docs disabled unless needed; if enabled, set strong docs credentials and non-obvious paths.
+- Use `TRUST_PROXY_HEADERS=true` only behind a trusted proxy (Render/Vercel).
+- Back up the database and test restoration before storing real data.
 
-Backend:
+---
+
+## Testing and quality
+
+**Backend**
 
 ```powershell
 cd backend
@@ -218,7 +584,9 @@ pytest -q
 alembic current
 ```
 
-Frontend:
+The backend suite covers authentication, RBAC, leads, duplicates, pipeline, activities, dashboards, cockpit, reports, notifications, email outbox, chat, chat-key backup, password reset, export audits, rate limits, security headers, docs auth, and the bootstrap script.
+
+**Frontend**
 
 ```powershell
 cd frontend
@@ -227,48 +595,221 @@ npm run typecheck
 npm run build
 ```
 
-## Docker
+`npm run typecheck` runs `next typegen && tsc --noEmit`, so Next.js route types (`PageProps`, `LayoutProps`) are generated before type-checking.
 
-Docker Compose starts PostgreSQL, FastAPI, and Next.js together.
+CI runs the same checks on every push and pull request to both `main` and `production`.
 
-```powershell
-cd E:\Project-CRM\Project-CRM
-Copy-Item .env.docker.example .env.docker
-# Edit .env.docker with strong POSTGRES_PASSWORD and SECRET_KEY values.
-Get-Content .env.docker | ForEach-Object {
-  $name, $value = $_ -split '=', 2
-  Set-Item -Path "Env:$name" -Value $value
-}
-docker compose up --build
-```
+---
 
-After startup:
+## Deployment
 
-- Frontend: `http://localhost:3000`
-- Backend API docs: `http://localhost:8000/docs` (sign in at `/docs-login`; set `DOCS_USERNAME` and `DOCS_PASSWORD`)
+### Branch model
 
-For production, keep PostgreSQL private, put the frontend and backend behind HTTPS, provide secrets through the deployment platform, and configure PostgreSQL backups. Swagger stays disabled in production unless `DOCS_ENABLED=true` is set together with `DOCS_USERNAME` and `DOCS_PASSWORD`. When enabled, it is protected by the docs login page and signed session cookie; no unauthenticated request reaches `/docs`, `/redoc`, or the OpenAPI JSON. Set `DOCS_PATH`/`OPENAPI_PATH` to non-obvious values if you also want to keep it off the default `/docs` path.
+| Branch | Purpose | What runs on push / PR |
+| --- | --- | --- |
+| `main` | Integration and feature work | Backend `pytest`; frontend lint, type-check, build. **No deploy.** |
+| `production` | Release branch | Same tests, then migrations, Render deploy, API health check, and Vercel deploy. |
 
-## Development workflow
-
-1. Create a feature branch from `main`.
-2. Add a reviewed Alembic migration for every database schema change.
-3. Run backend tests, frontend linting, type-checking, and production build.
-4. Commit and open a pull request into `main`.
-5. Merge into `main`; GitHub Actions runs the full test suite but does not deploy.
-6. Promote the tested commit to production with a fast-forward merge:
+Promote tested work from `main` to `production` with a fast-forward merge so history stays linear:
 
 ```powershell
+git checkout main
+git pull origin main
 git checkout production
 git pull origin production
 git merge --ff-only main
 git push origin production
 ```
 
-The same backend and frontend checks run on both branches. Only a push to `production` (or a manual run on that branch) applies migrations and deploys the API and frontend. See [branch model and free deployment](docs/coverage-and-free-deployment.md#branch-model).
+Protect both branches: require CI checks, block force-pushes and deletions, and optionally require a pull request into `production`.
 
-## Additional documentation
+### Free-tier stack
+
+| Service | Role | Notes |
+| --- | --- | --- |
+| **Neon Free** | Managed PostgreSQL | Use the **pooled** URL at runtime and the **direct** URL for migrations |
+| **Render Free** | FastAPI container | Spins down when idle; no persistent disk; **SMTP ports 25/465/587 blocked** |
+| **Vercel Hobby** | Next.js frontend | `NEXT_PUBLIC_API_URL` is baked in at build time |
+| **GitHub Actions** | CI/CD | Tests on `main`; tests + deploy on `production` |
+
+> Free tiers are for preview/demo, not an availability promise. Render Free has no persistent disk — do not rely on the local filesystem for attachments. Keep a single backend instance because the scheduler, email worker, and limiter are in-process.
+
+### One-time platform setup
+
+1. **GitHub** — Push the repo and confirm both `main` and `production` exist.
+2. **Neon** — Create a project. Copy the **pooled** URL (runtime) and **direct** URL (migrations). Enable `sslmode=require`.
+3. **Render** — Create a **Web Service** from `backend/` with Docker. Set the health check path to `/api/v1/health`. Copy the deploy hook URL and public service URL.
+4. **Render environment** — Set at least:
+   ```env
+   DATABASE_URL=<Neon pooled URL>
+   SECRET_KEY=<long random secret>
+   ENVIRONMENT=production
+   FRONTEND_URL=<Vercel production origin>
+   CORS_ORIGINS=<same Vercel origin>
+   COOKIE_SECURE=true
+   PASSWORD_REQUIRE_COMPLEXITY=true
+   DB_POOL_SIZE=2
+   DB_MAX_OVERFLOW=3
+   ENABLE_SCHEDULER=true
+   TRUST_PROXY_HEADERS=true
+   ```
+   Keep `AI_PROVIDER=none` unless you deliberately configure a provider. Do not set SMTP on Render Free.
+5. **Vercel** — Create a project rooted at `frontend`. Set `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com/api/v1`. If GitHub Actions is the single deploy path, turn off Vercel's Git auto-deploy.
+6. **GitHub secrets** (Settings → Secrets and variables → Actions → **Secrets**):
+   - `DATABASE_URL` — Neon pooled URL (one-time Superadmin bootstrap).
+   - `DATABASE_URL_UNPOOLED` — Neon direct URL (migrations).
+   - `RENDER_DEPLOY_HOOK` — Render deploy hook URL.
+   - `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` — Vercel CLI credentials/IDs.
+   - `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` — initial Superadmin (first setup only).
+7. **GitHub variables** (same screen → **Variables**):
+   - `RENDER_API_URL` — Render origin, no trailing slash (e.g. `https://your-service.onrender.com`).
+   - `BOOTSTRAP_ADMIN_NAME` — optional display name.
+8. **First deploy** — Run **Actions → CRM CI → Run workflow**, select `production`, and enable the one-time `bootstrap_admin` option. This applies migrations, creates/promotes the Superadmin, and deploys. Later runs should leave it unchecked.
+
+### CI/CD pipeline
+
+```text
+main push / PR        → backend pytest + frontend lint/typecheck/build (no deploy)
+production push       → same checks
+                      → alembic upgrade head (direct URL)
+                      → [optional] bootstrap Superadmin
+                      → trigger Render deploy
+                      → poll /api/v1/health (up to 10 min)
+                      → deploy frontend to Vercel
+```
+
+A failed check, migration, deploy, or health check fails the workflow. Only one production release runs at a time. See [branch model and free deployment](docs/coverage-and-free-deployment.md#branch-model).
+
+---
+
+## Troubleshooting and FAQ
+
+<details>
+<summary><strong>Login says "Invalid email or password" but the credentials are correct</strong></summary>
+
+- Confirm the API and the bootstrap use the **same** database. A common cause is two different Neon databases (one in `.env`, one in Render's environment).
+- Check that `DATABASE_URL` on Render points at the database that actually contains your account.
+- Verify the email is lowercase and has no trailing spaces.
+- Re-run the bootstrap against the correct database: it resets the password and clears lockouts.
+</details>
+
+<details>
+<summary><strong>"Account is temporarily locked"</strong></summary>
+
+After `MAX_FAILED_LOGINS` failed attempts, the account locks for `LOCKOUT_MINUTES` (default 15). Re-running the bootstrap clears the lock immediately.
+</details>
+
+<details>
+<summary><strong>CORS error in the browser</strong></summary>
+
+Set `FRONTEND_URL` and `CORS_ORIGINS` on the API to the exact frontend origin (no trailing slash), then redeploy/restart the API. `NEXT_PUBLIC_API_URL` on Vercel must include `/api/v1` and requires a **rebuild** after changes.
+</details>
+
+<details>
+<summary><strong>API docs return 404</strong></summary>
+
+Docs are fail-closed. Set both `DOCS_USERNAME` and `DOCS_PASSWORD`; in production also set `DOCS_ENABLED=true`. If you changed `DOCS_PATH`/`OPENAPI_PATH`, use those paths. There is no Basic-auth prompt — sign in at the docs login page.
+</details>
+
+<details>
+<summary><strong>Vercel deploy fails with a nested "frontend/frontend" path</strong></summary>
+
+The Vercel project already sets Root Directory to `frontend`, so the CI deploy step must run from the **repository root**, not from `frontend/`.
+</details>
+
+<details>
+<summary><strong>TypeScript errors: cannot find <code>PageProps</code>/<code>LayoutProps</code></strong></summary>
+
+Run `npm run typecheck` (which runs `next typegen` first) instead of calling `tsc` directly. Those helpers are generated by Next.js.
+</details>
+
+<details>
+<summary><strong>Emails are not delivered on Render</strong></summary>
+
+Render Free blocks SMTP ports 25/465/587. Use a relay on an allowed port or host the API where SMTP is permitted. In-app alerts and the invite link still work without email.
+</details>
+
+<details>
+<summary><strong>Chat history is missing on a new device</strong></summary>
+
+Chat is end-to-end encrypted with a browser-local key. Use the key backup/recovery flow in the chat settings to restore access on a new browser or device.
+</details>
+
+---
+
+## Project structure
+
+```text
+Project-CRM/
+├── backend/
+│   ├── app/
+│   │   ├── api/            # FastAPI routers (auth, leads, contacts, pipeline, ...)
+│   │   ├── core/           # config, database, security, access, docs auth, rate limit
+│   │   ├── models/         # SQLAlchemy models
+│   │   ├── schemas/        # Pydantic schemas
+│   │   ├── services/       # business logic (AI, email, reports, ...)
+│   │   └── main.py         # app factory, middleware, routes
+│   ├── migrations/         # Alembic migrations
+│   ├── scripts/            # operational scripts (bootstrap Superadmin)
+│   ├── tests/              # pytest suite
+│   ├── Dockerfile
+│   └── .env.example
+├── frontend/
+│   ├── app/                # Next.js App Router pages
+│   ├── components/         # UI shell, dialogs, feedback, theme
+│   ├── lib/                # API client, helpers
+│   ├── public/
+│   └── package.json
+├── docs/                   # migrations, Docker, deployment, roadmap, status
+├── docker-compose.yml
+├── .env.docker.example
+└── .github/workflows/ci.yml
+```
+
+---
+
+## Known limitations and roadmap
+
+Clarity is actively evolving. Notable items before a real customer pilot:
+
+- **MFA / SSO** are not yet implemented. Add MFA at least for Superadmins.
+- **Audit retention and export** policy is undefined; plan retention and backup/restore tests.
+- **Attachments** need durable object storage in production (Render Free has no persistent disk).
+- **Free-tier hosting** is for demo/pilot use, not an uptime or data-residency guarantee.
+- Some historical QA reports are snapshots; re-verify against the current UI.
+
+See [implementation status](docs/implementation-status.md), [coverage and free deployment](docs/coverage-and-free-deployment.md), and the [consolidated roadmap](docs/consolidated-product-roadmap.md) for the full picture.
+
+---
+
+## Contributing
+
+1. Create a feature branch from `main`.
+2. Add a reviewed Alembic migration for every schema change.
+3. Run backend tests and frontend lint, type-check, and build.
+4. Open a pull request into `main`; CI runs the full suite (no deploy).
+5. Merge into `main`, then promote to `production` via a fast-forward merge.
+
+Keep commits focused and migrations backward-compatible — the pipeline applies migrations before replacing the running API.
+
+---
+
+## Documentation index
 
 - [Database migrations](docs/migrations.md)
 - [Docker deployment](docs/docker.md)
-- [CRM implementation phases](docs/)
+- [Coverage and free-tier deployment](docs/coverage-and-free-deployment.md)
+- [Implementation status](docs/implementation-status.md)
+- [Consolidated product roadmap](docs/consolidated-product-roadmap.md)
+- [Prioritized change plan](docs/prioritized-change-plan.md)
+- [AI phases](docs/phase-8-ai.md)
+- [Missing features and gaps](MISSING_FEATURES.md)
+- [Security audit](SECURITY_AUDIT.md)
+
+---
+
+<div align="center">
+
+**Clarity AI CRM** — start with what matters today, not a wall of numbers.
+
+</div>
