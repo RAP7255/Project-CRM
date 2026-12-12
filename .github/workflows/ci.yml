@@ -122,8 +122,10 @@ jobs:
           node-version: 22
       - name: Install Vercel CLI
         run: npm install --global vercel
+      # Run from the repository root: the Vercel project already sets
+      # Root Directory = frontend, so running inside frontend/ would resolve
+      # to frontend/frontend.
       - name: Deploy frontend to Vercel
-        working-directory: frontend
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
