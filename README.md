@@ -223,7 +223,7 @@ Frontend:
 ```powershell
 cd frontend
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 npm run build
 ```
 
