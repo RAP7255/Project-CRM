@@ -26,18 +26,25 @@ def authenticate_token(token: str, db: Session) -> User | None:
     except Exception:
         return None
 
-    email = payload.get("sub")
-    if not email:
+    subject = payload.get("sub")
+    try:
+        user_id = int(subject)
+    except (TypeError, ValueError):
+        # Tokens issued before the switch to numeric subjects (or forged ones)
+        # are rejected; the client silently refreshes and gets a new token.
         return None
 
     session_id = payload.get("sid")
     session = None
     if session_id is not None:
-        session = db.get(UserSession, int(session_id))
+        try:
+            session = db.get(UserSession, int(session_id))
+        except (TypeError, ValueError):
+            return None
         if not session or session.revoked_at is not None or session.expires_at < datetime.utcnow():
             return None
 
-    user = db.query(User).filter(User.email == email).first()
+    user = db.get(User, user_id)
     if not user or not user.is_active:
         return None
 

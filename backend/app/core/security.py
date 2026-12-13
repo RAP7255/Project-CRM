@@ -31,12 +31,20 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
-def create_access_token(subject: str, session_id: int | None = None, expires_minutes: int | None = None) -> str:
+def create_access_token(user_id: int, session_id: int | None = None, expires_minutes: int | None = None) -> str:
+    """Build a short-lived access token.
+
+    The subject is the numeric user id, never the email address: a JWT is only
+    signed, not encrypted, so anything in the payload is readable by anyone
+    holding the token. Keeping personal identifiers out limits what a leaked
+    token reveals.
+    """
     settings = get_settings()
-    expires_at = datetime.now(timezone.utc) + timedelta(
+    issued_at = datetime.now(timezone.utc)
+    expires_at = issued_at + timedelta(
         minutes=expires_minutes if expires_minutes is not None else settings.access_token_expire_minutes
     )
-    payload = {"sub": subject, "exp": expires_at}
+    payload = {"sub": str(user_id), "iat": issued_at, "exp": expires_at}
     if session_id is not None:
         payload["sid"] = session_id
     return jwt.encode(payload, settings.secret_key, algorithm=ALGORITHM)

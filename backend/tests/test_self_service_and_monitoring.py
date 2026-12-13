@@ -172,7 +172,7 @@ def test_self_service_session_revocation():
     current, _ = create_user_session(db, agent, fake_request())
     other, _ = create_user_session(db, agent, fake_request())
     db.commit()
-    token = create_access_token(agent.email, session_id=current.id)
+    token = create_access_token(agent.id, session_id=current.id)
     result = revoke_other_sessions(token, db, agent, fake_request())
     db.refresh(current)
     db.refresh(other)

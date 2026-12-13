@@ -1,8 +1,10 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 import app.models  # noqa: F401  (register every model)
@@ -63,6 +65,26 @@ app = FastAPI(
 # so even error responses carry them; rate limiting is applied before routing.
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RateLimitMiddleware)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Return validation errors without echoing the submitted values.
+
+    FastAPI's default 422 body includes the offending ``input`` (and sometimes
+    ``ctx``). For password and token fields that copies credentials straight
+    into the response, browser devtools, and any error reporter, so only the
+    field location and a human-readable message are returned.
+    """
+    safe_errors = [
+        {
+            "loc": list(error.get("loc", ())),
+            "msg": error.get("msg", "Invalid value"),
+            "type": error.get("type", "value_error"),
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": safe_errors})
 
 # Swagger/ReDoc expose the whole API surface, so they require a signed-in
 # documentation session. Docs are only enabled when DOCS_USERNAME and

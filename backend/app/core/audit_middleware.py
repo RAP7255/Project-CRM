@@ -21,9 +21,10 @@ logger = logging.getLogger(__name__)
 
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 REDACTED_FIELDS = {
-    "password", "new_password", "confirm_password", "token", "access_token",
-    "hashed_password", "secret", "api_key", "transcript", "notes", "description",
-    "private_note", "body", "content",
+    "password", "new_password", "current_password", "confirm_password",
+    "confirm_passphrase", "passphrase", "smtp_password", "token",
+    "access_token", "refresh_token", "hashed_password", "secret", "api_key",
+    "transcript", "notes", "description", "private_note", "body", "content",
 }
 
 

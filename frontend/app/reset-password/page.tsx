@@ -33,6 +33,9 @@ export default function ResetPasswordPage() {
       };
     }
     tokenRef.current = value;
+    // Drop the one-time token from the address bar and browser history as soon
+    // as it has been read, so it cannot leak through screenshots or later links.
+    window.history.replaceState({}, "", window.location.pathname);
     fetch(`${apiBase}/auth/reset-password/validate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

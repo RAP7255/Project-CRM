@@ -284,7 +284,11 @@ export default function ChatPage() {
     let disposed = false;
     const connect = () => {
       const wsBase = apiBase.replace(/^http/, "ws");
-      socket = new WebSocket(`${wsBase}/ws/chat?token=${encodeURIComponent(authToken() ?? "")}`);
+      // A browser cannot set an Authorization header on a WebSocket, so the
+      // token travels as a subprotocol instead of a URL query string (queries
+      // end up in proxy and server access logs).
+      const token = authToken() ?? "";
+      socket = new WebSocket(`${wsBase}/ws/chat`, ["crm.v1", `bearer.${token}`]);
       socket.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data) as { type: string; conversation_id: number; actor_id?: number };

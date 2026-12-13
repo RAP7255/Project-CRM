@@ -747,15 +747,39 @@ async def broadcast(conversation_id: int, payload: dict) -> None:
             _connections[0] -= set(dead)
 
 
+def _socket_credentials(websocket: WebSocket) -> tuple[str | None, str | None]:
+    """Read the bearer token from a WebSocket subprotocol, then the query string.
+
+    Browsers cannot set an Authorization header on a WebSocket, and a token in
+    the URL is written to proxy and server access logs. The client therefore
+    offers ``bearer.<token>`` as a subprotocol, which travels in the handshake
+    header instead; ``?token=`` remains as a fallback for older clients.
+    """
+    offered = [
+        part.strip()
+        for part in (websocket.headers.get("sec-websocket-protocol") or "").split(",")
+        if part.strip()
+    ]
+    for value in offered:
+        if value.startswith("bearer.") and len(value) > len("bearer."):
+            return value[len("bearer."):], value
+    fallback = offered[0] if offered else None
+    return websocket.query_params.get("token"), fallback
+
+
 @ws_router.websocket("/ws/chat")
-async def chat_socket(websocket: WebSocket, token: str = Query(...)):
+async def chat_socket(websocket: WebSocket):
+    token, subprotocol = _socket_credentials(websocket)
+    if not token:
+        await websocket.close(code=4403)
+        return
     with SessionLocal() as db:
         user = authenticate_token(token, db)
         if not user or user.role not in UserRole.BUSINESS_ROLES:
             await websocket.close(code=4403)
             return
         user_id = user.id
-    await websocket.accept()
+    await websocket.accept(subprotocol=subprotocol)
     async with _ws_lock:
         _connections[0].add(websocket)  #0 is the global channel; clients filter conversation_id
     try:

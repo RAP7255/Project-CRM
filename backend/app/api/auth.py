@@ -53,6 +53,10 @@ router = APIRouter(prefix="/auth")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 logger = logging.getLogger(__name__)
 
+# Verified against this dummy hash when the email is unknown so a failed login
+# takes roughly the same time whether or not the account exists.
+_DUMMY_PASSWORD_HASH = hash_password("clarity-timing-equalizer-not-a-real-password")
+
 
 def create_user_session(db: Session, user: User, request: Request | None) -> tuple[UserSession, str]:
     settings = get_settings()
@@ -73,7 +77,7 @@ def token_response(user: User, session: UserSession, refresh_token: str) -> Toke
     settings = get_settings()
     refresh_expires = max(0, int((session.expires_at - datetime.utcnow()).total_seconds()))
     return TokenResponse(
-        access_token=create_access_token(user.email, session_id=session.id),
+        access_token=create_access_token(user.id, session_id=session.id),
         refresh_token=refresh_token,
         expires_in=settings.access_token_expire_minutes * 60,
         refresh_expires_in=refresh_expires,
@@ -206,7 +210,15 @@ def login(payload: LoginRequest, db: Annotated[Session, Depends(get_db)], reques
             detail="Account is temporarily locked after repeated failed sign-in attempts.",
         )
 
-    if not user or not verify_password(payload.password, user.hashed_password):
+    if user:
+        password_ok = verify_password(payload.password, user.hashed_password)
+    else:
+        # Keep unknown-email logins as slow as real ones to avoid disclosing
+        # which addresses have accounts through response timing.
+        verify_password(payload.password, _DUMMY_PASSWORD_HASH)
+        password_ok = False
+
+    if not user or not password_ok:
         if user:
             user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
             if user.failed_login_attempts >= settings.max_failed_logins:

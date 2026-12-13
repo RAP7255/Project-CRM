@@ -28,8 +28,8 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         }
         if request.url.path.startswith(settings.api_prefix):
             headers["Content-Security-Policy"] = API_CSP
-
-        if request.url.path.startswith(f"{settings.api_prefix}/auth"):
+            # API responses can contain customer data and tokens; never let a
+            # browser or intermediary cache them.
             headers["Cache-Control"] = "no-store"
             headers["Pragma"] = "no-cache"
 

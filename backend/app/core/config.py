@@ -6,6 +6,23 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Exactly one well-known placeholder is rejected outright; anything else is
+# accepted so a running deployment is never taken down by a length check.
+DEFAULT_SECRET_KEY = "development-secret-key-change-before-production-2026"
+
+
+def assert_production_secret(environment: str, secret_key: str) -> None:
+    """Refuse to run production with an empty or default signing key.
+
+    A known secret key lets anyone mint valid access tokens for any account.
+    """
+    if environment.strip().lower() != "production":
+        return
+    if not (secret_key or "").strip() or (secret_key or "").strip() == DEFAULT_SECRET_KEY:
+        raise RuntimeError(
+            "SECRET_KEY must be set to a unique, random value before running in production"
+        )
+
 
 def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, "true" if default else "false").strip().lower() in {"1", "true", "yes", "on"}
@@ -47,9 +64,7 @@ class Settings:
     api_prefix: str = "/api/v1"
     frontend_url: str = os.getenv("FRONTEND_URL", "http://localhost:3000")
     cors_origins: str = os.getenv("CORS_ORIGINS", "")
-    secret_key: str = os.getenv(
-        "SECRET_KEY", "development-secret-key-change-before-production-2026"
-    )
+    secret_key: str = os.getenv("SECRET_KEY", DEFAULT_SECRET_KEY)
     access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
     refresh_token_expire_days: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "30"))
     allow_public_registration: bool = os.getenv("ALLOW_PUBLIC_REGISTRATION", "false").lower() == "true"
@@ -126,11 +141,15 @@ class Settings:
     @property
     def cors_origin_list(self) -> list[str]:
         configured = [item.strip() for item in self.cors_origins.split(",") if item.strip()]
-        origins = [self.frontend_url, "http://localhost:3000", "http://127.0.0.1:3000", *configured]
+        # Local development origins are never allowed in production.
+        local = [] if self.is_production else ["http://localhost:3000", "http://127.0.0.1:3000"]
+        origins = [self.frontend_url, *local, *configured]
         # Preserve order while removing duplicates.
         return list(dict.fromkeys(origin for origin in origins if origin))
 
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    settings = Settings()
+    assert_production_secret(settings.environment, settings.secret_key)
+    return settings
