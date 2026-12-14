@@ -515,6 +515,41 @@ def update_territory(
     return territory
 
 
+def _deliver_invite_email(
+    db: Session,
+    invite: UserInvite,
+    invite_url: str,
+    actor: User,
+    request: Request,
+    *,
+    resent: bool = False,
+):
+    delivery = send_invite_email(db, invite, invite_url, actor)
+    if delivery.delivered:
+        invite.email_sent_at = datetime.utcnow()
+        invite.email_last_error = None
+    else:
+        invite.email_last_error = delivery.detail[:255]
+    record_audit(
+        db,
+        action="invite.email_delivery",
+        entity_type="invite",
+        entity_id=invite.id,
+        actor=actor,
+        details={
+            "email": invite.email,
+            "delivered": delivery.delivered,
+            "detail": delivery.detail,
+            "resent": resent,
+        },
+        ip_address=client_ip(request),
+        success=delivery.delivered,
+    )
+    db.commit()
+    db.refresh(invite)
+    return delivery
+
+
 @router.get("/invites", response_model=list[InviteResponse])
 def list_invites(
     db: Annotated[Session, Depends(get_db)],
@@ -582,24 +617,60 @@ def create_invite(
     db.commit()
     db.refresh(invite)
     invite_url = f"{settings.frontend_url}/accept-invite?token={raw_token}"
-    delivery = send_invite_email(db, invite, invite_url, actor)
-    if delivery.delivered:
-        invite.email_sent_at = datetime.utcnow()
-        invite.email_last_error = None
-    else:
-        invite.email_last_error = delivery.detail[:255]
+    delivery = _deliver_invite_email(db, invite, invite_url, actor, request)
+    return InviteCreatedResponse(
+        **InviteResponse.model_validate(invite).model_dump(),
+        token=raw_token,
+        invite_url=invite_url,
+        email_sent=delivery.delivered,
+        email_detail=delivery.detail,
+    )
+
+
+@router.post("/invites/{invite_id}/resend", response_model=InviteCreatedResponse)
+def resend_invite(
+    invite_id: int,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    """Rotate the token and resend a pending invitation.
+
+    Invitations store only a hash of the token, so a resend must issue a new
+    one-time link. The previous link stops working immediately.
+    """
+
+    settings = get_settings()
+    invite = db.get(UserInvite, invite_id)
+    if not invite:
+        raise HTTPException(status_code=404, detail="Invitation not found")
+    if invite.accepted_at is not None:
+        raise HTTPException(status_code=409, detail="Invitation has already been accepted")
+    if invite.revoked_at is not None:
+        raise HTTPException(status_code=409, detail="Invitation has been revoked")
+    if invite.expires_at <= datetime.utcnow():
+        raise HTTPException(status_code=409, detail="Invitation has expired. Create a new invitation instead.")
+    if db.query(User).filter(User.email == invite.email).first():
+        raise HTTPException(status_code=409, detail="Email is already registered")
+
+    raw_token = generate_secure_token()
+    invite.token_hash = hash_token(raw_token)
+    invite.expires_at = datetime.utcnow() + timedelta(hours=settings.invite_expire_hours)
+    invite.email_sent_at = None
+    invite.email_last_error = None
     record_audit(
         db,
-        action="invite.email_delivery",
+        action="invite.resent",
         entity_type="invite",
         entity_id=invite.id,
         actor=actor,
-        details={"email": email, "delivered": delivery.delivered, "detail": delivery.detail},
+        details={"email": invite.email, "role": invite.role},
         ip_address=client_ip(request),
-        success=delivery.delivered,
     )
     db.commit()
     db.refresh(invite)
+    invite_url = f"{settings.frontend_url}/accept-invite?token={raw_token}"
+    delivery = _deliver_invite_email(db, invite, invite_url, actor, request, resent=True)
     return InviteCreatedResponse(
         **InviteResponse.model_validate(invite).model_dump(),
         token=raw_token,
@@ -846,6 +917,8 @@ def system_health(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it
         configuration={
             "ai_provider": settings.ai_provider or "none",
             "ai_model": settings.ai_model or "rules only",
+            "email_provider": settings.email_provider_name or "not configured",
+            "email_from": settings.workspace_from_email or "not configured",
             "scheduler_enabled": settings.enable_scheduler,
             "public_registration": settings.allow_public_registration,
             "password_lockout_attempts": str(settings.max_failed_logins),

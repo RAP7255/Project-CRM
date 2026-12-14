@@ -88,7 +88,7 @@ The product is built around three principles:
 | 🤖 **Explainable AI** | Next-best-action, lead scoring (hot/warm/cold), deal-risk flags, duplicate detection, call summaries, email drafts |
 | 🛡️ **Roles & RBAC** | Superadmin, Manager, and Sales Agent with strict data scoping |
 | 🔐 **Auth** | JWT access tokens + rotating refresh tokens, lockout, rate limiting, session management |
-| ✉️ **Email** | Self-service password reset, invitations, per-user SMTP, and a transactional notification outbox with retries |
+| ✉️ **Email** | HTTPS delivery (Resend) with SMTP fallback, self-service password reset, invitations, per-user mailboxes, and a transactional notification outbox with retries |
 | 💬 **Encrypted chat** | End-to-end encrypted direct and group conversations with key backup and recovery |
 | 📊 **Reporting** | Role-scoped reports with CSV export and audit logging |
 | 🧾 **Audit** | Login, admin, and export events recorded for Superadmin review |
@@ -106,7 +106,7 @@ The product is built around three principles:
 | Database | PostgreSQL 14+ in production, SQLite for quick local runs |
 | ORM & migrations | SQLAlchemy 2, Alembic |
 | Auth & crypto | PyJWT, `hashlib.scrypt` password hashing, `cryptography` for encrypted secrets/chat |
-| Email | SMTP (workspace relay or per-user mailbox) |
+| Email | HTTPS API (Resend) with SMTP workspace relay and per-user mailbox fallback |
 | Realtime | WebSockets (internal chat) |
 | Testing | pytest (backend), ESLint + TypeScript + production build (frontend) |
 | Containers | Docker + Docker Compose |
@@ -121,7 +121,7 @@ flowchart LR
     U[Browser] -->|HTTPS| F[Next.js frontend<br/>Vercel]
     F -->|REST / JWT| B[FastAPI backend<br/>Render]
     B -->|SQLAlchemy| D[(PostgreSQL<br/>Neon)]
-    B -->|SMTP| M[Email relay]
+    B -->|HTTPS or SMTP| M[Email provider]
     B -->|optional| A[External AI provider]
 ```
 
@@ -249,9 +249,11 @@ Messages are encrypted in the browser. A password-wrapped key backup lets you re
 
 - **`/notification-settings`** — Choose which events alert you and through which channel.
 
-In-app alerts are queued transactionally; email delivery runs through a background **outbox** with retries and backoff, so a mail outage never fails the business action. Invitations and account mail can use the workspace relay or each user's own SMTP mailbox. Password-reset mail always uses the workspace relay because the requester cannot sign in.
+In-app alerts are queued transactionally; email delivery runs through a background **outbox** with retries and backoff, so a mail outage never fails the business action. Invitations and account mail try the sender's own mailbox first when one is configured, then fall back to the workspace provider. Password-reset mail always uses the workspace provider because the requester cannot sign in.
 
-> On Render Free, outbound SMTP ports 25/465/587 are blocked. Use a relay reachable on an allowed port, or run the API somewhere that permits SMTP.
+Set `EMAIL_PROVIDER=resend` (or leave it on `auto`) with `RESEND_API_KEY` and `EMAIL_FROM` to deliver over HTTPS. `auto` prefers the HTTPS API and falls back to `SMTP_*` only when Resend is not configured.
+
+> On Render Free, outbound SMTP ports 25/465/587 are blocked. Use the HTTPS provider there; SMTP only works on a host that permits outbound SMTP.
 
 ### Settings and profile
 
@@ -384,7 +386,21 @@ Open `http://localhost:3000`. You are redirected to `/login`. There is no public
 
 #### 6. Configure email delivery (optional)
 
-Invitations and account emails can use a signed-in Superadmin's mailbox, or a shared relay via the `SMTP_*` variables in `backend/.env`. If neither is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely.
+The recommended setup is an HTTPS provider, which works on Render Free:
+
+1. Create a [Resend](https://resend.com) account and verify the domain you want to send from.
+2. Create an API key and set these values in `backend/.env` (and in Render's environment for production):
+
+```env
+EMAIL_PROVIDER=resend
+RESEND_API_KEY=re_your_api_key
+EMAIL_FROM=notifications@your-verified-domain.com
+EMAIL_FROM_NAME=Clarity CRM
+```
+
+For a quick local test before verifying a domain, Resend's `onboarding@resend.dev` sender can only deliver to the address that owns the Resend account.
+
+SMTP still works as a fallback on hosts that allow it: set `SMTP_HOST`, `SMTP_FROM_EMAIL`, and the related `SMTP_*` values, leaving `EMAIL_PROVIDER=auto` or setting it to `smtp`. A Superadmin can also add a personal mailbox in Settings; it is tried first and the workspace provider is used if it fails. If no provider is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely. Failed pending invitations can be re-sent from the admin console, which rotates the link.
 
 ### Creating the first Superadmin
 
@@ -492,6 +508,12 @@ Docs are **fail-closed**: if either credential is missing, the docs routes are n
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `EMAIL_PROVIDER` | `auto` | `auto`, `resend`, `smtp`, or `none`; `auto` prefers HTTPS |
+| `RESEND_API_KEY` | *(empty)* | Resend API key for HTTPS delivery |
+| `EMAIL_FROM` | *(empty)* | Verified sender address (falls back to `SMTP_FROM_EMAIL`) |
+| `EMAIL_FROM_NAME` | `Clarity CRM` | Sender display name (falls back to `SMTP_FROM_NAME`) |
+| `EMAIL_API_URL` | `https://api.resend.com/emails` | HTTPS provider endpoint |
+| `EMAIL_API_TIMEOUT_SECONDS` | `15` | HTTPS provider timeout |
 | `SMTP_HOST` | *(empty)* | Leave empty to run without the workspace relay |
 | `SMTP_PORT` | `587` | SMTP port |
 | `SMTP_USERNAME` | *(empty)* | SMTP user |
@@ -653,7 +675,7 @@ Protect both branches: require CI checks, block force-pushes and deletions, and 
    ENABLE_SCHEDULER=true
    TRUST_PROXY_HEADERS=true
    ```
-   Keep `AI_PROVIDER=none` unless you deliberately configure a provider. Do not set SMTP on Render Free.
+   Keep `AI_PROVIDER=none` unless you deliberately configure a provider. Add `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM` for email; do not rely on SMTP on Render Free.
 5. **Vercel** — Create a project rooted at `frontend`. Set `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com/api/v1`. If GitHub Actions is the single deploy path, turn off Vercel's Git auto-deploy.
 6. **GitHub secrets** (Settings → Secrets and variables → Actions → **Secrets**):
    - `DATABASE_URL` — Neon pooled URL (one-time Superadmin bootstrap).
@@ -726,7 +748,7 @@ Run `npm run typecheck` (which runs `next typegen` first) instead of calling `ts
 <details>
 <summary><strong>Emails are not delivered on Render</strong></summary>
 
-Render Free blocks SMTP ports 25/465/587. Use a relay on an allowed port or host the API where SMTP is permitted. In-app alerts and the invite link still work without email.
+Render Free blocks SMTP ports 25/465/587. Configure the HTTPS provider instead (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`). Check **Admin → Monitoring → health** for the active `email_provider`, then confirm the `EMAIL_FROM` domain is verified with Resend. If delivery still fails, use **Resend email** on the pending invitation; the admin console keeps a copyable one-time link even when email is unavailable.
 </details>
 
 <details>

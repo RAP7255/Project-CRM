@@ -394,6 +394,23 @@ export default function AdminPage() {
     }
   }
 
+  async function resendInvite(invite: Invite) {
+    setError("");
+    try {
+      const resent = await apiFetch<Invite>(`/admin/invites/${invite.id}/resend`, { method: "POST" });
+      setInviteLink(resent.invite_url ?? "");
+      setInviteDelivery({ sent: Boolean(resent.email_sent), detail: resent.email_detail ?? "" });
+      await loadDirectory();
+      setMessage(
+        resent.email_sent
+          ? `Invitation re-sent to ${invite.email}. The previous link no longer works.`
+          : `Could not email ${invite.email}. Share the new one-time link shown on the left.`,
+      );
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not resend the invitation.");
+    }
+  }
+
   async function revokeInvite(invite: Invite) {
     try {
       await apiFetch(`/admin/invites/${invite.id}`, { method: "DELETE" });
@@ -774,7 +791,7 @@ export default function AdminPage() {
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
             <div className="border-b border-slate-100 p-5">
               <h2 className="font-semibold">Invitations</h2>
-              <p className="mt-1 text-sm text-slate-500">Hashed, expiring invitations. Raw tokens are never stored.</p>
+              <p className="mt-1 text-sm text-slate-500">Hashed, expiring invitations. Raw tokens are never stored; resending rotates the link.</p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-sm">
@@ -794,7 +811,14 @@ export default function AdminPage() {
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${emailStatus === "Sent" ? "bg-emerald-50 text-emerald-700" : emailStatus === "Failed" ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-500"}`} title={invite.email_last_error ?? undefined}>{emailStatus}</span>
                         </td>
                         <td className="px-5 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${status === "Pending" ? "bg-amber-50 text-amber-700" : status === "Accepted" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{status}</span></td>
-                        <td className="px-5 py-3">{status === "Pending" && <button onClick={() => void revokeInvite(invite)} className="text-xs font-medium text-rose-600">Revoke</button>}</td>
+                        <td className="px-5 py-3">
+                          {status === "Pending" && (
+                            <div className="flex flex-wrap gap-3">
+                              <button onClick={() => void resendInvite(invite)} className="text-xs font-medium text-indigo-600">Resend email</button>
+                              <button onClick={() => void revokeInvite(invite)} className="text-xs font-medium text-rose-600">Revoke</button>
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}

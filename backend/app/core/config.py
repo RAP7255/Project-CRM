@@ -118,8 +118,16 @@ class Settings:
         "ENABLE_EMAIL_WORKER", "false" if os.getenv("ENVIRONMENT", "development") == "testing" else "true"
     ).lower() == "true"
     email_outbox_interval_seconds: int = int(os.getenv("EMAIL_OUTBOX_INTERVAL_SECONDS", "30"))
-    # Outgoing email. Leave SMTP_HOST empty to run without delivery; invitations
-    # still work and the one-time link is shown in the admin console.
+    # Outgoing email. "auto" prefers the HTTPS API (Render Free and most
+    # serverless hosts block outbound SMTP), then falls back to SMTP.
+    email_provider: str = os.getenv("EMAIL_PROVIDER", "auto")
+    # Resend (https://resend.com) is the supported HTTPS provider.
+    resend_api_key: str = os.getenv("RESEND_API_KEY", "")
+    email_from_email: str = os.getenv("EMAIL_FROM", "")
+    email_from_name: str = os.getenv("EMAIL_FROM_NAME", "")
+    email_api_url: str = os.getenv("EMAIL_API_URL", "https://api.resend.com/emails")
+    email_api_timeout_seconds: int = int(os.getenv("EMAIL_API_TIMEOUT_SECONDS", "15"))
+    # SMTP remains available as a fallback for hosts that allow it.
     smtp_host: str = os.getenv("SMTP_HOST", "")
     smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
     smtp_username: str = os.getenv("SMTP_USERNAME", "")
@@ -131,8 +139,60 @@ class Settings:
     smtp_timeout_seconds: int = int(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
 
     @property
+    def workspace_from_email(self) -> str:
+        # EMAIL_FROM is shared by every provider; fall back to SMTP_FROM_EMAIL so
+        # an existing SMTP-only deployment keeps working unchanged.
+        return (self.email_from_email or self.smtp_from_email).strip()
+
+    @property
+    def workspace_from_name(self) -> str:
+        name = (self.email_from_name or self.smtp_from_name or "Clarity CRM").strip()
+        return name or "Clarity CRM"
+
+    @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_host.strip() and self.smtp_from_email.strip())
+
+    @property
+    def http_email_configured(self) -> bool:
+        return bool(self.resend_api_key.strip() and self.workspace_from_email)
+
+    @property
+    def email_provider_name(self) -> str | None:
+        """Return the provider that can actually deliver mail, if any."""
+
+        provider = (self.email_provider or "auto").strip().lower()
+        if provider in {"none", "off", "disabled"}:
+            return None
+        if provider in {"resend", "http", "https"}:
+            return "resend" if self.http_email_configured else None
+        if provider == "smtp":
+            return "smtp" if self.smtp_configured else None
+        # auto: HTTPS first because Render Free blocks SMTP ports.
+        if self.http_email_configured:
+            return "resend"
+        if self.smtp_configured:
+            return "smtp"
+        return None
+
+    @property
+    def workspace_email_configured(self) -> bool:
+        return self.email_provider_name is not None
+
+    @property
+    def workspace_email_preferred(self) -> bool:
+        """True when workspace mail (configured or explicitly selected) should be used.
+
+        System mail must never silently switch to a recipient's personal mailbox
+        when the workspace provider is selected but misconfigured.
+        """
+
+        provider = (self.email_provider or "auto").strip().lower()
+        if provider in {"none", "off", "disabled"}:
+            return False
+        if provider in {"resend", "http", "https", "smtp"}:
+            return True
+        return self.http_email_configured or self.smtp_configured
 
     @property
     def is_production(self) -> bool:

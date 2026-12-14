@@ -25,6 +25,7 @@ from app.models.session import UserSession
 from app.models.user import User, UserRole
 from app.services.employee_ids import ensure_employee_id
 from app.services.mailer import send_email, send_password_reset_email
+from app.services.notifications import notify
 from app.schemas.auth import (
     LoginRequest,
     PasswordChangeRequest,
@@ -181,6 +182,19 @@ def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(g
         details={"email": user.email, "role": user.role, "invite_id": invite.id},
         ip_address=client_ip(request),
     )
+    if invite.invited_by_id:
+        role_label = UserRole.LABELS.get(user.role, user.role)
+        notify(
+            db,
+            [invite.invited_by_id],
+            event="invite.accepted",
+            title=f"{user.full_name} accepted your invitation",
+            body=f"{user.email} activated their Clarity CRM account as {role_label}.",
+            kind="system",
+            entity_type="user",
+            entity_id=user.id,
+            link="/admin",
+        )
     db.commit()
     db.refresh(user)
     return token_response(user, session, refresh_token)

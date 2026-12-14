@@ -150,9 +150,11 @@ def process_email_outbox(db: Session, limit: int = 20) -> dict[str, int]:
             db.commit()
             continue
 
-        # Prefer the workspace relay for system mail; if it is not configured,
-        # fall back to the recipient's own mailbox so opt-in email still works.
-        sender = None if get_settings().smtp_configured else user
+        # Prefer the workspace provider (HTTPS first, then SMTP) for system mail;
+        # only use the recipient's own mailbox when no workspace provider is
+        # selected. That keeps alert email off a blocked SMTP path.
+        settings = get_settings()
+        sender = None if settings.workspace_email_preferred else user
         result = send_email(
             db,
             to=row.recipient,
@@ -193,7 +195,7 @@ async def email_outbox_worker() -> None:
     settings = get_settings()
     while True:
         try:
-            # SMTP is blocking, so delivery runs off the event loop.
+            # SMTP/HTTPS delivery is blocking, so it runs off the event loop.
             result = await asyncio.to_thread(_process_once)
             if result["processed"]:
                 logger.info("email outbox: %s", result)

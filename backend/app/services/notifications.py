@@ -33,6 +33,7 @@ EVENTS: dict[str, dict] = {
     "follow_up.due": {"label": "Follow-up due", "severity": "info"},
     "follow_up.overdue": {"label": "Follow-up overdue", "severity": "warning"},
     "reminder.created": {"label": "Shared reminder created", "severity": "info"},
+    "invite.accepted": {"label": "Invitation accepted", "severity": "success"},
     "digest.daily": {"label": "Daily digest", "severity": "info"},
     "digest.weekly": {"label": "Weekly digest", "severity": "info"},
 }

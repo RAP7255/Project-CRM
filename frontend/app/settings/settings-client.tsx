@@ -55,7 +55,7 @@ export type SettingsTab = "profile" | "notifications" | "email" | "security";
 
 const CHANNELS: { key: Preference["channel"]; label: string; hint: string }[] = [
   { key: "in_app", label: "In-app", hint: "Bell and notification centre" },
-  { key: "email", label: "Email", hint: "Sent to your account email; requires a mailbox or relay" },
+  { key: "email", label: "Email", hint: "Sent to your account email; requires a workspace provider or mailbox" },
 ];
 
 const TABS: { key: SettingsTab; label: string }[] = [
@@ -312,7 +312,7 @@ export default function SettingsClient({ initialTab }: { initialTab: SettingsTab
   async function removeMailAccount() {
     const approved = await confirm({
       title: "Remove your mail account?",
-      description: "Invitations and welcome emails will fall back to the workspace mail server, if one is configured.",
+      description: "Invitations and welcome emails will fall back to the workspace email provider, if one is configured.",
       confirmLabel: "Remove mail account",
       tone: "danger",
     });
@@ -564,7 +564,7 @@ export default function SettingsClient({ initialTab }: { initialTab: SettingsTab
               <div>
                 <h2 className="text-lg font-semibold">Your mail account</h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Invitations and account emails are sent through this mailbox. If it is not set, the workspace SMTP relay is used.
+                  Invitations and account emails try this mailbox first. If it is not set, the workspace email provider is used.
                 </p>
               </div>
               <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${mailAccount?.is_verified ? "bg-emerald-50 text-emerald-700" : mailAccount ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
