@@ -414,6 +414,8 @@ EMAIL_FROM_NAME=Clarity CRM
 Resend's `onboarding@resend.dev` sender can only deliver to the address that owns the Resend account, so it is only useful for a quick pipeline test. Leave `EMAIL_PROVIDER=auto` to use whichever HTTPS key is configured (Brevo first, then Resend).
 
 > A verified single sender is enough to get invitations delivered, but free-mail senders (Gmail, Outlook) are more likely to land in spam because the domain's DMARC policy cannot align with the provider. Add a domain to Brevo and switch `EMAIL_FROM` to it when you have one.
+>
+> If Brevo rejects the key with an unrecognised IP address, disable **Security → IP access restriction** (or allowlist the server's IP). Render Free has no static outbound IP, so allowlisting it is not reliable in production. The admin console reports this as "Brevo blocked this server's IP address".
 
 SMTP still works as a fallback on hosts that allow it: set `SMTP_HOST`, `SMTP_FROM_EMAIL`, and the related `SMTP_*` values, leaving `EMAIL_PROVIDER=auto` or setting it to `smtp`. A Superadmin can also add a personal mailbox in Settings; it is tried first and the workspace provider is used if it fails. If no provider is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely. Failed pending invitations can be re-sent from the admin console, which rotates the link.
 

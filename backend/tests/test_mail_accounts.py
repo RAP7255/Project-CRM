@@ -96,8 +96,15 @@ class FailingSMTP(FakeSMTP):
 
 
 def use_relay(monkeypatch, **overrides):
+    # Pin the provider so a developer's backend/.env (e.g. a Brevo key)
+    # cannot leak real HTTPS sends into SMTP relay tests.
     settings = replace(
         get_settings(),
+        email_provider="smtp",
+        brevo_api_key="",
+        resend_api_key="",
+        email_from_email="",
+        email_from_name="",
         smtp_host="smtp.workspace.test",
         smtp_port=587,
         smtp_username="relay-user",

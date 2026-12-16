@@ -219,6 +219,12 @@ def _send_https(
     detail = _provider_error(body)
     logger.warning("%s rejected email: HTTP %s%s", label, status, f" ({detail})" if detail else "")
     if status in {401, 403}:
+        if detail and "ip address" in detail.lower():
+            return MailResult(
+                False,
+                f"{label} blocked this server's IP address. Disable IP access restrictions "
+                f"or allowlist this server's IP in {label}, then try again.",
+            )
         return MailResult(False, f"{label} rejected the API key. Check {key_variable} in the workspace settings.")
     if status == 429:
         return MailResult(False, f"{label} rate limit reached. The message will be retried.")

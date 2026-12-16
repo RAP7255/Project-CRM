@@ -162,6 +162,24 @@ def test_brevo_provider_sends_json_to_default_endpoint(monkeypatch):
     db.close()
 
 
+def test_brevo_ip_block_error_explains_the_cause(monkeypatch):
+    db, admin = setup_database()
+    use_brevo(monkeypatch)
+    fake_post(
+        monkeypatch,
+        status=401,
+        body=b'{"message":"We have detected you are using an unrecognised IP address 2409:40c2::1"}',
+    )
+
+    result = send_email(db, to="agent@example.com", subject="Invitation", text="Body")
+
+    assert result.delivered is False
+    assert "blocked this server's IP address" in result.detail
+    assert "IP access restrictions" in result.detail
+    assert "xkeysib_test_key" not in result.detail
+    db.close()
+
+
 def test_brevo_error_is_actionable_without_secrets(monkeypatch):
     db, admin = setup_database()
     use_brevo(monkeypatch)
