@@ -10,6 +10,12 @@ load_dotenv()
 # accepted so a running deployment is never taken down by a length check.
 DEFAULT_SECRET_KEY = "development-secret-key-change-before-production-2026"
 
+# HTTPS email APIs. Both work on hosts that block outbound SMTP, including
+# Render Free. Brevo can verify a single sender address, so it works without
+# owning a domain; Resend requires a verified domain for third-party recipients.
+RESEND_API_URL = "https://api.resend.com/emails"
+BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
+
 
 def assert_production_secret(environment: str, secret_key: str) -> None:
     """Refuse to run production with an empty or default signing key.
@@ -121,11 +127,15 @@ class Settings:
     # Outgoing email. "auto" prefers the HTTPS API (Render Free and most
     # serverless hosts block outbound SMTP), then falls back to SMTP.
     email_provider: str = os.getenv("EMAIL_PROVIDER", "auto")
-    # Resend (https://resend.com) is the supported HTTPS provider.
+    # HTTPS providers. Brevo (https://brevo.com) accepts a verified single sender
+    # address; Resend (https://resend.com) needs a verified domain to reach
+    # recipients other than the account owner.
+    brevo_api_key: str = os.getenv("BREVO_API_KEY", "")
     resend_api_key: str = os.getenv("RESEND_API_KEY", "")
     email_from_email: str = os.getenv("EMAIL_FROM", "")
     email_from_name: str = os.getenv("EMAIL_FROM_NAME", "")
-    email_api_url: str = os.getenv("EMAIL_API_URL", "https://api.resend.com/emails")
+    # Optional endpoint override. Empty means the provider default.
+    email_api_url: str = os.getenv("EMAIL_API_URL", "")
     email_api_timeout_seconds: int = int(os.getenv("EMAIL_API_TIMEOUT_SECONDS", "15"))
     # SMTP remains available as a fallback for hosts that allow it.
     smtp_host: str = os.getenv("SMTP_HOST", "")
@@ -154,8 +164,50 @@ class Settings:
         return bool(self.smtp_host.strip() and self.smtp_from_email.strip())
 
     @property
-    def http_email_configured(self) -> bool:
+    def resend_configured(self) -> bool:
         return bool(self.resend_api_key.strip() and self.workspace_from_email)
+
+    @property
+    def brevo_configured(self) -> bool:
+        return bool(self.brevo_api_key.strip() and self.workspace_from_email)
+
+    @property
+    def https_provider(self) -> str | None:
+        """Return the HTTPS provider to use, honouring an explicit selection.
+
+        ``auto`` prefers Brevo because a verified sender address does not require
+        a domain, then Resend, and only then SMTP.
+        """
+
+        provider = (self.email_provider or "auto").strip().lower()
+        if provider in {"none", "off", "disabled", "smtp"}:
+            return None
+        if provider == "brevo":
+            return "brevo" if self.brevo_configured else None
+        if provider == "resend":
+            return "resend" if self.resend_configured else None
+        # auto, http, https: first configured HTTPS provider wins.
+        if self.brevo_configured:
+            return "brevo"
+        if self.resend_configured:
+            return "resend"
+        return None
+
+    @property
+    def https_api_key(self) -> str:
+        provider = self.https_provider
+        if provider == "brevo":
+            return self.brevo_api_key.strip()
+        if provider == "resend":
+            return self.resend_api_key.strip()
+        return ""
+
+    @property
+    def https_api_endpoint(self) -> str:
+        override = self.email_api_url.strip()
+        if override:
+            return override
+        return BREVO_API_URL if self.https_provider == "brevo" else RESEND_API_URL
 
     @property
     def email_provider_name(self) -> str | None:
@@ -164,16 +216,15 @@ class Settings:
         provider = (self.email_provider or "auto").strip().lower()
         if provider in {"none", "off", "disabled"}:
             return None
-        if provider in {"resend", "http", "https"}:
-            return "resend" if self.http_email_configured else None
         if provider == "smtp":
             return "smtp" if self.smtp_configured else None
+        https = self.https_provider
+        if https:
+            return https
+        if provider in {"resend", "brevo", "http", "https"}:
+            return None
         # auto: HTTPS first because Render Free blocks SMTP ports.
-        if self.http_email_configured:
-            return "resend"
-        if self.smtp_configured:
-            return "smtp"
-        return None
+        return "smtp" if self.smtp_configured else None
 
     @property
     def workspace_email_configured(self) -> bool:
@@ -190,9 +241,9 @@ class Settings:
         provider = (self.email_provider or "auto").strip().lower()
         if provider in {"none", "off", "disabled"}:
             return False
-        if provider in {"resend", "http", "https", "smtp"}:
+        if provider in {"resend", "brevo", "http", "https", "smtp"}:
             return True
-        return self.http_email_configured or self.smtp_configured
+        return self.brevo_configured or self.resend_configured or self.smtp_configured
 
     @property
     def is_production(self) -> bool:

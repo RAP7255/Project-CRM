@@ -58,6 +58,7 @@ def https_settings(**overrides):
         get_settings(),
         email_provider="resend",
         resend_api_key="re_test_key",
+        brevo_api_key="",
         email_from_email="crm@clarity.test",
         email_from_name="Clarity CRM",
         email_api_url="https://api.resend.test/emails",
@@ -70,6 +71,28 @@ def https_settings(**overrides):
 
 def use_resend(monkeypatch, **overrides):
     settings = https_settings(**overrides)
+    monkeypatch.setattr(mailer, "get_settings", lambda: settings)
+    return settings
+
+
+def brevo_settings(**overrides):
+    settings = replace(
+        get_settings(),
+        email_provider="brevo",
+        brevo_api_key="xkeysib_test_key",
+        resend_api_key="",
+        email_from_email="owner@example.com",
+        email_from_name="Clarity CRM",
+        email_api_url="",
+        email_api_timeout_seconds=5,
+        smtp_host="",
+        smtp_from_email="",
+    )
+    return replace(settings, **overrides)
+
+
+def use_brevo(monkeypatch, **overrides):
+    settings = brevo_settings(**overrides)
     monkeypatch.setattr(mailer, "get_settings", lambda: settings)
     return settings
 
@@ -90,6 +113,7 @@ def test_auto_provider_prefers_https_over_smtp():
         get_settings(),
         email_provider="auto",
         resend_api_key="re_test_key",
+        brevo_api_key="",
         email_from_email="crm@clarity.test",
         smtp_host="smtp.workspace.test",
         smtp_from_email="crm@workspace.test",
@@ -97,11 +121,67 @@ def test_auto_provider_prefers_https_over_smtp():
     assert settings.email_provider_name == "resend"
 
 
+def test_auto_provider_prefers_brevo_over_resend():
+    settings = replace(
+        get_settings(),
+        email_provider="auto",
+        brevo_api_key="xkeysib_test_key",
+        resend_api_key="re_test_key",
+        email_from_email="owner@example.com",
+    )
+    assert settings.email_provider_name == "brevo"
+
+
+def test_brevo_provider_sends_json_to_default_endpoint(monkeypatch):
+    db, admin = setup_database()
+    use_brevo(monkeypatch)
+    calls = fake_post(monkeypatch, status=201, body=b'{"messageId":"<abc@brevo>"}')
+
+    result = send_email(
+        db,
+        to="agent@example.com",
+        subject="Invitation",
+        text="Plain body",
+        html_body="<p>HTML body</p>",
+    )
+
+    assert result.delivered is True
+    assert result.detail == "Email sent through Brevo."
+    call = calls[0]
+    assert call["url"] == "https://api.brevo.com/v3/smtp/email"
+    assert call["headers"]["api-key"] == "xkeysib_test_key"
+    assert "Authorization" not in call["headers"]
+    assert call["payload"] == {
+        "sender": {"name": "Clarity CRM", "email": "owner@example.com"},
+        "to": [{"email": "agent@example.com"}],
+        "subject": "Invitation",
+        "textContent": "Plain body",
+        "htmlContent": "<p>HTML body</p>",
+    }
+    assert "xkeysib_test_key" not in result.detail
+    db.close()
+
+
+def test_brevo_error_is_actionable_without_secrets(monkeypatch):
+    db, admin = setup_database()
+    use_brevo(monkeypatch)
+    fake_post(monkeypatch, status=400, body=b'{"code":"invalid_parameter","message":"sender is not valid"}')
+
+    result = send_email(db, to="agent@example.com", subject="Invitation", text="Body")
+
+    assert result.delivered is False
+    assert "Brevo rejected the message" in result.detail
+    assert "sender is not valid" in result.detail
+    assert "xkeysib_test_key" not in result.detail
+    db.close()
+
+
 def test_disabled_provider_is_not_configured():
     settings = replace(
         get_settings(),
         email_provider="none",
         resend_api_key="re_test_key",
+        brevo_api_key="xkeysib_test_key",
         email_from_email="crm@clarity.test",
         smtp_host="smtp.workspace.test",
         smtp_from_email="crm@workspace.test",

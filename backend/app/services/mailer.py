@@ -4,9 +4,9 @@ Three layers of configuration are supported:
 
 1. A per-user mailbox (``user_mail_accounts``) configured in Settings. When the
    sender has one, it is tried first.
-2. A workspace HTTPS email API (Resend) configured through ``RESEND_API_KEY``
-   and ``EMAIL_FROM``. This works on hosts that block outbound SMTP, including
-   Render Free.
+2. A workspace HTTPS email API (Brevo or Resend) configured through
+   ``BREVO_API_KEY``/``RESEND_API_KEY`` and ``EMAIL_FROM``. This works on hosts
+   that block outbound SMTP, including Render Free.
 3. A workspace SMTP relay configured through ``SMTP_*`` environment variables.
 
 When none is configured the CRM still works: sends return a failed result with
@@ -37,7 +37,7 @@ from app.models.user import User, UserRole
 
 logger = logging.getLogger(__name__)
 
-RESEND_API_URL = "https://api.resend.com/emails"
+HTTPS_PROVIDER_LABELS = {"resend": "Resend", "brevo": "Brevo"}
 
 
 @dataclass
@@ -127,8 +127,50 @@ def _provider_error(body: bytes) -> str | None:
     return cleaned or None
 
 
-def _send_resend(
+def _https_payload(
+    provider: str,
     *,
+    message: EmailMessage,
+    from_email: str,
+    from_name: str,
+    api_key: str,
+    to: str,
+    subject: str,
+    text: str,
+    html_body: str | None,
+) -> tuple[dict[str, object], dict[str, str]]:
+    """Build the provider payload and headers. Keys never leave this function."""
+
+    common = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "Clarity-CRM",
+    }
+    if provider == "brevo":
+        payload: dict[str, object] = {
+            "sender": {"name": from_name, "email": from_email},
+            "to": [{"email": to}],
+            "subject": subject,
+            "textContent": text,
+        }
+        if html_body:
+            payload["htmlContent"] = html_body
+        return payload, {**common, "api-key": api_key}
+
+    payload = {
+        "from": str(message["From"]),
+        "to": [to],
+        "subject": subject,
+        "text": text,
+    }
+    if html_body:
+        payload["html"] = html_body
+    return payload, {**common, "Authorization": f"Bearer {api_key}"}
+
+
+def _send_https(
+    *,
+    provider: str,
     from_email: str,
     from_name: str,
     api_key: str,
@@ -139,6 +181,8 @@ def _send_resend(
     text: str,
     html_body: str | None,
 ) -> MailResult:
+    label = HTTPS_PROVIDER_LABELS.get(provider, provider.title())
+    key_variable = "BREVO_API_KEY" if provider == "brevo" else "RESEND_API_KEY"
     try:
         message = _build_message(
             to=to,
@@ -152,39 +196,41 @@ def _send_resend(
         logger.warning("Could not prepare HTTPS email: %s", error)
         return MailResult(False, "Could not prepare the email. Check the sender and recipient addresses.")
 
-    payload: dict[str, object] = {
-        "from": str(message["From"]),
-        "to": [str(message["To"])],
-        "subject": str(message["Subject"]),
-        "text": text,
-    }
-    if html_body:
-        payload["html"] = html_body
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "Accept": "application/json",
-        "User-Agent": "Clarity-CRM",
-    }
+    payload, headers = _https_payload(
+        provider,
+        message=message,
+        from_email=from_email,
+        from_name=from_name,
+        api_key=api_key,
+        to=to,
+        subject=subject,
+        text=text,
+        html_body=html_body,
+    )
     try:
         status, body = _post_json(api_url, payload, headers, timeout)
     except Exception as error:  # DNS, TLS, firewall, timeout...
-        logger.warning("Email delivery failed via Resend: %s", error)
-        return MailResult(False, "Could not reach Resend from this server. Check outbound HTTPS access and try again.")
+        logger.warning("Email delivery failed via %s: %s", label, error)
+        return MailResult(False, f"Could not reach {label} from this server. Check outbound HTTPS access and try again.")
 
     if 200 <= status < 300:
-        return MailResult(True, "Email sent through Resend.")
+        return MailResult(True, f"Email sent through {label}.")
 
     detail = _provider_error(body)
-    logger.warning("Resend rejected email: HTTP %s%s", status, f" ({detail})" if detail else "")
+    logger.warning("%s rejected email: HTTP %s%s", label, status, f" ({detail})" if detail else "")
     if status in {401, 403}:
-        return MailResult(False, "Resend rejected the API key. Check RESEND_API_KEY in the workspace settings.")
+        return MailResult(False, f"{label} rejected the API key. Check {key_variable} in the workspace settings.")
     if status == 429:
-        return MailResult(False, "Resend rate limit reached. The message will be retried.")
-    if status in {400, 422}:
-        reason = f" {detail}" if detail else " Verify EMAIL_FROM uses a domain verified in Resend."
-        return MailResult(False, f"Resend rejected the message.{reason}")
-    return MailResult(False, f"Resend could not accept the message (HTTP {status}). Check the provider status and try again.")
+        return MailResult(False, f"{label} rate limit reached. The message will be retried.")
+    if status in {400, 402, 422}:
+        hint = (
+            " Verify EMAIL_FROM is an activated sender in Brevo."
+            if provider == "brevo"
+            else " Verify EMAIL_FROM uses a domain verified in Resend."
+        )
+        reason = f" {detail}" if detail else hint
+        return MailResult(False, f"{label} rejected the message.{reason}")
+    return MailResult(False, f"{label} could not accept the message (HTTP {status}). Check the provider status and try again.")
 
 
 def _send_workspace(
@@ -196,12 +242,13 @@ def _send_workspace(
 ) -> MailResult:
     settings = get_settings()
     provider = settings.email_provider_name
-    if provider == "resend":
-        return _send_resend(
+    if provider in HTTPS_PROVIDER_LABELS:
+        return _send_https(
+            provider=provider,
             from_email=settings.workspace_from_email,
             from_name=settings.workspace_from_name,
-            api_key=settings.resend_api_key.strip(),
-            api_url=settings.email_api_url.strip() or RESEND_API_URL,
+            api_key=settings.https_api_key,
+            api_url=settings.https_api_endpoint,
             timeout=settings.email_api_timeout_seconds,
             to=to,
             subject=subject,
@@ -227,11 +274,16 @@ def _send_workspace(
         )
 
     selected = (settings.email_provider or "auto").strip().lower()
+    if selected == "brevo":
+        return MailResult(
+            False,
+            "Brevo is selected but not configured. Set BREVO_API_KEY and EMAIL_FROM in the workspace settings.",
+        )
     if selected in {"resend", "http", "https"}:
         return MailResult(
             False,
             "The HTTPS email provider is selected but not configured. "
-            "Set RESEND_API_KEY and EMAIL_FROM in the workspace settings.",
+            "Set BREVO_API_KEY or RESEND_API_KEY and EMAIL_FROM in the workspace settings.",
         )
     if selected == "smtp":
         return MailResult(
@@ -241,8 +293,9 @@ def _send_workspace(
         )
     return MailResult(
         False,
-        "Email delivery is not configured. Set RESEND_API_KEY and EMAIL_FROM "
-        "(recommended on Render Free), or configure SMTP_HOST and SMTP_FROM_EMAIL.",
+        "Email delivery is not configured. Set BREVO_API_KEY and EMAIL_FROM "
+        "(Brevo can verify a single sender address, so no domain is needed) or "
+        "RESEND_API_KEY with a verified domain, or configure SMTP_HOST and SMTP_FROM_EMAIL.",
     )
 
 

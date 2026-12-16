@@ -13,7 +13,7 @@ Manage leads, contacts, companies, pipeline, activities, and coaching insights �
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14%2B-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 
-[Live app](https://clarity-chi-plum.vercel.app) · [API health](https://project-crm-6r3u.onrender.com/api/v1/health) · [Documentation](#documentation-index)
+[Live app](https://claritycrmai.vercel.app) · [API health](https://project-crm-6r3u.onrender.com/api/v1/health) · [Documentation](#documentation-index)
 
 </div>
 
@@ -88,7 +88,7 @@ The product is built around three principles:
 | 🤖 **Explainable AI** | Next-best-action, lead scoring (hot/warm/cold), deal-risk flags, duplicate detection, call summaries, email drafts |
 | 🛡️ **Roles & RBAC** | Superadmin, Manager, and Sales Agent with strict data scoping |
 | 🔐 **Auth** | JWT access tokens + rotating refresh tokens, lockout, rate limiting, session management |
-| ✉️ **Email** | HTTPS delivery (Resend) with SMTP fallback, self-service password reset, invitations, per-user mailboxes, and a transactional notification outbox with retries |
+| ✉️ **Email** | HTTPS delivery (Brevo or Resend) with SMTP fallback, self-service password reset, invitations, per-user mailboxes, and a transactional notification outbox with retries |
 | 💬 **Encrypted chat** | End-to-end encrypted direct and group conversations with key backup and recovery |
 | 📊 **Reporting** | Role-scoped reports with CSV export and audit logging |
 | 🧾 **Audit** | Login, admin, and export events recorded for Superadmin review |
@@ -106,7 +106,7 @@ The product is built around three principles:
 | Database | PostgreSQL 14+ in production, SQLite for quick local runs |
 | ORM & migrations | SQLAlchemy 2, Alembic |
 | Auth & crypto | PyJWT, `hashlib.scrypt` password hashing, `cryptography` for encrypted secrets/chat |
-| Email | HTTPS API (Resend) with SMTP workspace relay and per-user mailbox fallback |
+| Email | HTTPS API (Brevo or Resend) with SMTP workspace relay and per-user mailbox fallback |
 | Realtime | WebSockets (internal chat) |
 | Testing | pytest (backend), ESLint + TypeScript + production build (frontend) |
 | Containers | Docker + Docker Compose |
@@ -251,7 +251,7 @@ Messages are encrypted in the browser. A password-wrapped key backup lets you re
 
 In-app alerts are queued transactionally; email delivery runs through a background **outbox** with retries and backoff, so a mail outage never fails the business action. Invitations and account mail try the sender's own mailbox first when one is configured, then fall back to the workspace provider. Password-reset mail always uses the workspace provider because the requester cannot sign in.
 
-Set `EMAIL_PROVIDER=resend` (or leave it on `auto`) with `RESEND_API_KEY` and `EMAIL_FROM` to deliver over HTTPS. `auto` prefers the HTTPS API and falls back to `SMTP_*` only when Resend is not configured.
+Set `EMAIL_PROVIDER=brevo` (or leave it on `auto`) with `BREVO_API_KEY` and `EMAIL_FROM` to deliver over HTTPS. `auto` prefers Brevo, then Resend, and falls back to `SMTP_*` only when neither HTTPS provider is configured. Brevo can verify a single sender address, so it works without owning a domain; Resend requires a verified domain to reach recipients other than the account owner.
 
 > On Render Free, outbound SMTP ports 25/465/587 are blocked. Use the HTTPS provider there; SMTP only works on a host that permits outbound SMTP.
 
@@ -388,8 +388,21 @@ Open `http://localhost:3000`. You are redirected to `/login`. There is no public
 
 The recommended setup is an HTTPS provider, which works on Render Free:
 
-1. Create a [Resend](https://resend.com) account and verify the domain you want to send from.
-2. Create an API key and set these values in `backend/.env` (and in Render's environment for production):
+**Brevo (no domain required).** Brevo can verify a single sender address, so you can send from an inbox you already own:
+
+1. Create a [Brevo](https://www.brevo.com) account (free plan includes 300 emails/day).
+2. Under **Senders, Domains & Dedicated IPs → Senders**, add the address you want to send from and click the confirmation link Brevo emails you.
+3. Under **SMTP & API → API Keys**, create a v3 API key.
+4. Set these values in `backend/.env` (and in Render's environment for production):
+
+```env
+EMAIL_PROVIDER=brevo
+BREVO_API_KEY=xkeysib-your-api-key
+EMAIL_FROM=you@example.com
+EMAIL_FROM_NAME=Clarity CRM
+```
+
+**Resend (verified domain).** Create a [Resend](https://resend.com) account, verify the domain you want to send from, then create an API key:
 
 ```env
 EMAIL_PROVIDER=resend
@@ -398,7 +411,9 @@ EMAIL_FROM=notifications@your-verified-domain.com
 EMAIL_FROM_NAME=Clarity CRM
 ```
 
-For a quick local test before verifying a domain, Resend's `onboarding@resend.dev` sender can only deliver to the address that owns the Resend account.
+Resend's `onboarding@resend.dev` sender can only deliver to the address that owns the Resend account, so it is only useful for a quick pipeline test. Leave `EMAIL_PROVIDER=auto` to use whichever HTTPS key is configured (Brevo first, then Resend).
+
+> A verified single sender is enough to get invitations delivered, but free-mail senders (Gmail, Outlook) are more likely to land in spam because the domain's DMARC policy cannot align with the provider. Add a domain to Brevo and switch `EMAIL_FROM` to it when you have one.
 
 SMTP still works as a fallback on hosts that allow it: set `SMTP_HOST`, `SMTP_FROM_EMAIL`, and the related `SMTP_*` values, leaving `EMAIL_PROVIDER=auto` or setting it to `smtp`. A Superadmin can also add a personal mailbox in Settings; it is tried first and the workspace provider is used if it fails. If no provider is configured, invitations are still created, the admin console shows the delivery error, and the one-time invite link remains available to share securely. Failed pending invitations can be re-sent from the admin console, which rotates the link.
 
@@ -508,11 +523,12 @@ Docs are **fail-closed**: if either credential is missing, the docs routes are n
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `EMAIL_PROVIDER` | `auto` | `auto`, `resend`, `smtp`, or `none`; `auto` prefers HTTPS |
-| `RESEND_API_KEY` | *(empty)* | Resend API key for HTTPS delivery |
+| `EMAIL_PROVIDER` | `auto` | `auto`, `brevo`, `resend`, `smtp`, or `none`; `auto` prefers Brevo, then Resend, then SMTP |
+| `BREVO_API_KEY` | *(empty)* | Brevo API key for HTTPS delivery (works with a verified sender address, no domain) |
+| `RESEND_API_KEY` | *(empty)* | Resend API key for HTTPS delivery (requires a verified domain) |
 | `EMAIL_FROM` | *(empty)* | Verified sender address (falls back to `SMTP_FROM_EMAIL`) |
 | `EMAIL_FROM_NAME` | `Clarity CRM` | Sender display name (falls back to `SMTP_FROM_NAME`) |
-| `EMAIL_API_URL` | `https://api.resend.com/emails` | HTTPS provider endpoint |
+| `EMAIL_API_URL` | *(provider default)* | HTTPS provider endpoint override |
 | `EMAIL_API_TIMEOUT_SECONDS` | `15` | HTTPS provider timeout |
 | `SMTP_HOST` | *(empty)* | Leave empty to run without the workspace relay |
 | `SMTP_PORT` | `587` | SMTP port |
@@ -675,7 +691,7 @@ Protect both branches: require CI checks, block force-pushes and deletions, and 
    ENABLE_SCHEDULER=true
    TRUST_PROXY_HEADERS=true
    ```
-   Keep `AI_PROVIDER=none` unless you deliberately configure a provider. Add `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM` for email; do not rely on SMTP on Render Free.
+   Keep `AI_PROVIDER=none` unless you deliberately configure a provider. Add `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, and `EMAIL_FROM` for email (or Resend with a verified domain); do not rely on SMTP on Render Free.
 5. **Vercel** — Create a project rooted at `frontend`. Set `NEXT_PUBLIC_API_URL=https://<your-render-service>.onrender.com/api/v1`. If GitHub Actions is the single deploy path, turn off Vercel's Git auto-deploy.
 6. **GitHub secrets** (Settings → Secrets and variables → Actions → **Secrets**):
    - `DATABASE_URL` — Neon pooled URL (one-time Superadmin bootstrap).
@@ -748,7 +764,7 @@ Run `npm run typecheck` (which runs `next typegen` first) instead of calling `ts
 <details>
 <summary><strong>Emails are not delivered on Render</strong></summary>
 
-Render Free blocks SMTP ports 25/465/587. Configure the HTTPS provider instead (`EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`). Check **Admin → Monitoring → health** for the active `email_provider`, then confirm the `EMAIL_FROM` domain is verified with Resend. If delivery still fails, use **Resend email** on the pending invitation; the admin console keeps a copyable one-time link even when email is unavailable.
+Render Free blocks SMTP ports 25/465/587. Configure an HTTPS provider instead. Brevo works without a domain: verify a sender address under **Senders, Domains & Dedicated IPs → Senders**, then set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, and `EMAIL_FROM` to that address. Resend is the alternative, but `EMAIL_FROM` must use a verified domain. Check **Admin → Monitoring → health** for the active `email_provider`, then confirm the sender is verified with that provider. If delivery still fails, use **Resend email** on the pending invitation; the admin console keeps a copyable one-time link even when email is unavailable.
 </details>
 
 <details>
