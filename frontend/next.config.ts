@@ -26,8 +26,10 @@ const contentSecurityPolicy = [
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   // Next.js hydrates through inline bootstrap scripts, so inline is required
-  // here; external scripts from any other origin are still blocked.
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  // here; external scripts from any other origin are still blocked. In
+  // development Vercel Analytics loads its debug script from va.vercel-scripts.com;
+  // production serves /_vercel/insights/script.js from our own origin.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""}`,
   `connect-src 'self' ${apiOrigin} ${socketOrigin}${isDev ? " ws://localhost:3000 http://localhost:8000" : ""}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",

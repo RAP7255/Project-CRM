@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import AppShell from "@/components/app-shell";
 import { FeedbackProvider } from "@/components/ui/feedback";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <FeedbackProvider>
           <AppShell>{children}</AppShell>
         </FeedbackProvider>
+        <Analytics />
       </body>
     </html>
   );
