@@ -264,7 +264,7 @@ You can sign out other sessions, rotate your password, and store your own SMTP c
 
 ### Superadmin console
 
-- **`/admin`** — Accounts, invitations, teams, territories, monitoring, health, sessions, and audit logs.
+- **`/admin`** — Accounts, invitations, teams, territories, monitoring, health, sessions, and audit logs with time-range and date filters.
 
 Superadmins provision all accounts. Re-running the bootstrap resets that account's password and clears any lockout.
 
@@ -546,9 +546,10 @@ Docs are **fail-closed**: if either credential is missing, the docs routes are n
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `ENABLE_SCHEDULER` | `true` (off in testing) | Reminder/notification scheduler |
+| `ENABLE_SCHEDULER` | `true` (off in testing) | Reminder/notification scheduler and audit retention pruning |
 | `ENABLE_EMAIL_WORKER` | `true` (off in testing) | Email outbox worker |
 | `EMAIL_OUTBOX_INTERVAL_SECONDS` | `30` | Outbox poll interval |
+| `AUDIT_LOG_RETENTION_DAYS` | `365` | Audit retention; values below 365 are clamped to 365 |
 | `ATTACHMENT_DIR` | `./uploads` | Attachment storage path |
 | `ATTACHMENT_MAX_MB` | `10` | Max attachment size |
 | `MONTHLY_REVENUE_TARGET` | `1000000` | Report target |
@@ -599,7 +600,7 @@ All application routes are prefixed with `/api/v1`. Interactive docs are availab
 | Email reset | Single-use links, expiry, revoke other sessions on use |
 | API docs | Branded login, signed HttpOnly cookie, CSRF, throttling, configurable paths, fail-closed |
 | Headers | CSP-restricted docs pages, `no-store`, `noindex`, frame-deny, HSTS |
-| Audit | Login, admin actions, and exports recorded for Superadmin review |
+| Audit | Login, admin actions, and exports recorded for Superadmin review; retained for at least one year |
 | Registration | Disabled by default; accounts provisioned by Superadmin |
 
 **Hardening checklist for production**
@@ -813,7 +814,7 @@ Project-CRM/
 Clarity is actively evolving. Notable items before a real customer pilot:
 
 - **MFA / SSO** are not yet implemented. Add MFA at least for Superadmins.
-- **Audit retention and export** policy is undefined; plan retention and backup/restore tests.
+- **Audit export** is not yet available. Retention is enforced: logs are kept for at least 365 days (`AUDIT_LOG_RETENTION_DAYS`), and older rows are pruned by the scheduler.
 - **Attachments** need durable object storage in production (Render Free has no persistent disk).
 - **Free-tier hosting** is for demo/pilot use, not an uptime or data-residency guarantee.
 - Some historical QA reports are snapshots; re-verify against the current UI.

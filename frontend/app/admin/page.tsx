@@ -82,6 +82,22 @@ const ROLES: { value: string; label: string }[] = [
 const TABS = ["Overview", "Monitoring", "Users", "Invitations", "Teams & territories", "Audit log"] as const;
 type Tab = (typeof TABS)[number];
 
+const AUDIT_RANGES = [
+  { value: "all", label: "All time" },
+  { value: "1h", label: "Past 1 hour" },
+  { value: "12h", label: "Past 12 hours" },
+  { value: "24h", label: "Past 24 hours" },
+  { value: "30d", label: "Past 30 days" },
+  { value: "custom", label: "Custom dates" },
+] as const;
+
+const AUDIT_RANGE_MS: Record<string, number> = {
+  "1h": 60 * 60 * 1000,
+  "12h": 12 * 60 * 60 * 1000,
+  "24h": 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+};
+
 function nullableNumber(value: FormDataEntryValue | null): number | null {
   const text = String(value ?? "").trim();
   return text ? Number(text) : null;
@@ -117,6 +133,9 @@ export default function AdminPage() {
   const [auditAction, setAuditAction] = useState("");
   const [auditEntity, setAuditEntity] = useState("");
   const [auditRequest, setAuditRequest] = useState("");
+  const [auditRange, setAuditRange] = useState<string>("all");
+  const [auditFrom, setAuditFrom] = useState("");
+  const [auditTo, setAuditTo] = useState("");
 
   const loadDirectory = useCallback(async () => {
     const [userList, teamList, territoryList, inviteList] = await Promise.all([
@@ -220,12 +239,48 @@ export default function AdminPage() {
   }
 
   async function refreshAudit() {
-    const params = new URLSearchParams({ limit: "100" });
+    setError("");
+    const params = new URLSearchParams({ limit: "500" });
     if (auditAction.trim()) params.set("action", auditAction.trim());
     if (auditEntity.trim()) params.set("entity_type", auditEntity.trim());
     if (auditRequest.trim()) params.set("request_id", auditRequest.trim());
+
+    const now = new Date();
+    let start: Date | null = null;
+    let end: Date | null = null;
+    if (auditRange === "custom") {
+      if (auditFrom) start = new Date(`${auditFrom}T00:00:00`);
+      if (auditTo) end = new Date(`${auditTo}T23:59:59.999`);
+      if (start && end && start > end) {
+        setError("The start date must be on or before the end date.");
+        return;
+      }
+      if (start && Number.isNaN(start.getTime())) start = null;
+      if (end && Number.isNaN(end.getTime())) end = null;
+    } else if (auditRange !== "all") {
+      start = new Date(now.getTime() - AUDIT_RANGE_MS[auditRange]);
+      end = now;
+    }
+    if (start) params.set("start_at", start.toISOString());
+    if (end) params.set("end_at", end.toISOString());
+
     try {
       setAudit(await apiFetch<Audit[]>(`/admin/audit-logs?${params.toString()}`));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load audit logs.");
+    }
+  }
+
+  async function resetAuditFilters() {
+    setAuditAction("");
+    setAuditEntity("");
+    setAuditRequest("");
+    setAuditRange("all");
+    setAuditFrom("");
+    setAuditTo("");
+    setError("");
+    try {
+      setAudit(await apiFetch<Audit[]>("/admin/audit-logs?limit=500"));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load audit logs.");
     }
@@ -897,21 +952,44 @@ export default function AdminPage() {
 
       {tab === "Audit log" && (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-100 p-5 md:flex-row md:items-end">
-            <div className="flex-1">
-              <h2 className="font-semibold">Audit log</h2>
-              <p className="mt-1 text-sm text-slate-500">Every permission, ownership, and authentication change is recorded.</p>
+          <div className="border-b border-slate-100 p-5">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div>
+                <h2 className="font-semibold">Audit log</h2>
+                <p className="mt-1 text-sm text-slate-500">Every permission, ownership, and authentication change is recorded and retained for at least one year.</p>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="field-label">Time range
+                  <select value={auditRange} onChange={(event) => setAuditRange(event.target.value)} className="input max-w-40 bg-surface">
+                    {AUDIT_RANGES.map((range) => <option key={range.value} value={range.value}>{range.label}</option>)}
+                  </select>
+                </label>
+                {auditRange === "custom" && (
+                  <>
+                    <label className="field-label">From
+                      <input type="date" value={auditFrom} max={auditTo || undefined} onChange={(event) => setAuditFrom(event.target.value)} className="input max-w-40" />
+                    </label>
+                    <label className="field-label">To
+                      <input type="date" value={auditTo} min={auditFrom || undefined} onChange={(event) => setAuditTo(event.target.value)} className="input max-w-40" />
+                    </label>
+                  </>
+                )}
+                <label className="field-label">Action
+                  <input value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="input max-w-40" placeholder="e.g. auth.login" />
+                </label>
+                <label className="field-label">Entity type
+                  <input value={auditEntity} onChange={(event) => setAuditEntity(event.target.value)} className="input max-w-40" placeholder="e.g. lead" />
+                </label>
+                <label className="field-label">Request ID
+                  <input value={auditRequest} onChange={(event) => setAuditRequest(event.target.value)} className="input max-w-40" placeholder="Request ID" />
+                </label>
+                <button onClick={() => void refreshAudit()} className="soft-button">Apply</button>
+                <button onClick={() => void resetAuditFilters()} className="soft-button">Reset</button>
+              </div>
             </div>
-            <label className="field-label">Action
-              <input value={auditAction} onChange={(event) => setAuditAction(event.target.value)} className="input max-w-44" placeholder="Action filter" />
-            </label>
-            <label className="field-label">Entity type
-              <input value={auditEntity} onChange={(event) => setAuditEntity(event.target.value)} className="input max-w-44" placeholder="Entity filter" />
-            </label>
-            <label className="field-label">Request ID
-              <input value={auditRequest} onChange={(event) => setAuditRequest(event.target.value)} className="input max-w-44" placeholder="Request ID" />
-            </label>
-            <button onClick={() => void refreshAudit()} className="soft-button">Apply</button>
+            <p className="mt-3 text-xs text-slate-500">
+              {audit.length === 0 ? "No entries loaded yet." : `${audit.length}${audit.length === 500 ? "+" : ""} entr${audit.length === 1 ? "y" : "ies"} shown, newest first. Scroll the table to browse.`}
+            </p>
           </div>
           <AuditTable entries={audit} />
         </section>
@@ -1056,9 +1134,9 @@ function MonitorRow({ label, value, alert = false }: { label: string; value: num
 
 function AuditTable({ entries }: { entries: Audit[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="max-h-[30rem] overflow-auto">
       <table className="w-full min-w-[820px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400">
+        <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-400 shadow-[0_1px_0_0_rgb(226,232,240)]">
           <tr><th className="px-5 py-3">When</th><th className="px-5 py-3">Actor</th><th className="px-5 py-3">Employee ID</th><th className="px-5 py-3">Action</th><th className="px-5 py-3">Entity</th><th className="px-5 py-3">Details</th><th className="px-5 py-3">Request ID</th><th className="px-5 py-3">IP</th><th className="px-5 py-3">Result</th></tr>
         </thead>
         <tbody className="divide-y divide-slate-100">

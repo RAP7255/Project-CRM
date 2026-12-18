@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import time
 from typing import Annotated
 
@@ -703,6 +703,16 @@ def revoke_invite(
     db.commit()
 
 
+def _naive_utc(value: datetime | None) -> datetime | None:
+    """Normalise a query timestamp to the naive UTC form stored in the DB."""
+
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
 @router.get("/audit-logs", response_model=list[AuditLogResponse])
 def list_audit_logs(
     db: Annotated[Session, Depends(get_db)],
@@ -713,9 +723,16 @@ def list_audit_logs(
     request_id: str | None = None,
     employee_id: str | None = None,
     success: bool | None = None,
+    start_at: Annotated[datetime | None, Query(description="Inclusive lower bound (ISO 8601)")] = None,
+    end_at: Annotated[datetime | None, Query(description="Inclusive upper bound (ISO 8601)")] = None,
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ):
+    start = _naive_utc(start_at)
+    end = _naive_utc(end_at)
+    if start and end and start > end:
+        raise HTTPException(status_code=422, detail="start_at must be before end_at")
+
     query = db.query(AuditLog)
     if action:
         query = query.filter(AuditLog.action == action)
@@ -729,6 +746,10 @@ def list_audit_logs(
         query = query.filter(AuditLog.actor.has(employee_id=employee_id.strip().upper()))
     if success is not None:
         query = query.filter(AuditLog.success.is_(success))
+    if start:
+        query = query.filter(AuditLog.created_at >= start)
+    if end:
+        query = query.filter(AuditLog.created_at <= end)
     return query.order_by(AuditLog.created_at.desc()).offset(offset).limit(limit).all()
 
 
@@ -919,6 +940,7 @@ def system_health(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it
             "ai_model": settings.ai_model or "rules only",
             "email_provider": settings.email_provider_name or "not configured",
             "email_from": settings.workspace_from_email or "not configured",
+            "audit_retention_days": str(max(365, settings.audit_log_retention_days)),
             "scheduler_enabled": settings.enable_scheduler,
             "public_registration": settings.allow_public_registration,
             "password_lockout_attempts": str(settings.max_failed_logins),

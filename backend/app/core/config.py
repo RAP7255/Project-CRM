@@ -76,6 +76,9 @@ class Settings:
     allow_public_registration: bool = os.getenv("ALLOW_PUBLIC_REGISTRATION", "false").lower() == "true"
     invite_expire_hours: int = int(os.getenv("INVITE_EXPIRE_HOURS", "72"))
     password_reset_expire_minutes: int = int(os.getenv("PASSWORD_RESET_EXPIRE_MINUTES", "60"))
+    # Audit records are kept for at least one year; the scheduler prunes only
+    # rows older than this window. Values below 365 are clamped to 365.
+    audit_log_retention_days: int = int(os.getenv("AUDIT_LOG_RETENTION_DAYS", "365"))
     max_failed_logins: int = int(os.getenv("MAX_FAILED_LOGINS", "5"))
     lockout_minutes: int = int(os.getenv("LOCKOUT_MINUTES", "15"))
     rate_limit_per_minute: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", "120"))
