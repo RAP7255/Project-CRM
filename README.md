@@ -21,6 +21,7 @@ Manage leads, contacts, companies, pipeline, activities, and coaching insights â
 
 ## Table of contents
 
+- [Live workspace](#live-workspace)
 - [What is Clarity?](#what-is-clarity)
 - [Highlights](#highlights)
 - [Tech stack](#tech-stack)
@@ -63,6 +64,27 @@ Manage leads, contacts, companies, pipeline, activities, and coaching insights â
 - [Known limitations and roadmap](#known-limitations-and-roadmap)
 - [Contributing](#contributing)
 - [Documentation index](#documentation-index)
+
+---
+
+## Live workspace
+
+The live deployment at [claritycrmai.vercel.app](https://claritycrmai.vercel.app/login) is populated with two realistic sales teams, their territories, customers, leads, pipeline, activities, attachments, reports, and encrypted conversations, so every role and feature can be viewed.
+
+| Team | Territory | Role | Name | Email | Password |
+| --- | --- | --- | --- | --- | --- |
+| Enterprise Solutions | West India Enterprise | Manager | Meera Deshmukh | `manager@clarity.com` | `manager@12345` |
+| Enterprise Solutions | West India Enterprise | Sales Agent | Rohan Kulkarni | `salesagent@clarity.com` | `sales@123345` |
+| Growth Accounts | South India Growth | Manager | Arjun Rao | `manager2@clarity.com` | `manager@12345` |
+| Growth Accounts | South India Growth | Sales Agent | Ananya Iyer | `salesagent2@clarity.com` | `sales@123345` |
+
+- Sign in as a **Manager** to explore team-wide records, the Manager cockpit, reports, reminders, notification preferences, and the team's direct and group chats.
+- Sign in as a **Sales Agent** to see the same team's data narrowed to the agent's own records, activities, reports, and chats.
+- Records are scoped per team. Switching between the two teams shows the role-based visibility boundary.
+
+> **Viewing-only access:** These shared workspace credentials are published so the live deployment can be reviewed. Do not enter real customer data. Rotate or remove these accounts before using Clarity for private work.
+
+**Encrypted chat in a new browser:** Every seeded account has an encrypted chat-key backup protected by the shared recovery passphrase `ClarityChat!2026`. On `/chat`, the page shows a **Restore key** prompt when the browser does not hold that account's key: click **Restore key**, enter the passphrase, and submit; the page reloads automatically to decrypt the seeded direct and group conversations.
 
 ---
 
