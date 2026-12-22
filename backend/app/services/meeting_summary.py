@@ -1,8 +1,10 @@
 """Turn call notes into a short summary, objections, next actions, and tasks.
 
-The rules below always produce a usable result. When an external model is
-configured, it may improve the wording, but it never creates tasks on its own
-and it never decides who can read the call.
+The local NLP pipeline below always produces a usable result without an
+external model. It uses extractive sentence ranking, signal-word scoring and
+lexicon sentiment, with pattern extraction for objections/actions. When an
+external model is configured, it may improve wording, but it never creates
+tasks on its own and it never decides who can read the call.
 """
 
 from __future__ import annotations
@@ -19,6 +21,8 @@ from app.models.user import User
 from app.schemas.ai import MeetingSummaryResponse, TaskLink
 from app.services.ai_insights import iso_utc
 from app.services.ai_provider import generate_json
+from app.services.local_models import LOCAL_NLP_PROVIDER, LOCAL_NLP_VERSION
+from app.services.local_text import extractive_summary, sentiment_label
 
 SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
 ACTION_PATTERN = re.compile(
@@ -49,13 +53,21 @@ KEY_POINT_PATTERN = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+CUE_PATTERN = re.compile(
+    r"\b("
+    r"priority|important|must|require|required|requirement|expect|expected|"
+    r"plan|planning|decide|decision|agree|agreed|risk|blocker|issue|"
+    r"timeline|budget|approval|next step|deadline"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 def _unique(values: list[str], limit: int) -> list[str]:
     seen: set[str] = set()
     result: list[str] = []
     for value in values:
-        cleaned = " ".join(value.split()).strip(" -•\t")
+        cleaned = " ".join(value.split()).strip(" -–—?\t")
         if len(cleaned) < 8:
             continue
         key = cleaned.casefold()
@@ -74,13 +86,18 @@ def _sentences(transcript: str) -> list[str]:
 
 def _rules(transcript: str) -> tuple[str, list[str], list[str], list[str]]:
     sentences = _sentences(transcript)
-    summary = " ".join(sentences[:3])[:1200]
+    summary = extractive_summary(transcript, max_sentences=3, max_chars=1200)
     if not summary:
         summary = "The call notes are too short to summarize."
 
     key_points = [sentence for sentence in sentences if KEY_POINT_PATTERN.search(sentence)]
-    if not key_points:
-        key_points = sentences[:3]
+    # Prefer sentences with stronger business cues, otherwise keep top sentences.
+    cue_scored = sorted(
+        key_points,
+        key=lambda sentence: len(CUE_PATTERN.findall(sentence)),
+        reverse=True,
+    )
+    key_points = cue_scored if key_points else sentences[:3]
 
     objections = [sentence for sentence in sentences if OBJECTION_PATTERN.search(sentence)]
     next_actions = [sentence for sentence in sentences if ACTION_PATTERN.search(sentence)]
@@ -96,6 +113,19 @@ def _rules(transcript: str) -> tuple[str, list[str], list[str], list[str]]:
         _unique(objections, 5),
         _unique(next_actions, 5),
     )
+
+
+def analyze_call_transcript(transcript: str) -> dict:
+    """Run the local NLP pipeline and return every structured field."""
+
+    summary, key_points, objections, next_actions = _rules(transcript)
+    return {
+        "summary": summary,
+        "key_points": key_points,
+        "objections": objections,
+        "next_actions": next_actions,
+        "sentiment": sentiment_label(transcript),
+    }
 
 
 def _clean_model_list(value, limit: int) -> list[str]:
@@ -131,12 +161,18 @@ def summarize_call(
     now: datetime | None = None,
 ) -> MeetingSummaryResponse:
     now = now or datetime.utcnow()
-    summary, key_points, objections, next_actions = _rules(transcript)
-    provider: str | None = None
+    local = analyze_call_transcript(transcript)
+    summary = local["summary"]
+    key_points = local["key_points"]
+    objections = local["objections"]
+    next_actions = local["next_actions"]
+    sentiment = local["sentiment"]
+    provider: str | None = LOCAL_NLP_PROVIDER
+    model_version: str | None = LOCAL_NLP_VERSION
 
-    generated, provider = _model_summary(transcript)
+    generated, external_provider = _model_summary(transcript)
     if not generated:
-        provider = None
+        external_provider = None
     if generated:
         model_summary = generated.get("summary")
         model_points = _clean_model_list(generated.get("key_points"), 4)
@@ -150,8 +186,10 @@ def summarize_call(
                 objections = model_objections
             if model_actions:
                 next_actions = model_actions
+            provider = external_provider
+            model_version = None
         else:
-            provider = None
+            external_provider = None
 
     recommended = next_actions[0] if next_actions else "Send a recap and confirm the next step."
     tasks: list[TaskLink] = []
@@ -211,8 +249,10 @@ def summarize_call(
         tasks=tasks,
         lead_id=lead.id if lead else None,
         opportunity_id=opportunity.id if opportunity else None,
-        source="rules+llm" if provider else "rules",
+        sentiment=sentiment,
+        source="rules+llm" if external_provider else "rules",
         provider=provider,
+        model_version=model_version,
     )
 
 

@@ -19,6 +19,9 @@ type Summary = {
   lead_id: number | null;
   opportunity_id: number | null;
   source: string;
+  provider?: string | null;
+  model_version?: string | null;
+  sentiment?: string | null;
 };
 
 export default function CallNotesPage() {
@@ -186,16 +189,30 @@ export default function CallNotesPage() {
                 <li><span className="font-medium text-slate-800">Follow-up tasks</span> that appear in Activities and the Today queue.</li>
               </ul>
               <p className="mt-5 rounded-xl bg-indigo-50 p-4 text-sm text-indigo-900">
-                The rules work without an external model. When a model is configured, it can improve the wording, but the notes are never changed automatically and no message is sent from the CRM.
+                The local NLP pipeline works without an external model or API key: it extracts the summary, key points, objections, sentiment, and next actions on your server. When an external model is configured, it can improve the wording, but the notes are never changed automatically and no message is sent from the CRM.
               </p>
             </article>
           ) : (
             <>
               <article className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h2 className="text-lg font-semibold">Summary</h2>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500">
-                    {summary.source === "rules+llm" ? "AI-assisted" : "Built-in rules"}
+                  <div>
+                    <h2 className="text-lg font-semibold">Summary</h2>
+                    {summary.sentiment && (
+                      <p className="mt-1 text-xs font-medium uppercase tracking-wide text-slate-500">
+                        {summary.sentiment} sentiment
+                      </p>
+                    )}
+                  </div>
+                  <span
+                    className="rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800"
+                    title={summary.provider ?? summary.source}
+                  >
+                    {summary.provider === "clarity-local-nlp"
+                      ? `Local NLP${summary.model_version ? ` v${summary.model_version}` : ""}`
+                      : summary.source === "rules+llm"
+                        ? "AI-assisted"
+                        : "Built-in rules"}
                   </span>
                 </div>
                 <p className="mt-3 text-sm leading-6 text-slate-700">{summary.summary}</p>

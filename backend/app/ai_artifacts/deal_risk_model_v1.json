@@ -1,0 +1,63 @@
+{
+  "name": "clarity-deal-risk",
+  "version": "1.0.0",
+  "model_type": "logistic_regression",
+  "trained_at": "2026-12-22",
+  "features": [
+    "budget_unknown",
+    "formal_tender",
+    "source_relationship",
+    "source_marketing",
+    "source_unknown",
+    "deal_type_solution",
+    "deal_type_maintenance",
+    "existing_client"
+  ],
+  "coefficients": [
+    0.642218,
+    0.385324,
+    -0.313284,
+    0.756945,
+    -0.009333,
+    0.321625,
+    -0.574499,
+    -1.462358
+  ],
+  "intercept": 0.986744,
+  "training": {
+    "samples": 448,
+    "positive_rate": 0.4933,
+    "metrics": {
+      "accuracy": 0.8,
+      "brier_score": 0.1766,
+      "roc_auc": 0.7879,
+      "cv_accuracy": 0.7456,
+      "cv_brier_score": 0.1848,
+      "cv_roc_auc": 0.7798,
+      "train_accuracy": 0.75
+    },
+    "evaluation": {
+      "holdout": {
+        "ratio": 0.2,
+        "samples": 90,
+        "accuracy": 0.8,
+        "brier_score": 0.1766,
+        "roc_auc": 0.7879
+      },
+      "cross_validation": {
+        "folds": 5,
+        "accuracy": 0.7456,
+        "brier_score": 0.1848,
+        "roc_auc": 0.7798
+      },
+      "train": {
+        "samples": 448,
+        "accuracy": 0.75
+      }
+    },
+    "dataset": "SALVIRT B2B Sales ML dataset (won/lost opportunities)",
+    "source": "https://huggingface.co/datasets/markobo/B2B_Sales_data/resolve/main/Salvirt_B2B_ML_dataset_HF.csv",
+    "license": "CC-BY-4.0",
+    "note": "Trained on a public B2B win/loss dataset. Runtime never downloads or trains."
+  }
+}

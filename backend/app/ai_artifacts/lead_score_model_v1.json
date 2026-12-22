@@ -1,0 +1,60 @@
+{
+  "name": "clarity-lead-score",
+  "version": "1.0.0",
+  "model_type": "logistic_regression",
+  "trained_at": "2026-12-22",
+  "features": [
+    "has_email",
+    "is_contacted",
+    "is_qualified",
+    "recent_activity",
+    "has_activity",
+    "activity_depth"
+  ],
+  "coefficients": [
+    -0.031944,
+    -0.297457,
+    2.841871,
+    0.940653,
+    -0.636503,
+    -0.049703
+  ],
+  "intercept": -1.376329,
+  "training": {
+    "samples": 9240,
+    "positive_rate": 0.3854,
+    "metrics": {
+      "accuracy": 0.8458,
+      "brier_score": 0.126,
+      "roc_auc": 0.8745,
+      "cv_accuracy": 0.8403,
+      "cv_brier_score": 0.1285,
+      "cv_roc_auc": 0.8734,
+      "train_accuracy": 0.8403
+    },
+    "evaluation": {
+      "holdout": {
+        "ratio": 0.2,
+        "samples": 1848,
+        "accuracy": 0.8458,
+        "brier_score": 0.126,
+        "roc_auc": 0.8745
+      },
+      "cross_validation": {
+        "folds": 5,
+        "accuracy": 0.8403,
+        "brier_score": 0.1285,
+        "roc_auc": 0.8734
+      },
+      "train": {
+        "samples": 9240,
+        "accuracy": 0.8403
+      }
+    },
+    "dataset": "X Education public lead-scoring dataset",
+    "source": "https://raw.githubusercontent.com/drajesh-tech/Logistic-Regression-Lead-Scoring-Case-Study/HEAD/Leads.csv",
+    "mirror": "https://huggingface.co/datasets/shawhin/lead-scoring-x",
+    "license": "Public X Education educational case-study dataset; refer to the original Kaggle dataset terms.",
+    "note": "Trained on a public real lead-scoring dataset. Runtime never downloads or trains."
+  }
+}

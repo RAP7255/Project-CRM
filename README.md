@@ -256,10 +256,17 @@ Every item comes with a recommended next action, channel, priority, and due date
 
 ### AI assistance
 
-- **`/ai-assist`** — Lead scoring, follow-up email drafts, and conversation summaries.
-- **`/call-notes`** — Turn a call transcript into a summary, objections, next actions, and linked follow-up tasks.
+- **`/ai-assist`** — Ask Clarity Copilot, permission-aware CRM search, explainable lead scoring, context-aware follow-up email drafts, and conversation summaries.
+- **`/call-notes`** — Turn a call transcript into a summary, key points, objections, sentiment, next actions, and linked follow-up tasks.
 
-Recommendations are **rules-first** and work with no external model. Set `AI_PROVIDER=openai` (any OpenAI-compatible endpoint) or `AI_PROVIDER=ollama` to let a model improve coaching notes, drafts, and summaries. If the provider fails, the CRM silently falls back to the built-in rules.
+AI assistance works **offline with no API key** through the **Clarity Local Intelligence Engine (CLIE)**. Phase 1 combines deterministic CRM rules, local TF-IDF search, extractive call summarisation, lexicon sentiment, and small local JSON models (Copilot intent classification and lead/deal risk scoring). Every response exposes its `source`, `provider`, and `model_version` so the UI can distinguish rules, local models, CRM context, and optional external models.
+
+- **Real-data scoring models:** the CLIE lead-conversion model is trained on the public X Education lead dataset (9,240 real leads; 84.6% holdout accuracy, 0.87 ROC AUC), and the CLIE deal-risk model is trained on the SALVIRT B2B won/lost dataset (448 real opportunities, CC-BY-4.0; 74.6% 5-fold CV accuracy, 0.78 ROC AUC). The Copilot intent classifier uses curated Clarity intent utterances because the labels are product-specific. Artifacts record dataset, source, license, and validation metrics for `/ai/status`.
+- Ask Clarity only retrieves records inside the caller's role/team scope. Private notes stay author-only, and end-to-end encrypted chat is never indexed or summarised server-side.
+- Local models are trained ahead of time by `backend/scripts/train_local_models.py`; the script downloads public training data into a gitignored cache, evaluates holdout and cross-validation metrics, and writes JSON artifacts. The runtime never trains and safely falls back to rules if an artifact is missing or corrupt.
+- Optional local ONNX sentence embeddings activate only when `AI_EMBEDDING_MODEL_DIR` points to a local model directory and the optional `numpy`, `onnxruntime`, and `tokenizers` packages are installed. Otherwise search uses the built-in TF-IDF ranker.
+- Optional external wording help remains off by default (`AI_PROVIDER=none`). Set `AI_PROVIDER=openai` (any OpenAI-compatible endpoint) or `AI_PROVIDER=ollama` to let a model improve coaching notes, drafts, and summaries. If the provider fails, the CRM silently falls back to local rules and models.
+- Phase 2 retraining and evaluation on real Clarity CRM outcomes stays in CI/CD; the free-tier runtime only loads versioned artifacts.
 
 ### Internal chat
 
@@ -533,15 +540,16 @@ Docs are **fail-closed**: if either credential is missing, the docs routes are n
 | `DB_POOL_TIMEOUT` | `30` |
 | `DB_POOL_RECYCLE` | `1800` |
 
-### AI (optional)
+### AI (offline local models + optional external provider)
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `AI_PROVIDER` | `none` | `none`, `openai` (OpenAI-compatible), `ollama` |
-| `AI_MODEL` | *(empty)* | Model name |
-| `AI_API_KEY` | *(empty)* | Provider API key |
-| `AI_BASE_URL` | *(empty)* | Custom endpoint |
-| `AI_TIMEOUT_SECONDS` | `20` | Request timeout |
+| `AI_PROVIDER` | `none` | `none` for offline rules/local models, or optional `openai` (OpenAI-compatible) / `ollama` wording help |
+| `AI_MODEL` | *(empty)* | Optional external model name |
+| `AI_API_KEY` | *(empty)* | Optional external provider API key |
+| `AI_BASE_URL` | *(empty)* | Optional external endpoint override |
+| `AI_TIMEOUT_SECONDS` | `20` | Optional external request timeout |
+| `AI_EMBEDDING_MODEL_DIR` | *(empty)* | Optional local directory containing `tokenizer.json` and `model.onnx` for ONNX search embeddings; leave empty for TF-IDF |
 
 ### Email
 

@@ -10,18 +10,28 @@ class LeadScoreResponse(BaseModel):
     classification: str
     reasons: list[str]
     recommendation: str
+    source: str = "rules"
+    provider: str | None = None
+    model_version: str | None = None
+    model_probability: float | None = None
 
 
 class EmailDraftRequest(SanitizedModel):
     recipient_name: str = Field(min_length=1, max_length=100)
     purpose: str = Field(min_length=3, max_length=500)
     sender_name: str = Field(min_length=1, max_length=100)
+    lead_id: int | None = Field(default=None, ge=1)
+    opportunity_id: int | None = Field(default=None, ge=1)
+    intent: str = Field(default="follow_up", min_length=2, max_length=40)
 
 
 class EmailDraftResponse(BaseModel):
     subject: str
     body: str
     source: str = "rules"
+    provider: str | None = None
+    model_version: str | None = None
+    context_used: list[str] = []
 
 
 class ConversationSummaryRequest(SanitizedModel):
@@ -31,7 +41,12 @@ class ConversationSummaryRequest(SanitizedModel):
 class ConversationSummaryResponse(BaseModel):
     summary: str
     next_actions: list[str]
+    key_points: list[str] = []
+    objections: list[str] = []
+    sentiment: str | None = None
     source: str = "rules"
+    provider: str | None = None
+    model_version: str | None = None
 
 
 class MeetingSummaryRequest(SanitizedModel):
@@ -59,8 +74,10 @@ class MeetingSummaryResponse(BaseModel):
     tasks: list[TaskLink] = []
     lead_id: int | None = None
     opportunity_id: int | None = None
+    sentiment: str | None = None
     source: str = "rules"
     provider: str | None = None
+    model_version: str | None = None
 
 
 class NextBestActionResponse(BaseModel):
@@ -76,6 +93,7 @@ class NextBestActionResponse(BaseModel):
     days_since_activity: int | None = None
     source: str = "rules"
     provider: str | None = None
+    model_version: str | None = None
     ai_note: str | None = None
 
 
@@ -95,6 +113,8 @@ class DealRiskResponse(BaseModel):
     source: str = "rules"
     provider: str | None = None
     ai_note: str | None = None
+    model_version: str | None = None
+    model_probability: float | None = None
 
 
 class DealRiskList(BaseModel):
@@ -125,3 +145,67 @@ class TodayResponse(BaseModel):
     date: str
     counts: TodayCounts
     items: list[TodayItem]
+    source: str = "rules"
+    provider: str | None = None
+    model_version: str | None = None
+
+
+class CopilotCitation(BaseModel):
+    kind: str
+    id: int | None = None
+    label: str
+    link: str | None = None
+    detail: str | None = None
+
+
+class CopilotRequest(SanitizedModel):
+    question: str = Field(min_length=2, max_length=500)
+
+
+class CopilotResponse(BaseModel):
+    answer: str
+    intent: str
+    confidence: float = 0.0
+    citations: list[CopilotCitation] = []
+    suggested_questions: list[str] = []
+    source: str = "rules"
+    provider: str | None = None
+    model_version: str | None = None
+    engines: list[str] = []
+
+
+class AISearchResult(BaseModel):
+    kind: str
+    id: int
+    title: str
+    subtitle: str | None = None
+    snippet: str = ""
+    link: str
+    score: float = 0.0
+
+
+class AISearchResponse(BaseModel):
+    query: str
+    results: list[AISearchResult] = []
+    source: str = "rules"
+    provider: str | None = None
+    model_version: str | None = None
+
+
+class AIModelStatus(BaseModel):
+    name: str
+    version: str
+    kind: str
+    engine: str
+    available: bool
+    samples: int | None = None
+    metrics: dict | None = None
+    dataset: str | None = None
+    source: str | None = None
+    license: str | None = None
+
+
+class AIStatusResponse(BaseModel):
+    external_provider_configured: bool
+    fallback: str = "rules"
+    models: list[AIModelStatus] = []

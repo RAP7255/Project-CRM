@@ -19,6 +19,9 @@ backend/uploads/
 backend/ai_crm.db
 backups/
 
+# Cache for public training datasets downloaded by local training scripts.
+backend/scripts/.public_cache/
+
 # IDE
 .vscode/
 .idea/

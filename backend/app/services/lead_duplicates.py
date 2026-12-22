@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from difflib import SequenceMatcher
 
 from sqlalchemy.orm import Session
 
@@ -41,7 +42,14 @@ def normalize_phone(value: str | None) -> str | None:
 def normalize_name(value: str | None) -> str:
     if not value:
         return ""
-    return " ".join(value.split()).casefold()
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", value.lower())
+    return " ".join(cleaned.split())
+
+
+def _similarity(left: str, right: str) -> float:
+    if not left or not right:
+        return 0.0
+    return SequenceMatcher(None, left, right).ratio()
 
 
 def duplicate_score(target: Lead, candidate: Lead) -> tuple[int, list[str]]:
@@ -53,18 +61,48 @@ def duplicate_score(target: Lead, candidate: Lead) -> tuple[int, list[str]]:
     if target_email and target_email == candidate_email:
         score += 70
         reasons.append("Same email address")
+    elif target_email and candidate_email:
+        email_similarity = _similarity(target_email, candidate_email)
+        same_domain = target_email.rsplit("@", 1)[-1] == candidate_email.rsplit("@", 1)[-1]
+        if email_similarity >= 0.9 or (same_domain and email_similarity >= 0.78):
+            score += 20
+            reasons.append("Email addresses are very similar")
 
     target_phone = normalize_phone(target.phone)
     candidate_phone = normalize_phone(candidate.phone)
     if target_phone and target_phone == candidate_phone:
         score += 60
         reasons.append("Same phone number")
+    elif (
+        target_phone
+        and candidate_phone
+        and len(target_phone) >= 7
+        and len(candidate_phone) >= 7
+        and target_phone[-7:] == candidate_phone[-7:]
+    ):
+        score += 25
+        reasons.append("Phone numbers share the same last 7 digits")
 
-    same_first = normalize_name(target.first_name) == normalize_name(candidate.first_name)
-    same_last = normalize_name(target.last_name) == normalize_name(candidate.last_name)
+    target_first = normalize_name(target.first_name)
+    target_last = normalize_name(target.last_name)
+    candidate_first = normalize_name(candidate.first_name)
+    candidate_last = normalize_name(candidate.last_name)
+    same_first = target_first == candidate_first
+    same_last = target_last == candidate_last
     if same_first and same_last:
         score += 35
         reasons.append("Same first and last name")
+    else:
+        target_full = normalize_name(f"{target.first_name} {target.last_name}")
+        candidate_full = normalize_name(f"{candidate.first_name} {candidate.last_name}")
+        name_similarity = _similarity(target_full, candidate_full)
+        if name_similarity >= 0.86:
+            score += 20
+            reasons.append("Names are very similar")
+        elif (same_last and target_last) or (same_first and target_first):
+            if _similarity(target_first, candidate_first) >= 0.7 or _similarity(target_last, candidate_last) >= 0.7:
+                score += 12
+                reasons.append("Names are partly similar")
 
     if target.company_id and target.company_id == candidate.company_id:
         score += 15
