@@ -415,6 +415,7 @@ def provision_conversations(db: Session, context: dict[str, Any]) -> list[Conver
     users: dict[str, User] = context["users"]
     identities = _create_chat_keys(db, users, now)
     conversations: list[Conversation] = []
+    team_group_by_slug: dict[str, dict[str, Any]] = {}
 
     for spec in DIRECT_SPECS:
         conversation = _seed_conversation(
@@ -438,8 +439,17 @@ def provision_conversations(db: Session, context: dict[str, Any]) -> list[Conver
             now=now,
         )
         conversations.append(conversation)
+        group_info = {
+            "conversation_id": conversation.id,
+            "name": conversation.name,
+            "member_ids": [users[slug].id for slug in spec["members"]],
+            "created_by_name": users[spec["created_by"]].full_name,
+        }
+        for slug in spec["members"]:
+            team_group_by_slug[slug] = group_info
 
     context["conversations"] = conversations
+    context["team_group_by_slug"] = team_group_by_slug
     context["chat_identities"] = {
         slug: identity["public_key_b64"] for slug, identity in identities.items()
     }
