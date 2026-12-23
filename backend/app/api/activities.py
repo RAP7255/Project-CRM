@@ -259,7 +259,7 @@ def delete_attachment(
     if not attachment:
         raise HTTPException(status_code=404, detail="Attachment not found")
     activity = get_activity(attachment.activity_id, db, current_user)
-    if current_user.id not in (attachment.uploaded_by_id, activity.owner_id) and current_user.role not in (UserRole.ADMIN, UserRole.SALES_ADMIN):
+    if current_user.id not in (attachment.uploaded_by_id, activity.owner_id) and current_user.role not in UserRole.SALES_OVERSIGHT_ROLES:
         raise HTTPException(status_code=403, detail="You cannot delete this attachment")
     path = Path(get_settings().attachment_dir) / attachment.stored_name
     if path.exists():

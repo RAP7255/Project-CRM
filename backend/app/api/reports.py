@@ -6,14 +6,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.access import can_manage_team_data, visible_owner_ids
+from app.core.access import ScopeUser, can_manage_team_data, visible_owner_ids
 from app.core.audit import client_ip, record_audit
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import limiter
 from app.models.report import Report
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.schemas.report import ReportListItem, ReportResponse
+from app.services.oversight import resolve_analytics_scope
 from app.services.reports import build_report_payload, report_csv, report_title
 
 router = APIRouter(prefix="/reports")
@@ -83,18 +84,66 @@ def list_reports(
 def generate_report(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-    period: str = Query("weekly", pattern="^(weekly|monthly|quarterly)$"),
+    request: Request = None,
+    period: Annotated[str, Query(pattern="^(weekly|monthly|quarterly)$")] = "weekly",
+    team_id: Annotated[int | None, Query(ge=1)] = None,
+    manager_id: Annotated[int | None, Query(ge=1)] = None,
+    agent_id: Annotated[int | None, Query(ge=1)] = None,
 ):
-    payload = build_report_payload(db, current_user, period)
+    report_user: User = current_user
+    filters: dict[str, int | str | None] | None = None
+    if any(value is not None for value in (team_id, manager_id, agent_id)):
+        if current_user.role not in UserRole.DIRECTOR_ROLES:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Only the Sales Director can generate team or individual filtered reports",
+            )
+        owner_ids, meta = resolve_analytics_scope(
+            db,
+            current_user,
+            team_id=team_id,
+            manager_id=manager_id,
+            agent_id=agent_id,
+        )
+        report_user = ScopeUser(current_user, owner_ids, label=meta.get("scope_label"))
+        filters = {
+            key: meta.get(key)
+            for key in ("team_id", "team_name", "manager_id", "manager_name", "agent_id", "individual_name")
+            if meta.get(key) is not None
+        }
+    payload = build_report_payload(db, report_user, period)
+    if filters:
+        payload["scope"]["filters"] = filters
+        payload["scope"]["filtered_owner_count"] = len(report_user._scope_owner_ids)
+    start = datetime.fromisoformat(payload["period_start"])
+    end = datetime.fromisoformat(payload["period_end"])
+    title = report_title(period, start, end)
+    scope_label = getattr(report_user, "_scope_label", None)
+    if scope_label:
+        title = f"{title} · {scope_label}"
     report = Report(
         period=period,
-        period_start=datetime.fromisoformat(payload["period_start"]),
-        period_end=datetime.fromisoformat(payload["period_end"]),
-        title=report_title(period, datetime.fromisoformat(payload["period_start"]), datetime.fromisoformat(payload["period_end"])),
+        period_start=start,
+        period_end=end,
+        title=title,
         payload=json.dumps(payload, default=str),
         created_by_id=current_user.id,
     )
     db.add(report)
+    db.flush()
+    record_audit(
+        db,
+        action="report.generated",
+        entity_type="report",
+        entity_id=report.id,
+        actor=current_user,
+        details={
+            "period": period,
+            "title": title,
+            "filters": filters or {},
+        },
+        ip_address=client_ip(request),
+    )
     db.commit()
     db.refresh(report)
     return serialize(report, {current_user.id: current_user.full_name})

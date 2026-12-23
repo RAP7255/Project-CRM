@@ -73,11 +73,13 @@ The live deployment at [claritycrmai.vercel.app](https://claritycrmai.vercel.app
 
 | Team | Territory | Role | Name | Email | Password |
 | --- | --- | --- | --- | --- | --- |
+| All teams | Company-wide | Sales Director | Anish Sontakke | `anish.sontakke@clarity.com` | `Anish@1234` |
 | Enterprise Solutions | West India Enterprise | Manager | Meera Deshmukh | `manager@clarity.com` | `manager@12345` |
 | Enterprise Solutions | West India Enterprise | Sales Agent | Rohan Kulkarni | `salesagent@clarity.com` | `sales@123345` |
 | Growth Accounts | South India Growth | Manager | Arjun Rao | `manager2@clarity.com` | `manager@12345` |
 | Growth Accounts | South India Growth | Sales Agent | Ananya Iyer | `salesagent2@clarity.com` | `sales@123345` |
 
+- Sign in as the **Sales Director** to explore company-wide analytics, team/manager/individual performance filters, filtered reports, and the oversight console for audit review, authorization visibility, and active session management. The sign-in box accepts a work email or an exact full name (for example, `Anish Sontakke`).
 - Sign in as a **Manager** to explore team-wide records, the Manager cockpit, reports, reminders, notification preferences, and the team's direct and group chats.
 - Sign in as a **Sales Agent** to see the same team's data narrowed to the agent's own records, activities, reports, and chats.
 - Records are scoped per team. Switching between the two teams shows the role-based visibility boundary.
@@ -94,7 +96,7 @@ The live deployment at [claritycrmai.vercel.app](https://claritycrmai.vercel.app
 
 The product is built around three principles:
 
-1. **Role-scoped by default.** Managers see their team; agents see their own records. Nobody has unrestricted access to customer data.
+1. **Role-scoped by default.** The Sales Director sees company-wide business data for analysis and oversight; managers see their team; agents see their own records. Private notes and encrypted chat are always author-only.
 2. **Rules-first AI.** Recommendations, scores, and risk flags work out of the box. An AI provider is optional and only improves the wording.
 3. **Safe, self-hostable, deployable on free tiers.** JWT auth, rotating refresh tokens, encrypted chat, audited exports, and a hardened API-docs surface.
 
@@ -108,12 +110,13 @@ The product is built around three principles:
 | --- | --- |
 | 🧭 **Workspace** | Leads, contacts, companies, opportunities, activities, reminders, and dashboards in one shell |
 | 🤖 **Explainable AI** | Next-best-action, lead scoring (hot/warm/cold), deal-risk flags, duplicate detection, call summaries, email drafts |
-| 🛡️ **Roles & RBAC** | Superadmin, Manager, and Sales Agent with strict data scoping |
+| 🛡️ **Roles & RBAC** | Superadmin, Sales Director (company-wide analytics and oversight), Manager, and Sales Agent with strict data scoping |
+| 📊 **Company oversight** | Centralized team/manager/individual performance, filtered reports, audit review, authorization view, and session revocation for the Sales Director |
 | 🔐 **Auth** | JWT access tokens + rotating refresh tokens, lockout, rate limiting, session management |
 | ✉️ **Email** | HTTPS delivery (Brevo or Resend) with SMTP fallback, self-service password reset, invitations, per-user mailboxes, and a transactional notification outbox with retries |
 | 💬 **Encrypted chat** | End-to-end encrypted direct and group conversations with key backup and recovery |
-| 📊 **Reporting** | Role-scoped reports with CSV export and audit logging |
-| 🧾 **Audit** | Login, admin, and export events recorded for Superadmin review |
+| 📊 **Reporting** | Role-scoped reports, Sales Director team/manager/individual filters, CSV export, and audit logging |
+| 🧾 **Audit** | Login, read/write, export, admin, and oversight events recorded for review; retained for at least one year |
 | 📚 **Protected API docs** | Branded docs login, signed HttpOnly session cookie, CSRF, throttling, configurable paths, fail-closed |
 | 🚀 **Free-tier deploy** | Neon (Postgres) + Render (API) + Vercel (frontend) with a two-branch CI/CD model |
 
@@ -165,21 +168,25 @@ PostgreSQL + Alembic migrations
 
 ## Roles and permissions
 
-Clarity has exactly **three active roles**. Business data is never unrestricted.
+Clarity has four active roles: **Superadmin**, **Sales Director** (corporate role above Manager), **Manager**, and **Sales Agent**. Business data is never unrestricted.
 
-| Capability | 🟣 Superadmin | 🟢 Manager | 🔵 Sales Agent |
-| --- | :---: | :---: | :---: |
-| Manage accounts, invites, teams, territories | ✅ | — | — |
-| View monitoring, health, sessions, audit logs | ✅ | — | — |
-| View **all** customer data | ❌ | ❌ | ❌ |
-| View own team's customer data | — | ✅ | — |
-| View only own customer data | — | — | ✅ |
-| Create / edit leads, contacts, deals, activities | — | ✅ | ✅ |
-| See private notes by other users | ❌ | ❌ | ❌ |
-| Access the Manager cockpit | — | ✅ | — |
-| Access personal performance | — | — | ✅ |
+| Capability | 🟣 Superadmin | 🟤 Sales Director | 🟢 Manager | 🔵 Sales Agent |
+| --- | :---: | :---: | :---: | :---: |
+| Manage accounts, invites, teams, territories | ✅ | — | — | — |
+| View monitoring, health, security summary, sessions | ✅ | ✅ (oversight) | — | — |
+| Review audit logs for reads, writes, exports, and sign-ins | ✅ | ✅ (oversight) | — | — |
+| View **all** business teams' customer data | ❌ | ✅ | ❌ | ❌ |
+| View own team's customer data | — | ✅ (via company scope) | ✅ | — |
+| View only own customer data | — | — | — | ✅ |
+| Create / edit leads, contacts, deals, activities | — | ✅ | ✅ | ✅ |
+| Manage / reassign records across teams | — | ✅ | Own team | — |
+| Generate reports filtered by team, manager, or individual | — | ✅ | — | — |
+| Revoke active business-user sessions (Superadmin/Director protected) | — | ✅ | Own sessions only | Own sessions only |
+| See private notes by other users | ❌ | ❌ | ❌ | ❌ |
+| Access the Manager cockpit | — | ✅ (company-wide) | ✅ | — |
+| Access personal performance | — | — | — | ✅ |
 
-**Important:** A Superadmin is a *system* role. It administers the workspace but **cannot read customer records**. This is deliberate separation of duties. Legacy roles (`hr_admin`, `viewer`) are inactive and exist only for data compatibility.
+**Important:** A Superadmin is a *system* role. It administers the workspace but **cannot read customer records**. The **Sales Director** role (`sales_director`, employee ID prefix `DIR-YYYY-NNNNN`) reads and writes company-wide business data for reporting, coaching, and oversight, but never sees private notes or encrypted chat plaintext. Account administration, password resets, invitations, and team management stay with the Superadmin. This is deliberate separation of duties. Legacy roles (`hr_admin`, `viewer`) are inactive and exist only for data compatibility.
 
 ---
 
@@ -189,7 +196,7 @@ A route-by-route guide to the product. The same navigation appears in the app sh
 
 ### Sign-in and onboarding
 
-- **`/login`** — Dedicated sign-in page. There is **no public sign-up**; accounts are provisioned by the Superadmin.
+- **`/login`** — Dedicated sign-in page. There is **no public sign-up**; accounts are provisioned by the Superadmin. Sign in with your work email or your exact full name.
 - **`/accept-invite`** — Accept a one-time invitation and set your first password.
 - **`/forgot-password`** — Request a single-use reset link to your work email.
 - **`/reset-password`** — Choose a new password from an emailed link.
@@ -240,11 +247,21 @@ Every item comes with a recommended next action, channel, priority, and due date
 
 ### Dashboard
 
-- **`/dashboard`** — Live KPIs: leads, pipeline value, won revenue, open opportunities, and follow-ups, plus reminders and notifications.
+- **`/dashboard`** — Live KPIs: leads, pipeline value, won revenue, open opportunities, and follow-ups, plus reminders and notifications. For the Sales Director this becomes a company-wide dashboard with team, manager, and agent breakdowns and a link to Company oversight.
 
 ### Manager cockpit
 
-- **`/cockpit`** — Manager-only view of forecast, team workload, pipeline hygiene, coaching signals, and recent wins.
+- **`/cockpit`** — Team view of forecast, team workload, pipeline hygiene, coaching signals, and recent wins. For the Sales Director the cockpit spans every business team.
+
+### Company oversight
+
+- **`/oversight`** — Sales Director console with four sections:
+  - **Performance overview** — centralized company, team, manager, and individual metrics with team, manager, or individual filters.
+  - **Audit trail** — filterable read/write/export/sign-in/oversight events; request bodies are redacted and retained for at least one year.
+  - **Security & sessions** — active and deactivated users, failed sign-ins, locked/stale accounts, active sessions with device and IP metadata, and audited session revocation.
+  - **Authorization** — role capability matrix and per-account visible-owner/write/manage/read-all flags.
+
+The Sales Director can revoke business users' sessions and inspect security posture, while Superadmin and other Sales Director sessions are protected from revocation and account creation, invitations, password resets, and role assignment remain Superadmin-only. Private notes and end-to-end encrypted chat content are always excluded.
 
 ### My performance
 
@@ -252,7 +269,7 @@ Every item comes with a recommended next action, channel, priority, and due date
 
 ### Reports
 
-- **`/reports`** — Generate, review, and export role-scoped reports to CSV. Exports are audited with actor and scope.
+- **`/reports`** — Generate, review, and export role-scoped reports to CSV. Exports are audited with actor and scope. The Sales Director can additionally filter generation and display by team, manager, or individual; the filter is stored in the report title and payload and recorded in the audit log.
 
 ### AI assistance
 
@@ -296,6 +313,16 @@ You can sign out other sessions, rotate your password, and store your own SMTP c
 - **`/admin`** — Accounts, invitations, teams, territories, monitoring, health, sessions, and audit logs with time-range and date filters.
 
 Superadmins provision all accounts. Re-running the bootstrap resets that account's password and clears any lockout.
+
+The Sales Director viewing account can be provisioned (or reset) directly in the database with `backend/scripts/bootstrap_sales_director.py`, which sets the `sales_director` role and a `DIR-YYYY-NNNNN` employee ID without loosening the standard production password policy:
+
+```powershell
+cd backend
+$env:DIRECTOR_EMAIL="anish.sontakke@clarity.com"
+$env:DIRECTOR_PASSWORD="Anish@1234"
+$env:DIRECTOR_NAME="Anish Sontakke"
+.\venv\Scripts\python.exe scripts\bootstrap_sales_director.py
+```
 
 ### Info and help
 
@@ -598,17 +625,18 @@ All application routes are prefixed with `/api/v1`. Interactive docs are availab
 | Companies | `/companies` | Company records |
 | Opportunities | `/opportunities` | Pipeline deals |
 | Activities | `/activities` | Tasks, notes, calls, meetings |
-| Dashboard | `/dashboard/summary`, `/dashboard/workspace` | KPIs and workspace data |
+| Dashboard | `/dashboard/summary`, `/dashboard/workspace` | KPIs and workspace data (company-wide for the Sales Director) |
 | My performance | `/dashboard/my-performance` | Agent metrics |
-| Manager cockpit | `/cockpit` | Team forecast and coaching |
-| Reports | `/reports` | Role-scoped reports and CSV export |
+| Manager cockpit | `/cockpit` | Team forecast and coaching (company-wide for the Sales Director) |
+| Reports | `/reports` | Role-scoped reports, CSV export, and Sales Director team/manager/individual filters |
+| Company oversight | `/oversight` | Sales Director filters, centralized performance, audit logs, security summary, sessions, authorization |
 | Notifications | `/notifications` | In-app alerts and preferences |
 | AI assistance | `/ai` | Scoring, drafts, summaries |
 | Chat | `/chat` | Encrypted conversations (WebSocket) |
 | Administration | `/admin` | Users, invites, teams, territories, audit, health, sessions |
 | System | `/health` | `GET /api/v1/health` and root `GET /health` |
 
-**Authentication:** send `Authorization: Bearer <access_token>` on protected calls. Obtain tokens from `POST /auth/login`; rotate them with `POST /auth/refresh`.
+**Authentication:** send `Authorization: Bearer <access_token>` on protected calls. Obtain tokens from `POST /auth/login` (accepts a work email or an exact full name, case-insensitive and trimmed); rotate them with `POST /auth/refresh`.
 
 **Interactive docs:** `/docs`, `/redoc`, and the OpenAPI JSON are behind a branded login at `/docs-login`. A successful sign-in creates a signed, `HttpOnly`, `SameSite=Strict` session cookie. There is no Basic-auth prompt and no anonymous access. Paths and session lifetime are configurable (see the docs settings above).
 
@@ -620,17 +648,17 @@ All application routes are prefixed with `/api/v1`. Interactive docs are availab
 | --- | --- |
 | Password storage | `scrypt` with per-password salt |
 | Tokens | JWT access tokens + rotating refresh tokens |
-| Sessions | Server-side device sessions, revocable per user |
+| Sessions | Server-side device sessions, revocable per user; the Sales Director can revoke business users' sessions with an audit record (Superadmin and other Director sessions are protected) |
 | Lockout | After `MAX_FAILED_LOGINS`, account locks for `LOCKOUT_MINUTES` |
 | Rate limiting | Per-IP and per-account limits on auth and general traffic |
-| RBAC | Superadmin (system), Manager (team), Sales Agent (own data) |
-| Data scoping | No role reads all customer data; private notes are author-only |
+| RBAC | Superadmin (system), Sales Director (company-wide customer data + oversight), Manager (team), Sales Agent (own data) |
+| Data scoping | The Sales Director reads and writes all business records without private notes; Managers are team-scoped and Agents are own-scoped; private notes are author-only |
 | Chat | End-to-end encryption; server never sees plaintext; key backup/recovery |
 | Secrets at rest | SMTP credentials encrypted; reset tokens stored as SHA-256 hashes |
 | Email reset | Single-use links, expiry, revoke other sessions on use |
 | API docs | Branded login, signed HttpOnly cookie, CSRF, throttling, configurable paths, fail-closed |
 | Headers | CSP-restricted docs pages, `no-store`, `noindex`, frame-deny, HSTS |
-| Audit | Login, admin actions, and exports recorded for Superadmin review; retained for at least one year |
+| Audit | Logins, reads/writes, exports, admin, and oversight actions recorded and retained for at least one year; reviewable by the Superadmin and Sales Director |
 | Registration | Disabled by default; accounts provisioned by Superadmin |
 
 **Hardening checklist for production**
@@ -821,7 +849,7 @@ Project-CRM/
 │   │   ├── services/       # business logic (AI, email, reports, ...)
 │   │   └── main.py         # app factory, middleware, routes
 │   ├── migrations/         # Alembic migrations
-│   ├── scripts/            # operational scripts (bootstrap Superadmin)
+│   ├── scripts/            # operational scripts (Superadmin and Sales Director bootstrap)
 │   ├── tests/              # pytest suite
 │   ├── Dockerfile
 │   └── .env.example

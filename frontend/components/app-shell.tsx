@@ -48,12 +48,14 @@ type SearchHit = {
 
 type NavItem = { href: string; label: string; icon: IconName; roles?: string[] };
 
-const SALES_ROLES = ["admin", "sales_manager", "sales_admin", "sales_representative"];
+const DIRECTOR_ROLES = ["sales_director"];
+const SALES_ROLES = ["sales_director", "admin", "sales_manager", "sales_admin", "sales_representative"];
 const MANAGER_ROLES = ["admin", "sales_manager", "sales_admin"];
 
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
-  { href: "/cockpit", label: "Team cockpit", icon: "team", roles: MANAGER_ROLES },
+  { href: "/oversight", label: "Company oversight", icon: "reports", roles: DIRECTOR_ROLES },
+  { href: "/cockpit", label: "Team cockpit", icon: "team", roles: [...MANAGER_ROLES, ...DIRECTOR_ROLES] },
   { href: "/today", label: "Today", icon: "today", roles: SALES_ROLES },
   { href: "/my-performance", label: "My performance", icon: "performance", roles: SALES_ROLES },
   { href: "/", label: "Leads", icon: "leads", roles: SALES_ROLES },
@@ -82,6 +84,12 @@ const TOUR_STEPS: Record<string, { title: string; body: string }[]> = {
     { title: "Audit trail", body: "Every action is logged with an actor, employee ID, and request ID. Filter audit logs to investigate any change." },
     { title: "Info & FAQ", body: "Product guidance and answers are available from the sidebar at any time." },
   ],
+  director: [
+    { title: "Company-wide workspace", body: "Your dashboard aggregates every business team, manager, and agent while private notes and encrypted chat stay author-only." },
+    { title: "Centralized performance", body: "Open Company oversight to compare overall, team, manager, and individual performance, and filter reports by team or person." },
+    { title: "Oversight and security", body: "Review the audit trail for reads and writes, inspect account authorization, and revoke active sessions without changing account administration." },
+    { title: "Reports and AI Assist", body: "Generate company-wide or filtered reports, export CSV, and use AI Assist for scoped recommendations." },
+  ],
   sales: [
     { title: "Your dashboard", body: "Start here for today's priorities, your pipeline, and alerts specific to your role." },
     { title: "Leads and timeline", body: "Open a lead to see its full timeline, log interactions, add private notes, and attach files." },
@@ -92,7 +100,9 @@ const TOUR_STEPS: Record<string, { title: string; body: string }[]> = {
 };
 
 function tourFor(role: string) {
-  return role === "it_admin" ? TOUR_STEPS.it_admin : TOUR_STEPS.sales;
+  if (role === "it_admin") return TOUR_STEPS.it_admin;
+  if (role === "sales_director") return TOUR_STEPS.director;
+  return TOUR_STEPS.sales;
 }
 
 const SEVERITY_TONE: Record<string, string> = {
@@ -314,12 +324,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
   const nav = NAV.filter((item) => !item.roles || (user && item.roles.includes(user.role)));
-  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/today", "/cockpit", "/call-notes", "/my-performance"];
+  const businessPaths = ["/", "/leads", "/contacts", "/pipeline", "/activities", "/reports", "/ai-assist", "/chat", "/today", "/cockpit", "/call-notes", "/my-performance", "/oversight"];
   const superadminBlocked = user?.role === "it_admin" && businessPaths.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
   );
   const adminOnlyBlocked = user.role !== "it_admin" && (pathname === "/admin" || pathname.startsWith("/admin/"));
-  const managerOnlyBlocked = !MANAGER_ROLES.includes(user.role) && (pathname === "/cockpit" || pathname.startsWith("/cockpit/"));
+  const managerOnlyBlocked = !MANAGER_ROLES.includes(user.role) && !DIRECTOR_ROLES.includes(user.role) && (pathname === "/cockpit" || pathname.startsWith("/cockpit/"));
+  const oversightOnlyBlocked = !DIRECTOR_ROLES.includes(user.role) && (pathname === "/oversight" || pathname.startsWith("/oversight/"));
 
   return (
     <div className="min-h-screen bg-app text-slate-900">
@@ -488,6 +499,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <AccessNotice
                 title="This workspace is for managers"
                 body="The team cockpit is scoped to managers and their direct team. Use Today, My performance, and your pipeline for your own work."
+              />
+            ) : oversightOnlyBlocked ? (
+              <AccessNotice
+                title="Company oversight is reserved for the Sales Director"
+                body="Company-wide analytics, audit review, and security oversight are available only to the Sales Director role."
               />
             ) : children}
           </main>

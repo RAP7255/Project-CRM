@@ -146,7 +146,13 @@ def forecast_series(db: Session, user: User) -> ChartSeries:
 
 def team_members(db: Session, user: User) -> list[User]:
     owners = visible_owner_ids(db, user)
-    query = db.query(User).filter(User.is_active.is_(True))
+    query = db.query(User)
+    if user.role in UserRole.DIRECTOR_ROLES:
+        # Keep inactive business owners in company-wide analytics and reports so
+        # historical records stay attributed instead of silently disappearing.
+        query = query.filter(User.role.in_(UserRole.BUSINESS_ROLES))
+    else:
+        query = query.filter(User.is_active.is_(True))
     if owners is not None:
         query = query.filter(User.id.in_(owners))
     return query.order_by(User.full_name).all()
@@ -354,6 +360,70 @@ def build_workspace_dashboard(db: Session, user: User) -> WorkspaceDashboard:
             headline="Account requires re-assignment",
             cards=[],
             alerts=[AlertItem(key="legacy-role", title="This account is inactive", detail="Ask the Superadmin to assign a Manager or Sales Agent role.", severity="warning", link="/admin")],
+        )
+    if role in UserRole.DIRECTOR_ROLES:
+        leads = scoped_leads(db, user)
+        opportunities = scoped_opportunities(db, user)
+        activities = scoped_activities(db, user)
+        now = datetime.utcnow()
+        overdue = activities.filter(Activity.is_completed.is_(False), Activity.due_at.is_not(None), Activity.due_at < now).count()
+        open_deals = opportunities.filter(Opportunity.stage.in_(OPEN_STAGES))
+        won = opportunities.filter(Opportunity.stage == OpportunityStage.WON)
+        lost = opportunities.filter(Opportunity.stage == OpportunityStage.LOST)
+        won_count = won.count()
+        decided = won_count + lost.count()
+        win_rate = round(won_count / decided * 100, 1) if decided else 0
+        weighted = money(open_deals.with_entities(func.coalesce(func.sum(Opportunity.amount * Opportunity.probability / 100), 0)).scalar())
+        stalled = stalled_deals(db, user)
+        it_metrics = it_pipeline_metrics(db, user)
+        members = team_members(db, user)
+        member_ids = [member.id for member in members]
+        team_count = (
+            db.query(func.count(func.distinct(User.team_id)))
+            .filter(User.id.in_(member_ids), User.team_id.is_not(None))
+            .scalar()
+            or 0
+            if member_ids
+            else 0
+        )
+        manager_count = sum(1 for member in members if member.role in UserRole.MANAGER_ROLES)
+        agent_count = sum(1 for member in members if member.role in UserRole.AGENT_ROLES)
+        return WorkspaceDashboard(
+            role=role,
+            role_label=user.role_label,
+            headline="Company-wide performance, teams, and pipeline",
+            cards=[
+                DashboardCard(key="business_people", label="Business users", value=len(members), tone="indigo", hint=f"{manager_count} manager(s) · {agent_count} agent(s)"),
+                DashboardCard(key="teams", label="Teams", value=team_count, tone="violet"),
+                DashboardCard(key="pipeline", label="Open pipeline", value=round(money(open_deals.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="sky"),
+                DashboardCard(key="forecast", label="Weighted forecast", value=round(weighted, 2), format="currency", tone="indigo"),
+                DashboardCard(key="won_revenue", label="Won revenue", value=round(money(won.with_entities(func.coalesce(func.sum(Opportunity.amount), 0)).scalar()), 2), format="currency", tone="emerald"),
+                DashboardCard(key="win_rate", label="Win rate", value=win_rate, format="percent", tone="violet", hint=f"{won_count} won · {decided - won_count} lost"),
+                DashboardCard(key="overdue", label="Overdue follow-ups", value=overdue, tone="rose"),
+                DashboardCard(key="stalled", label="Stalled deals", value=len(stalled), tone="amber"),
+                DashboardCard(key="solution_pipeline", label="Solution pipeline", value=it_metrics["solution_pipeline_value"], format="currency", tone="sky", hint=f"{it_metrics['solution_open_deals']} IT solution deal(s)"),
+                DashboardCard(key="renewals_due", label="Renewals due (90d)", value=it_metrics["renewals_due_90d"], tone="amber", hint=f"{it_metrics['renewals_overdue']} overdue"),
+                DashboardCard(key="tenders_due", label="Tenders due (30d)", value=it_metrics["tenders_due_30d"], tone="rose", hint=f"{it_metrics['tenders_overdue']} overdue"),
+                DashboardCard(key="gross_margin", label="Average gross margin", value=it_metrics["avg_gross_margin"], format="percent", tone="emerald", hint=f"{it_metrics['low_margin_deals']} below 10%"),
+            ],
+            charts=[
+                revenue_trend(db, user),
+                source_roi(db, user),
+                forecast_series(db, user),
+                team_performance_chart(db, user),
+                solution_mix_chart(db, user),
+                renewal_calendar_chart(db, user),
+            ],
+            funnel=lead_funnel(db, user),
+            tables=[
+                team_performance(db, user),
+                DashboardTable(key="stalled", label="High-risk deals", columns=["name", "amount", "owner", "days_since_update"], rows=stalled),
+                renewal_calendar_table(db, user),
+            ],
+            alerts=[
+                AlertItem(key=f"stalled-{deal['id']}", title=f"High-risk: {deal['name']}", detail=f"{deal['owner']} · {deal['days_since_update']} days without movement", severity="warning", link=deal["link"])
+                for deal in stalled[:5]
+            ] + renewal_alerts(db, user, limit=5),
         )
     if role in UserRole.MANAGER_ROLES:
         leads = scoped_leads(db, user)

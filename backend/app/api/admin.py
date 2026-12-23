@@ -765,7 +765,7 @@ ENTITY_MODELS = {
 def assign_record(
     payload: AssignmentRequest,
     db: Annotated[Session, Depends(get_db)],
-    actor: Annotated[User, Depends(require_roles(*UserRole.MANAGER_ROLES))],
+    actor: Annotated[User, Depends(require_roles(*UserRole.SALES_OVERSIGHT_ROLES))],
     request: Request,
 ):
     model = ENTITY_MODELS.get(payload.entity_type)
@@ -776,7 +776,12 @@ def assign_record(
     if not record or record.owner_id not in visible:
         raise HTTPException(status_code=404, detail="Record not found")
     owner = db.get(User, payload.owner_id)
-    if not owner or not owner.is_active or owner.id not in visible:
+    if (
+        not owner
+        or not owner.is_active
+        or owner.role not in UserRole.BUSINESS_ROLES
+        or owner.id not in visible
+    ):
         raise HTTPException(status_code=404, detail="Active owner not found")
     previous_owner = record.owner_id
     record.owner_id = owner.id

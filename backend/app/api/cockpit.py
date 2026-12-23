@@ -15,6 +15,6 @@ router = APIRouter(prefix="/cockpit")
 @router.get("", response_model=CockpitResponse)
 def get_cockpit(
     db: Annotated[Session, Depends(get_db)],
-    current_user: Annotated[User, Depends(require_roles(*UserRole.MANAGER_ROLES))],
+    current_user: Annotated[User, Depends(require_roles(*UserRole.SALES_OVERSIGHT_ROLES))],
 ):
     return build_cockpit(db, current_user)

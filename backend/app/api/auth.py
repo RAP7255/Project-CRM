@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.audit import client_ip, record_audit
@@ -203,8 +204,21 @@ def accept_invite(payload: InviteAcceptRequest, db: Annotated[Session, Depends(g
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Annotated[Session, Depends(get_db)], request: Request):
     settings = get_settings()
-    email = payload.email.strip().lower()
+    raw_identifier = payload.email.strip()
+    email = raw_identifier.lower()
     user = db.query(User).filter(User.email == email).first()
+    if user is None:
+        # Staff can sign in with their full name as well as their work email.
+        # Only an unambiguous exact name match is accepted, so duplicate names
+        # never grant access to an arbitrary account.
+        name_matches = (
+            db.query(User)
+            .filter(func.lower(func.trim(User.full_name)) == email)
+            .limit(2)
+            .all()
+        )
+        if len(name_matches) == 1:
+            user = name_matches[0]
     now = datetime.utcnow()
 
     if user and user.locked_until and user.locked_until > now:

@@ -92,3 +92,84 @@ def test_bootstrap_script_resets_password_and_unlocks_account(tmp_path):
 
     # Whitespace around the secret must not end up in the stored password.
     assert verify_password("StrongPass123!", hashed)
+
+
+def test_sales_director_bootstrap_provisions_and_resets_account(tmp_path):
+    db_path = tmp_path / "director.db"
+    db_url = f"sqlite:///{db_path.as_posix()}"
+
+    setup = (
+        "import os\n"
+        f"os.environ['DATABASE_URL'] = {db_url!r}\n"
+        "import app.models  # noqa: F401\n"
+        "from app.core.database import Base, engine\n"
+        "Base.metadata.create_all(bind=engine)\n"
+    )
+    subprocess.run([sys.executable, "-c", setup], cwd=BACKEND_ROOT, check=True)
+
+    env = os.environ.copy()
+    env["DATABASE_URL"] = db_url
+    env["DIRECTOR_EMAIL"] = " Anish.Sontakke@Clarity.com "
+    env["DIRECTOR_PASSWORD"] = "Anish@1234"
+    env["DIRECTOR_NAME"] = "Anish Sontakke"
+
+    first = subprocess.run(
+        [sys.executable, "scripts/bootstrap_sales_director.py"],
+        cwd=BACKEND_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert first.returncode == 0, first.stderr
+    assert "Sales Director created: Anish Sontakke <anish.sontakke@clarity.com>" in first.stdout
+
+    con = sqlite3.connect(db_path)
+    try:
+        row = con.execute(
+            "select role, is_active, employee_id, full_name, hashed_password from users where email = ?",
+            ("anish.sontakke@clarity.com",),
+        ).fetchone()
+        assert row is not None
+        role, is_active, employee_id, full_name, hashed = row
+        assert role == "sales_director"
+        assert is_active == 1
+        assert full_name == "Anish Sontakke"
+        assert employee_id.startswith("DIR-")
+        con.execute(
+            "update users set is_active = 0, failed_login_attempts = 5, "
+            "locked_until = '2030-01-01 00:00:00' where email = ?",
+            ("anish.sontakke@clarity.com",),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+    from app.core.security import verify_password
+
+    assert verify_password("Anish@1234", hashed)
+
+    second = subprocess.run(
+        [sys.executable, "scripts/bootstrap_sales_director.py"],
+        cwd=BACKEND_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert second.returncode == 0, second.stderr
+    assert "Sales Director updated: Anish Sontakke <anish.sontakke@clarity.com>" in second.stdout
+
+    con = sqlite3.connect(db_path)
+    try:
+        role, is_active, failed, locked_until, employee_id = con.execute(
+            "select role, is_active, failed_login_attempts, locked_until, employee_id "
+            "from users where email = ?",
+            ("anish.sontakke@clarity.com",),
+        ).fetchone()
+    finally:
+        con.close()
+
+    assert role == "sales_director"
+    assert is_active == 1
+    assert failed == 0
+    assert locked_until is None
+    assert employee_id.startswith("DIR-")

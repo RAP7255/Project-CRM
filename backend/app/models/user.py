@@ -6,15 +6,19 @@ from app.core.database import Base
 
 
 class UserRole:
-    """The three active roles in the product.
+    """The active roles in the product.
 
-    ``sales_manager`` and ``admin`` are the same Manager capability and both
-    values are accepted for backward compatibility. ``hr_admin`` and
-    ``viewer`` are legacy values; they are never active and exist only so old
-    database rows can be migrated safely.
+    ``sales_director`` is the corporate leadership role above Manager: it has
+    read/write access to every team's customer records for analysis and
+    coaching, plus audit, reporting, and security oversight. ``sales_manager``
+    and ``admin`` are the same Manager capability and both values are accepted
+    for backward compatibility. ``hr_admin`` and ``viewer`` are legacy values;
+    they are never active and exist only so old database rows can be migrated
+    safely.
     """
 
     IT_ADMIN = "it_admin"
+    SALES_DIRECTOR = "sales_director"
     ADMIN = "admin"
     SALES_MANAGER = "sales_manager"
     SALES_REPRESENTATIVE = "sales_representative"
@@ -26,18 +30,21 @@ class UserRole:
     HR_ADMIN = "hr_admin"
     VIEWER = "viewer"
 
-    ALL = (IT_ADMIN, ADMIN, SALES_MANAGER, SALES_REPRESENTATIVE)
+    ALL = (IT_ADMIN, SALES_DIRECTOR, ADMIN, SALES_MANAGER, SALES_REPRESENTATIVE)
+    DIRECTOR_ROLES = (SALES_DIRECTOR,)
     MANAGER_ROLES = (ADMIN, SALES_MANAGER, SALES_ADMIN)
     SYSTEM_ADMIN_ROLES = (IT_ADMIN,)
     AGENT_ROLES = (SALES_REPRESENTATIVE,)
-    BUSINESS_ROLES = MANAGER_ROLES + AGENT_ROLES
+    BUSINESS_ROLES = DIRECTOR_ROLES + MANAGER_ROLES + AGENT_ROLES
     LEGACY_ROLES = (HR_ADMIN, VIEWER)
 
     USER_ADMIN_ROLES = (IT_ADMIN,)
-    SALES_OVERSIGHT_ROLES = MANAGER_ROLES
+    OVERSIGHT_ROLES = (IT_ADMIN, SALES_DIRECTOR)
+    SALES_OVERSIGHT_ROLES = DIRECTOR_ROLES + MANAGER_ROLES
 
     EMPLOYEE_PREFIX = {
         IT_ADMIN: "SUP",
+        SALES_DIRECTOR: "DIR",
         ADMIN: "MGR",
         SALES_MANAGER: "MGR",
         SALES_ADMIN: "MGR",
@@ -46,6 +53,7 @@ class UserRole:
 
     LABELS = {
         IT_ADMIN: "Superadmin",
+        SALES_DIRECTOR: "Sales Director",
         ADMIN: "Manager",
         SALES_MANAGER: "Manager",
         SALES_ADMIN: "Manager",

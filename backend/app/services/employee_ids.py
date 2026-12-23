@@ -1,8 +1,8 @@
 """Employee ID generation and validation.
 
-Format: ``{ROLE}-{YEAR}-{NNNNN}`` — SUP (Superadmin), MGR (Manager), AGT
-(Sales Agent). IDs are immutable and unique; the value is also the first
-input to the per-user chat key derivation.
+Format: ``{ROLE}-{YEAR}-{NNNNN}`` — SUP (Superadmin), DIR (Sales Director),
+MGR (Manager), AGT (Sales Agent). IDs are immutable and unique; the value is
+also the first input to the per-user chat key derivation.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.employee_id import EmployeeIdSequence
 from app.models.user import User, UserRole
 
-EMPLOYEE_ID_PATTERN = re.compile(r"^(SUP|MGR|AGT)-(\d{4})-(\d{5})$")
+EMPLOYEE_ID_PATTERN = re.compile(r"^(SUP|DIR|MGR|AGT)-(\d{4})-(\d{5})$")
 
 
 def prefix_for_role(role: str) -> str:

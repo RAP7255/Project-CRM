@@ -22,6 +22,7 @@ type LoginResult = { access_token?: string; refresh_token?: string; detail?: str
 
 const HOME: Record<string, string> = {
   it_admin: "/dashboard",
+  sales_director: "/dashboard",
   admin: "/today",
   sales_manager: "/today",
   sales_admin: "/today",
@@ -83,7 +84,7 @@ export default function LoginPage() {
       });
       const result = (await response.json()) as LoginResult;
       if (!response.ok || !result.access_token) {
-        throw new Error(result.detail ?? "Sign-in failed. Check your email and password.");
+        throw new Error(result.detail ?? "Sign-in failed. Check your email or full name and password.");
       }
       saveSession({ access_token: result.access_token, refresh_token: result.refresh_token });
       router.replace(homeFor(result.user?.role));
@@ -165,7 +166,7 @@ export default function LoginPage() {
 
           <p className="text-sm font-medium text-indigo-600">Sign in</p>
           <h2 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Access your workspace</h2>
-          <p className="mt-2 text-sm text-slate-500">Use the work email and password issued by your Superadmin.</p>
+          <p className="mt-2 text-sm text-slate-500">Use the work email or full name and password issued by your Superadmin.</p>
 
           {error && (
             <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
@@ -175,14 +176,14 @@ export default function LoginPage() {
 
           <form onSubmit={submit} className="mt-6 space-y-4">
             <label className="field-label">
-              Work email
+              Work email or full name
               <input
                 name="email"
-                type="email"
+                type="text"
                 autoComplete="username"
                 required
                 className="input"
-                placeholder="Work email, e.g. agent@company.com"
+                placeholder="Work email or full name"
               />
             </label>
             <label className="field-label">

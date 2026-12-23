@@ -198,7 +198,7 @@ def update_preferences(
 @router.post("/scan", response_model=ScanResult)
 def run_scan(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.SALES_ADMIN, UserRole.SALES_MANAGER))],
+    _: Annotated[User, Depends(require_roles(*UserRole.SALES_OVERSIGHT_ROLES))],
 ):
     result = scan_overdue_and_stalled(db)
     db.commit()
@@ -208,7 +208,7 @@ def run_scan(
 @router.post("/digests/run", response_model=DigestResult)
 def run_digest(
     db: Annotated[Session, Depends(get_db)],
-    _: Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.SALES_ADMIN))],
+    _: Annotated[User, Depends(require_roles(UserRole.ADMIN, UserRole.SALES_ADMIN, UserRole.SALES_DIRECTOR))],
     period: str = Query("daily", pattern="^(daily|weekly)$"),
 ):
     result = send_digests(db, period)

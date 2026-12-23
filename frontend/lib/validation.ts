@@ -5,10 +5,23 @@ const optionalText = trimmed.optional().transform((value) => (value || null));
 const employeeId = z
   .string()
   .trim()
-  .regex(/^(SUP|MGR|AGT)-\d{4}-\d{5}$/, "Use SUP/MGR/AGT-YYYY-NNNNN, e.g. AGT-2026-00001");
+  .regex(/^(SUP|DIR|MGR|AGT)-\d{4}-\d{5}$/, "Use SUP/DIR/MGR/AGT-YYYY-NNNNN, e.g. AGT-2026-00001");
 
 export const emailSchema = z.email("Enter a valid email address");
 export const emailFieldSchema = z.object({ email: emailSchema });
+export const loginIdentifierSchema = z
+  .string()
+  .trim()
+  .min(3, "Enter your work email or full name")
+  .max(255, "Email or full name is too long");
+export const roleSchema = z.enum([
+  "it_admin",
+  "sales_director",
+  "admin",
+  "sales_manager",
+  "sales_admin",
+  "sales_representative",
+]);
 
 // Mirrors the backend policy used in production: 12+ characters and at least
 // three of four character classes. Keeping the browser rule at production
@@ -30,7 +43,7 @@ export const strongPassword = z
 // Sign-in deliberately stays at 8 characters so older accounts can still reach
 // the change-password flow instead of being blocked before they can fix it.
 export const authFormSchema = z.object({
-  email: emailSchema,
+  email: loginIdentifierSchema,
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
@@ -104,7 +117,7 @@ export const userCreateSchema = z.object({
   email: emailSchema,
   full_name: trimmed.min(2, "Full name must be at least 2 characters"),
   password: strongPassword,
-  role: z.enum(["it_admin", "admin", "sales_representative"]),
+  role: roleSchema,
   employee_id: z.union([employeeId, z.literal("")]).optional(),
   team_id: trimmed.optional(),
   manager_id: trimmed.optional(),
@@ -116,7 +129,7 @@ export const userCreateSchema = z.object({
 
 export const userUpdateSchema = z.object({
   full_name: trimmed.min(2, "Full name must be at least 2 characters"),
-  role: z.enum(["it_admin", "admin", "sales_representative"]),
+  role: roleSchema,
   employee_id: z.union([employeeId, z.literal("")]).optional(),
   team_id: trimmed.optional(),
   manager_id: trimmed.optional(),
@@ -129,7 +142,7 @@ export const userUpdateSchema = z.object({
 export const inviteFormSchema = z.object({
   email: emailSchema,
   full_name: trimmed.min(2, "Full name must be at least 2 characters"),
-  role: z.enum(["it_admin", "admin", "sales_representative"]),
+  role: roleSchema,
   team_id: trimmed.optional(),
   manager_id: trimmed.optional(),
   territory_id: trimmed.optional(),

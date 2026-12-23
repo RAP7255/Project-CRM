@@ -75,6 +75,7 @@ type Health = {
 
 const ROLES: { value: string; label: string }[] = [
   { value: "it_admin", label: "Superadmin" },
+  { value: "sales_director", label: "Sales Director" },
   { value: "admin", label: "Manager" },
   { value: "sales_representative", label: "Sales Agent" },
 ];

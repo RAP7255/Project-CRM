@@ -38,6 +38,13 @@ const MANAGER = [
   { title: "Will I be alerted to risky changes?", answer: "Yes. Status reversals, stalled deals, renewals, and tender deadlines notify the owner and their own manager only." },
 ];
 
+const DIRECTOR = [
+  { title: "What can I see?", answer: "You have read and write access to customer records across every business team for analysis, coaching, and reporting. Private notes and encrypted chat remain author-only, and Superadmin account administration stays separate." },
+  { title: "Where is centralized performance?", answer: "Open Company oversight for overall, team, manager, and individual performance with filters by team, manager, or person. Your Dashboard aggregates the same company-wide scope." },
+  { title: "How do I filter reports?", answer: "Open Reports and choose a team, manager, or individual before generating. Reports stay archived and CSV exports are audited." },
+  { title: "How do I review security?", answer: "Company oversight shows audit logs for reads and writes, security health, authorization scope, and active sessions with the ability to revoke a session." },
+];
+
 const ADMIN = [
   { title: "What can I access?", answer: "You manage accounts, teams, employee IDs, sessions, audit logs, and system monitoring. You cannot open customer records or reports." },
   { title: "How do I create a manager or agent?", answer: "Open the Admin console, choose New user, select the role, and assign the team and reporting manager." },
@@ -65,8 +72,9 @@ export default function InfoPage() {
   }, []);
 
   const isItAdmin = profile?.role === "it_admin";
+  const isDirector = profile?.role === "sales_director";
   const isManager = profile ? ["admin", "sales_manager", "sales_admin"].includes(profile.role) : false;
-  const roleSpecific = isItAdmin ? ADMIN : isManager ? MANAGER : SALES;
+  const roleSpecific = isItAdmin ? ADMIN : isDirector ? DIRECTOR : isManager ? MANAGER : SALES;
 
   return (
     <div className="p-5 md:p-8">
@@ -94,7 +102,7 @@ export default function InfoPage() {
         </section>
 
         <section className="rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm">
-          <h2 className="text-lg font-semibold">{isItAdmin ? "IT administration" : isManager ? "Manager guide" : "Sales agent guide"}</h2>
+          <h2 className="text-lg font-semibold">{isItAdmin ? "IT administration" : isDirector ? "Sales Director guide" : isManager ? "Manager guide" : "Sales agent guide"}</h2>
           <div className="mt-4 space-y-4">
             {roleSpecific.map((item) => (
               <article key={item.title}>

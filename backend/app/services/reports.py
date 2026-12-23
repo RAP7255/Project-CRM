@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.models.activity import Activity, ActivityType
 from app.models.lead import Lead, LeadStatus
 from app.models.opportunity import Opportunity, OpportunityStage
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.analytics import (
     lead_funnel,
     money,
@@ -379,12 +379,22 @@ def build_report_payload(db: Session, user: User, period: str, now: datetime | N
     renewals = upcoming_renewals_and_tenders(db, user, days=180, now=now)[:10]
     risks = _risks(db, user, now=now)
 
+    if user.role in UserRole.DIRECTOR_ROLES:
+        report_scope = "company"
+    elif user.role in UserRole.MANAGER_ROLES:
+        report_scope = "team"
+    else:
+        report_scope = "personal"
+    scope = {"role": user.role, "user_id": user.id, "user_name": user.full_name, "report_scope": report_scope}
+    scope_label = getattr(user, "_scope_label", None)
+    if scope_label:
+        scope["label"] = scope_label
     return {
         "period": period,
         "period_start": start.isoformat(),
         "period_end": end.isoformat(),
         "generated_at": datetime.utcnow().isoformat(),
-        "scope": {"role": user.role, "user_id": user.id, "user_name": user.full_name},
+        "scope": scope,
         "metrics": metrics,
         "funnel": [stage.model_dump() for stage in lead_funnel(db, user)],
         "agents": agents,

@@ -3,14 +3,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.access import WRITE_ROLES
 from app.core.database import get_db
 from app.core.dependencies import get_current_user, require_roles
 from app.models.company import Company
-from app.models.user import User, UserRole
+from app.models.user import User
 from app.schemas.company import CompanyCreate, CompanyResponse, CompanyUpdate
 
 router = APIRouter(prefix="/companies")
-write_access = Depends(require_roles(UserRole.ADMIN, UserRole.SALES_MANAGER, UserRole.SALES_REPRESENTATIVE))
+write_access = Depends(require_roles(*WRITE_ROLES))
 
 
 def get_company(company_id: int, db: Session) -> Company:

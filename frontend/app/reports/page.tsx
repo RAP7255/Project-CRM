@@ -22,11 +22,15 @@ type RiskRow = { kind: string; title: string; detail: string | null; owner: stri
 type SolutionRow = { solution: string; deals: number; pipeline_value: number; won_revenue: number; avg_margin: number };
 type RenewalRow = { kind: string; name: string; date: string; days_until: number; owner: string; solution_label: string; amount: number; link: string };
 type FunnelStage = { key: string; label: string; count: number };
+type Profile = { id: number; role: string; role_label?: string | null };
+type FilterOption = { id: number; name: string; detail: string | null };
+type Filters = { teams: FilterOption[]; managers: FilterOption[]; agents: FilterOption[]; people: FilterOption[] };
 type Payload = {
   period: string;
   period_start: string;
   period_end: string;
   generated_at: string;
+  scope?: { report_scope?: string; label?: string; filters?: Record<string, unknown> };
   metrics: Record<string, number | string>;
   funnel: FunnelStage[];
   agents: AgentRow[];
@@ -81,6 +85,11 @@ export default function ReportsPage() {
   const [message, setMessage] = useState("Loading reports…");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [isDirector, setIsDirector] = useState(false);
+  const [filters, setFilters] = useState<Filters | null>(null);
+  const [teamId, setTeamId] = useState("");
+  const [managerId, setManagerId] = useState("");
+  const [agentId, setAgentId] = useState("");
 
   const loadList = useCallback(async () => {
     try {
@@ -100,11 +109,41 @@ export default function ReportsPage() {
     return () => window.clearTimeout(timer);
   }, [loadList]);
 
+  useEffect(() => {
+    let active = true;
+    async function loadFilters() {
+      try {
+        const profile = await apiFetch<Profile>("/auth/me");
+        if (!active || profile.role !== "sales_director") return;
+        setIsDirector(true);
+        setFilters(await apiFetch<Filters>("/oversight/filters"));
+      } catch {
+        // Non-director roles and unavailable filters leave the standard report UI intact.
+      }
+    }
+    void loadFilters();
+    return () => { active = false; };
+  }, []);
+
+  function filterQuery(): string {
+    if (!isDirector) return "";
+    const params = new URLSearchParams();
+    if (teamId) params.set("team_id", teamId);
+    if (managerId) params.set("manager_id", managerId);
+    if (agentId) params.set("agent_id", agentId);
+    const query = params.toString();
+    return query ? `&${query}` : "";
+  }
+
+  const selectedTeamName = filters?.teams.find((team) => String(team.id) === teamId)?.name;
+  const managerOptions = (filters?.managers ?? []).filter((item) => !selectedTeamName || item.detail === selectedTeamName);
+  const agentOptions = (filters?.agents ?? []).filter((item) => !selectedTeamName || item.detail === selectedTeamName);
+
   async function generate() {
     setError("");
     setBusy(true);
     try {
-      const created = await apiFetch<Report>(`/reports/generate?period=${period}`, { method: "POST" });
+      const created = await apiFetch<Report>(`/reports/generate?period=${period}${filterQuery()}`, { method: "POST" });
       setReport(created);
       const items = await apiFetch<ReportListItem[]>("/reports?limit=30");
       setReports(items);
@@ -174,14 +213,41 @@ export default function ReportsPage() {
           <h1 className="mt-1 text-3xl font-bold tracking-tight">Reports & insights</h1>
           <p className="mt-2 text-sm text-slate-500">Weekly, monthly, and quarterly performance with archived history and CSV export.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select value={period} onChange={(event) => setPeriod(event.target.value as (typeof PERIODS)[number])} className="input max-w-36 bg-surface" aria-label="Report period">
             {PERIODS.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
+          {isDirector && (
+            <>
+              <select
+                value={teamId}
+                onChange={(event) => { setTeamId(event.target.value); setManagerId(""); setAgentId(""); }}
+                className="input max-w-44 bg-surface"
+                aria-label="Filter report by team"
+              >
+                <option value="">All teams</option>
+                {(filters?.teams ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+              </select>
+              <select value={managerId} onChange={(event) => setManagerId(event.target.value)} className="input max-w-44 bg-surface" aria-label="Filter report by manager">
+                <option value="">All managers</option>
+                {managerOptions.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
+              </select>
+              <select value={agentId} onChange={(event) => setAgentId(event.target.value)} className="input max-w-44 bg-surface" aria-label="Filter report by individual">
+                <option value="">All individuals</option>
+                {agentOptions.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+              </select>
+            </>
+          )}
           <button onClick={() => void generate()} className="primary-button" disabled={busy}>{busy ? "Generating…" : "Generate report"}</button>
           <button onClick={() => void download()} className="soft-button" disabled={!report}>Download CSV</button>
         </div>
       </header>
+
+      {isDirector && (
+        <p className="mb-5 rounded-xl border border-indigo-100 bg-indigo-50 px-4 py-2.5 text-xs text-indigo-800">
+          Director scope: generate company-wide reports or narrow by team, manager, or individual. Exports are audited and private notes stay excluded.
+        </p>
+      )}
 
       {error && <p className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>}
 
@@ -213,6 +279,9 @@ export default function ReportsPage() {
                     <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">{report.period} report</p>
                     <h2 className="mt-1 text-xl font-bold">{report.title}</h2>
                     <p className="mt-1 text-sm text-slate-500">Generated {formatDate(report.created_at, true)} by {report.created_by_name ?? "Unknown"}</p>
+                    {report.payload.scope?.label && (
+                      <p className="mt-1 text-xs font-medium text-indigo-600">Scope: {report.payload.scope.label}</p>
+                    )}
                   </div>
                   <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">{report.payload.metrics.attainment}% of target</span>
                 </div>

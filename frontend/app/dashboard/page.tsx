@@ -114,9 +114,16 @@ export default function DashboardPage() {
         <div>
           <p className="text-sm font-medium text-indigo-600">{workspace.role_label} workspace</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">{workspace.headline}</h1>
-          <p className="mt-2 text-sm text-slate-500">Everything below is scoped to your role, team, and ownership.</p>
+          <p className="mt-2 text-sm text-slate-500">
+            {workspace.role === "sales_director"
+              ? "Company-wide data across every business team. Private notes and encrypted chat stay out of scope."
+              : "Everything below is scoped to your role, team, and ownership."}
+          </p>
         </div>
         <div className="flex gap-2">
+          {workspace.role === "sales_director" && (
+            <Link href="/oversight" className="soft-button">Company oversight</Link>
+          )}
           <button onClick={() => void load()} className="soft-button" disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh"}</button>
           <Link href="/activities" className="primary-button">Open activities</Link>
         </div>

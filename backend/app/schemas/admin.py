@@ -78,7 +78,7 @@ class AdminUserCreate(SanitizedModel):
     employee_id: str | None = Field(
         default=None,
         max_length=50,
-        pattern=r"^(SUP|MGR|AGT)-\d{4}-\d{5}$",
+        pattern=r"^(SUP|DIR|MGR|AGT)-\d{4}-\d{5}$",
         description="Unique employee ID, e.g. AGT-2026-00001. Auto-generated when omitted.",
     )
     hire_date: date | None = None
