@@ -175,6 +175,20 @@ def test_workspace_from_name_and_logo_url_defaults():
     assert settings.workspace_from_name == "Administrator - Clarity"
     assert settings.workspace_logo_url == "https://clarity.example/clarity-logo.png"
 
+    legacy = replace(
+        settings,
+        email_from_name="Clarity CRM",
+        smtp_from_name="Clarity CRM",
+    )
+    assert legacy.workspace_from_name == "Administrator - Clarity"
+
+    legacy_override = replace(
+        settings,
+        email_from_name="Clarity CRM",
+        smtp_from_name="Explicit SMTP Sender",
+    )
+    assert legacy_override.workspace_from_name == "Explicit SMTP Sender"
+
     custom = replace(
         settings,
         email_from_name="Custom Sender",

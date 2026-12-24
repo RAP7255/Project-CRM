@@ -60,7 +60,7 @@ def https_settings(**overrides):
         resend_api_key="re_test_key",
         brevo_api_key="",
         email_from_email="crm@clarity.test",
-        email_from_name="Clarity CRM",
+        email_from_name="Administrator - Clarity",
         email_api_url="https://api.resend.test/emails",
         email_api_timeout_seconds=5,
         smtp_host="",
@@ -82,7 +82,7 @@ def brevo_settings(**overrides):
         brevo_api_key="xkeysib_test_key",
         resend_api_key="",
         email_from_email="owner@example.com",
-        email_from_name="Clarity CRM",
+        email_from_name="Administrator - Clarity",
         email_api_url="",
         email_api_timeout_seconds=5,
         smtp_host="",
@@ -152,7 +152,7 @@ def test_brevo_provider_sends_json_to_default_endpoint(monkeypatch):
     assert call["headers"]["api-key"] == "xkeysib_test_key"
     assert "Authorization" not in call["headers"]
     assert call["payload"] == {
-        "sender": {"name": "Clarity CRM", "email": "owner@example.com"},
+        "sender": {"name": "Administrator - Clarity", "email": "owner@example.com"},
         "to": [{"email": "agent@example.com"}],
         "subject": "Invitation",
         "textContent": "Plain body",
@@ -227,7 +227,7 @@ def test_https_provider_sends_json(monkeypatch):
     call = calls[0]
     assert call["url"] == "https://api.resend.test/emails"
     assert call["headers"]["Authorization"] == "Bearer re_test_key"
-    assert call["payload"]["from"] == "Clarity CRM <crm@clarity.test>"
+    assert call["payload"]["from"] == "Administrator - Clarity <crm@clarity.test>"
     assert call["payload"]["to"] == ["agent@example.com"]
     assert call["payload"]["subject"] == "Invitation"
     assert call["payload"]["text"] == "Plain body"
@@ -262,7 +262,7 @@ def test_https_provider_falls_back_to_email_from_name(monkeypatch):
     result = send_email(db, to="agent@example.com", subject="Hello", text="Body")
 
     assert result.delivered is True
-    assert calls[0]["payload"]["from"] == "Clarity CRM <legacy@clarity.test>"
+    assert calls[0]["payload"]["from"] == "Administrator - Clarity <legacy@clarity.test>"
     db.close()
 
 

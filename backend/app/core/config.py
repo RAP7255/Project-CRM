@@ -10,6 +10,8 @@ load_dotenv()
 # accepted so a running deployment is never taken down by a length check.
 DEFAULT_SECRET_KEY = "development-secret-key-change-before-production-2026"
 DEFAULT_FROM_NAME = "Administrator - Clarity"
+# Older deployments may still carry the previous brand default in their environment.
+LEGACY_DEFAULT_FROM_NAMES = {"clarity crm"}
 
 # HTTPS email APIs. Both work on hosts that block outbound SMTP, including
 # Render Free. Brevo can verify a single sender address, so it works without
@@ -163,8 +165,14 @@ class Settings:
 
     @property
     def workspace_from_name(self) -> str:
-        name = (self.email_from_name or self.smtp_from_name or DEFAULT_FROM_NAME).strip()
-        return name or DEFAULT_FROM_NAME
+        # Treat the old "Clarity CRM" default as unset so existing deployments
+        # pick up the current brand without editing their environment, while
+        # still honouring any deliberately custom sender name.
+        for candidate in (self.email_from_name, self.smtp_from_name):
+            name = (candidate or "").strip()
+            if name and name.casefold() not in LEGACY_DEFAULT_FROM_NAMES:
+                return name
+        return DEFAULT_FROM_NAME
 
     @property
     def workspace_logo_url(self) -> str:
