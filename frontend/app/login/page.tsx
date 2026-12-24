@@ -148,7 +148,7 @@ export default function LoginPage() {
             </li>
           </ul>
         </div>
-        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} Clarity CRM. Internal use only.</p>
+        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} Clarity CRM. </p>
       </section>
 
       <section className="flex items-center justify-center bg-surface px-5 py-12 sm:px-10">
@@ -166,7 +166,7 @@ export default function LoginPage() {
 
           <p className="text-sm font-medium text-indigo-600">Sign in</p>
           <h2 className="mt-1 text-3xl font-bold tracking-tight text-slate-900">Access your workspace</h2>
-          <p className="mt-2 text-sm text-slate-500">Use the work email or full name and password issued by your Superadmin.</p>
+          <p className="mt-2 text-sm text-slate-500">Use the work email or full name and password issued by your admistrator.</p>
 
           {error && (
             <p role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
