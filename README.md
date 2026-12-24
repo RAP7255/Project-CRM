@@ -25,7 +25,7 @@ The live workspace is populated with a realistic B2B sales dataset. Sign in with
 | Role | Name | Work Email | Password | What You Can Explore |
 | --- | --- | --- | --- | --- |
 | **Manager** | Ritesh Deshpande | `ritesh.deshpande@clarity.com` | `Ritesh@1234` | Enterprise Solutions team, manager cockpit, pipeline, reports, reminders, and team chats |
-| **Sales Agent** |Audumbar Sawant | `audumbar.sawant@clarity.com` | `Audumbar@1234` | Own leads, opportunities, activities, Today queue, performance, reports, and chats |
+| **Sales Agent** |Audumbar Sawant | `aryan.nikam@clarity.com` | `Aryan@1234` | Own leads, opportunities, activities, Today queue, performance, reports, and chats |
 
 > **Viewing-only workspace.** No real customer data is stored. Sign in with the work email or full name.
 
