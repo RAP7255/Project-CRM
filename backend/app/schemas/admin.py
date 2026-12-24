@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime
 from typing import Literal
 
@@ -5,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.core.passwords import validate_new_password
 from app.models.user import UserRole
+from app.schemas.mail import EMAIL_PATTERN
 from app.schemas.sanitized import SanitizedModel
 
 
@@ -252,3 +254,77 @@ class OrganizationSummary(BaseModel):
     territories: int
     managers: int
     unassigned_users: int
+
+
+class EmailTemplateVariableResponse(BaseModel):
+    name: str
+    description: str
+    sample: str
+
+
+class EmailTemplateResponse(BaseModel):
+    key: str
+    name: str
+    description: str
+    subject: str
+    html_body: str
+    is_customized: bool
+    variables: list[EmailTemplateVariableResponse]
+    updated_at: datetime | None = None
+    updated_by_name: str | None = None
+
+
+class EmailTemplateUpdate(BaseModel):
+    subject: str = Field(min_length=1, max_length=255)
+    html_body: str = Field(min_length=1, max_length=60_000)
+
+    @field_validator("subject")
+    @classmethod
+    def clean_subject(cls, value: str) -> str:
+        cleaned = " ".join(value.replace("\x00", "").split())
+        if not cleaned:
+            raise ValueError("Subject cannot be empty")
+        if len(cleaned) > 255:
+            raise ValueError("Subject cannot be longer than 255 characters")
+        return cleaned
+
+    @field_validator("html_body")
+    @classmethod
+    def clean_html_body(cls, value: str) -> str:
+        cleaned = value.replace("\x00", "").strip()
+        if not cleaned:
+            raise ValueError("HTML body cannot be empty")
+        return cleaned
+
+
+class EmailTemplatePreviewRequest(BaseModel):
+    subject: str | None = Field(default=None, max_length=255)
+    html_body: str | None = Field(default=None, max_length=60_000)
+
+
+class EmailTemplatePreviewResponse(BaseModel):
+    subject: str
+    html_body: str
+    text_body: str
+
+
+class EmailTemplateTestRequest(EmailTemplatePreviewRequest):
+    to: str | None = Field(default=None, max_length=255)
+
+    @field_validator("to")
+    @classmethod
+    def clean_to(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().lower()
+        if not cleaned:
+            return None
+        if len(cleaned) > 255 or not re.fullmatch(EMAIL_PATTERN, cleaned):
+            raise ValueError("Enter a valid email address")
+        return cleaned
+
+
+class EmailTemplateTestResponse(BaseModel):
+    delivered: bool
+    detail: str
+    to: str
