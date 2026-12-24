@@ -33,6 +33,12 @@ from app.schemas.admin import (
     AdminUserUpdate,
     AssignmentRequest,
     AuditLogResponse,
+    EmailTemplatePreviewRequest,
+    EmailTemplatePreviewResponse,
+    EmailTemplateResponse,
+    EmailTemplateTestRequest,
+    EmailTemplateTestResponse,
+    EmailTemplateUpdate,
     InviteCreate,
     InviteCreatedResponse,
     InviteResponse,
@@ -48,8 +54,17 @@ from app.schemas.admin import (
     TerritoryUpdate,
     UserSessionResponse,
 )
+from app.services.email_templates import (
+    TemplateNotFoundError,
+    TemplateValidationError,
+    get_template_view,
+    list_template_views,
+    preview_template,
+    reset_template,
+    save_template,
+)
 from app.services.employee_ids import ensure_employee_id, generate_employee_id, validate_employee_id
-from app.services.mailer import send_invite_email, send_welcome_email
+from app.services.mailer import send_email, send_invite_email, send_welcome_email
 from app.services.notifications import notify_assignment
 
 router = APIRouter(prefix="/admin")
@@ -963,4 +978,159 @@ def organization_summary(db: Annotated[Session, Depends(get_db)], _: Annotated[U
         territories=db.query(func.count(Territory.id)).scalar() or 0,
         managers=db.query(func.count(User.id)).filter(User.role == UserRole.SALES_MANAGER).scalar() or 0,
         unassigned_users=db.query(func.count(User.id)).filter(User.team_id.is_(None)).scalar() or 0,
+    )
+
+
+def _template_error(error: Exception) -> HTTPException:
+    if isinstance(error, TemplateNotFoundError):
+        return HTTPException(status_code=404, detail=str(error))
+    return HTTPException(status_code=422, detail=str(error))
+
+
+@router.get("/email-templates", response_model=list[EmailTemplateResponse])
+def list_email_templates(
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+):
+    return list_template_views(db)
+
+
+@router.get("/email-templates/{template_key}", response_model=EmailTemplateResponse)
+def get_email_template(
+    template_key: str,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+):
+    try:
+        return get_template_view(db, template_key)
+    except TemplateNotFoundError as error:
+        raise _template_error(error) from error
+
+
+@router.put("/email-templates/{template_key}", response_model=EmailTemplateResponse)
+def update_email_template(
+    template_key: str,
+    payload: EmailTemplateUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    try:
+        existing = get_template_view(db, template_key)
+        updated = save_template(db, template_key, payload.subject, payload.html_body, actor)
+    except (TemplateNotFoundError, TemplateValidationError) as error:
+        raise _template_error(error) from error
+    changed_subject = existing["subject"] != updated["subject"]
+    changed_body = existing["html_body"] != updated["html_body"]
+    record_audit(
+        db,
+        action="email_template.updated",
+        entity_type="email_template",
+        actor=actor,
+        details={
+            "key": template_key,
+            "subject": updated["subject"],
+            "changed": [
+                field
+                for field, changed in (("subject", changed_subject), ("html_body", changed_body))
+                if changed
+            ],
+        },
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    return updated
+
+
+@router.delete("/email-templates/{template_key}", response_model=EmailTemplateResponse)
+def reset_email_template(
+    template_key: str,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    try:
+        reset, existed = reset_template(db, template_key)
+    except TemplateNotFoundError as error:
+        raise _template_error(error) from error
+    record_audit(
+        db,
+        action="email_template.reset",
+        entity_type="email_template",
+        actor=actor,
+        details={"key": template_key, "was_customized": existed},
+        ip_address=client_ip(request),
+    )
+    db.commit()
+    return reset
+
+
+@router.post("/email-templates/{template_key}/preview", response_model=EmailTemplatePreviewResponse)
+def preview_email_template(
+    template_key: str,
+    payload: EmailTemplatePreviewRequest,
+    db: Annotated[Session, Depends(get_db)],
+    _: Annotated[User, it_admin],
+):
+    try:
+        rendered = preview_template(
+            db,
+            template_key,
+            payload.subject,
+            payload.html_body,
+        )
+    except (TemplateNotFoundError, TemplateValidationError) as error:
+        raise _template_error(error) from error
+    return EmailTemplatePreviewResponse(
+        subject=rendered.subject,
+        html_body=rendered.html_body,
+        text_body=rendered.text_body,
+    )
+
+
+@router.post("/email-templates/{template_key}/test", response_model=EmailTemplateTestResponse)
+def send_test_email_template(
+    template_key: str,
+    payload: EmailTemplateTestRequest,
+    db: Annotated[Session, Depends(get_db)],
+    actor: Annotated[User, it_admin],
+    request: Request,
+):
+    try:
+        rendered = preview_template(
+            db,
+            template_key,
+            payload.subject,
+            payload.html_body,
+        )
+    except (TemplateNotFoundError, TemplateValidationError) as error:
+        raise _template_error(error) from error
+    recipient = payload.to or actor.email
+    result = send_email(
+        db,
+        to=recipient,
+        subject=rendered.subject,
+        text=rendered.text_body,
+        html_body=rendered.html_body,
+        sender=actor,
+    )
+    record_audit(
+        db,
+        action="email_template.test_sent",
+        entity_type="email_template",
+        actor=actor,
+        details={
+            "key": template_key,
+            "to": recipient,
+            "delivered": result.delivered,
+            "detail": result.detail,
+        },
+        ip_address=client_ip(request),
+        success=result.delivered,
+    )
+    db.commit()
+    return EmailTemplateTestResponse(
+        delivered=result.delivered,
+        detail=result.detail,
+        to=recipient,
     )

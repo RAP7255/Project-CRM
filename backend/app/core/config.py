@@ -9,6 +9,7 @@ load_dotenv()
 # Exactly one well-known placeholder is rejected outright; anything else is
 # accepted so a running deployment is never taken down by a length check.
 DEFAULT_SECRET_KEY = "development-secret-key-change-before-production-2026"
+DEFAULT_FROM_NAME = "Administrator - Clarity"
 
 # HTTPS email APIs. Both work on hosts that block outbound SMTP, including
 # Render Free. Brevo can verify a single sender address, so it works without
@@ -137,6 +138,9 @@ class Settings:
     resend_api_key: str = os.getenv("RESEND_API_KEY", "")
     email_from_email: str = os.getenv("EMAIL_FROM", "")
     email_from_name: str = os.getenv("EMAIL_FROM_NAME", "")
+    # Public HTTPS image URL used in branded email templates. Empty means the
+    # frontend's /clarity-logo.png asset.
+    email_logo_url: str = os.getenv("EMAIL_LOGO_URL", "")
     # Optional endpoint override. Empty means the provider default.
     email_api_url: str = os.getenv("EMAIL_API_URL", "")
     email_api_timeout_seconds: int = int(os.getenv("EMAIL_API_TIMEOUT_SECONDS", "15"))
@@ -146,7 +150,7 @@ class Settings:
     smtp_username: str = os.getenv("SMTP_USERNAME", "")
     smtp_password: str = os.getenv("SMTP_PASSWORD", "")
     smtp_from_email: str = os.getenv("SMTP_FROM_EMAIL", "")
-    smtp_from_name: str = os.getenv("SMTP_FROM_NAME", "Clarity CRM")
+    smtp_from_name: str = os.getenv("SMTP_FROM_NAME", DEFAULT_FROM_NAME)
     smtp_use_tls: bool = _bool("SMTP_USE_TLS", True)
     smtp_use_ssl: bool = _bool("SMTP_USE_SSL", False)
     smtp_timeout_seconds: int = int(os.getenv("SMTP_TIMEOUT_SECONDS", "15"))
@@ -159,8 +163,15 @@ class Settings:
 
     @property
     def workspace_from_name(self) -> str:
-        name = (self.email_from_name or self.smtp_from_name or "Clarity CRM").strip()
-        return name or "Clarity CRM"
+        name = (self.email_from_name or self.smtp_from_name or DEFAULT_FROM_NAME).strip()
+        return name or DEFAULT_FROM_NAME
+
+    @property
+    def workspace_logo_url(self) -> str:
+        override = self.email_logo_url.strip()
+        if override:
+            return override
+        return f"{self.frontend_url.rstrip('/')}/clarity-logo.png"
 
     @property
     def smtp_configured(self) -> bool:

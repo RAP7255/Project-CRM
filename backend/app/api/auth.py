@@ -26,6 +26,7 @@ from app.models.session import UserSession
 from app.models.user import User, UserRole
 from app.services.employee_ids import ensure_employee_id
 from app.services.mailer import send_email, send_password_reset_email
+from app.services.email_templates import render_email_template
 from app.services.notifications import notify
 from app.schemas.auth import (
     LoginRequest,
@@ -493,15 +494,21 @@ def test_mail_account(
     )
     if not account:
         raise HTTPException(status_code=404, detail="Add and save your mail account before testing it")
+    rendered = render_email_template(
+        db,
+        "mail_test",
+        {
+            "user_name": current_user.full_name,
+            "email": account.email_address,
+            "sign_in_url": f"{get_settings().frontend_url.rstrip('/')}/login",
+        },
+    )
     result = send_email(
         db,
         to=account.email_address,
-        subject="Clarity CRM mail account test",
-        text=(
-            f"Hello {current_user.full_name},\n\n"
-            "This is a test message from Clarity CRM. If you received it, "
-            "your mail account is ready to send invitations and notifications.\n"
-        ),
+        subject=rendered.subject,
+        text=rendered.text_body,
+        html_body=rendered.html_body,
         sender=current_user,
     )
     if result.delivered:

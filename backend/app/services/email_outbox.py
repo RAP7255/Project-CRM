@@ -9,7 +9,6 @@ affects the original business action.
 from __future__ import annotations
 
 import asyncio
-import html
 import logging
 from datetime import datetime, timedelta
 
@@ -20,6 +19,7 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.models.notification import EmailOutbox
 from app.models.user import User
+from app.services.email_templates import render_email_template
 from app.services.mailer import send_email
 
 logger = logging.getLogger(__name__)
@@ -36,43 +36,25 @@ def _absolute_link(link: str | None) -> str:
     return link if link.startswith(("http://", "https://")) else f"{base}/{link.lstrip('/')}"
 
 
-def _notification_copy(user: User, title: str, body: str | None, link: str | None) -> tuple[str, str]:
+def _notification_copy(
+    db: Session,
+    user: User,
+    title: str,
+    body: str | None,
+    link: str | None,
+) -> tuple[str, str, str]:
     target = _absolute_link(link)
-    name = user.full_name or user.email
-    summary = body or title
-    text = (
-        f"Hello {name},\n\n"
-        f"{summary}\n\n"
-        f"Open Clarity CRM: {target}\n\n"
-        "You are receiving this email because you enabled email alerts in Clarity CRM. "
-        "Manage them in Settings > Notifications.\n"
+    rendered = render_email_template(
+        db,
+        "notification",
+        {
+            "user_name": user.full_name or user.email,
+            "title": title,
+            "body": body or title,
+            "action_url": target,
+        },
     )
-    html_body = f"""\
-<!doctype html>
-<html lang="en">
-  <body style="margin:0;padding:24px;background:#f4f7f5;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-      <tr><td align="center">
-        <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
-          <tr><td style="background:#047857;padding:20px 28px;color:#ffffff;font-size:18px;font-weight:700">Clarity CRM</td></tr>
-          <tr>
-            <td style="padding:28px">
-              <h1 style="margin:0 0 12px;font-size:20px">{html.escape(title)}</h1>
-              <p style="margin:0 0 18px;line-height:1.6">{html.escape(summary).replace(chr(10), "<br>")}</p>
-              <p style="margin:24px 0">
-                <a href="{html.escape(target, quote=True)}" style="background:#059669;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">Open Clarity CRM</a>
-              </p>
-              <p style="margin:0;line-height:1.6;color:#64748b;font-size:12px">
-                You are receiving this email because you enabled email alerts. Manage them in Settings &gt; Notifications.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td></tr>
-    </table>
-  </body>
-</html>"""
-    return text, html_body
+    return rendered.subject, rendered.text_body, rendered.html_body
 
 
 def queue_notification_email(
@@ -86,11 +68,11 @@ def queue_notification_email(
     entity_type: str | None = None,
     entity_id: int | None = None,
 ) -> EmailOutbox:
-    text, html_body = _notification_copy(user, title, body, link)
+    subject, text, html_body = _notification_copy(db, user, title, body, link)
     row = EmailOutbox(
         user_id=user.id,
         recipient=user.email,
-        subject=title[:255],
+        subject=subject[:255],
         text_body=text,
         html_body=html_body,
         event=event,

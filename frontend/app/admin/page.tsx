@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 
 import { apiFetch, authToken, formatDate, initials } from "@/lib/api";
+import EmailTemplatesPanel from "@/components/admin/email-templates-panel";
 import { useFeedback } from "@/components/ui/feedback";
 import {
   inviteFormSchema,
@@ -80,7 +81,7 @@ const ROLES: { value: string; label: string }[] = [
   { value: "sales_representative", label: "Sales Agent" },
 ];
 
-const TABS = ["Overview", "Monitoring", "Users", "Invitations", "Teams & territories", "Audit log"] as const;
+const TABS = ["Overview", "Monitoring", "Users", "Invitations", "Email templates", "Teams & territories", "Audit log"] as const;
 type Tab = (typeof TABS)[number];
 
 const AUDIT_RANGES = [
@@ -885,6 +886,8 @@ export default function AdminPage() {
           </section>
         </div>
       )}
+
+      {tab === "Email templates" && <EmailTemplatesPanel />}
 
       {tab === "Teams & territories" && (
         <div className="grid gap-6 xl:grid-cols-2">
