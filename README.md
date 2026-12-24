@@ -69,15 +69,23 @@ Manage leads, contacts, companies, pipeline, activities, and coaching insights â
 
 ## Live workspace
 
-The live deployment at [claritycrmai.vercel.app](https://claritycrmai.vercel.app/login) is populated with two realistic sales teams, their territories, customers, leads, pipeline, activities, attachments, reports, and encrypted conversations, so every role and feature can be viewed.
+The live deployment at [claritycrmai.vercel.app](https://claritycrmai.vercel.app/login) is populated with a software and technology solutions company workspace: two realistic sales teams, their territories, customers, leads, pipeline, activities, attachments, reports, and encrypted conversations, so every role and feature can be viewed.
 
 | Team | Territory | Role | Name | Email | Password |
 | --- | --- | --- | --- | --- | --- |
 | All teams | Company-wide | Sales Director | Anish Sontakke | `anish.sontakke@clarity.com` | `Anish@1234` |
-| Enterprise Solutions | West India Enterprise | Manager | Meera Deshmukh | `manager@clarity.com` | `manager@12345` |
-| Enterprise Solutions | West India Enterprise | Sales Agent | Rohan Kulkarni | `salesagent@clarity.com` | `sales@123345` |
-| Growth Accounts | South India Growth | Manager | Arjun Rao | `manager2@clarity.com` | `manager@12345` |
-| Growth Accounts | South India Growth | Sales Agent | Ananya Iyer | `salesagent2@clarity.com` | `sales@123345` |
+| Enterprise Solutions | West India Enterprise | Manager | Ritesh Deshpande | `ritesh.deshpande@clarity.com` | `Ritesh@1234` |
+| Enterprise Solutions | West India Enterprise | Sales Agent | Prachi Kumbhar | `prachi.kumbhar@clarity.com` | `Prachi@1234` |
+| Enterprise Solutions | West India Enterprise | Sales Agent | Aryan Nikam | `aryan.nikam@clarity.com` | `Aryan@1234` |
+| Enterprise Solutions | West India Enterprise | Sales Agent | Purva Patil | `purva.patil@clarity.com` | `Purva@1234` |
+| Enterprise Solutions | West India Enterprise | Sales Agent | Tanvi Patil | `tanvi.patil@clarity.com` | `Tanvi@1234` |
+| Enterprise Solutions | West India Enterprise | Sales Agent | Soham Mane | `soham.mane@clarity.com` | `Soham@1234` |
+| Digital Transformation | South India Digital | Manager | Karan Khabale | `karan.khabale@clarity.com` | `Karan@1234` |
+| Digital Transformation | South India Digital | Sales Agent | Omkar Bagade | `omkar.bagade@clarity.com` | `Omkar@1234` |
+| Digital Transformation | South India Digital | Sales Agent | Audumbar Sawant | `audumbar.sawant@clarity.com` | `Audumbar@1234` |
+| Digital Transformation | South India Digital | Sales Agent | Saish Patil | `saish.patil@clarity.com` | `Saish@1234` |
+| Digital Transformation | South India Digital | Sales Agent | Shivraj Patil | `shivraj.patil@clarity.com` | `Shivraj@1234` |
+| Digital Transformation | South India Digital | Sales Agent | Omkar Jadhav | `omkar.jadhav@clarity.com` | `Omkar@1234` |
 
 - Sign in as the **Sales Director** to explore company-wide analytics, team/manager/individual performance filters, filtered reports, and the oversight console for audit review, authorization visibility, and active session management. The sign-in box accepts a work email or an exact full name (for example, `Anish Sontakke`).
 - Sign in as a **Manager** to explore team-wide records, the Manager cockpit, reports, reminders, notification preferences, and the team's direct and group chats.
