@@ -82,6 +82,10 @@ TARGET_ENV_KEYS = {
     "live": "DATABASE_URL",
 }
 
+# Neon's direct (unpooled) endpoint is more reliable for the long transactional
+# seed workload than the pooled PgBouncer endpoint.
+LIVE_DIRECT_FALLBACK = "DATABASE_URL_UNPOOLED"
+
 
 def _count(db: Session, model: Any) -> int:
     return db.query(model).count()
@@ -157,11 +161,13 @@ def _summary(db: Session, context: dict[str, Any]) -> dict[str, int]:
 
 def seed_target(target: str, rng_seed: int = 20261223) -> dict[str, int]:
     env_key = TARGET_ENV_KEYS[target]
+    if target == "live" and os.getenv(LIVE_DIRECT_FALLBACK, "").strip():
+        env_key = LIVE_DIRECT_FALLBACK
     db_url = os.getenv(env_key, "").strip()
     if not db_url:
         raise RuntimeError(f"{env_key} is not configured; cannot seed the {target} database")
 
-    engine = create_engine(db_url, pool_pre_ping=True)
+    engine = create_engine(db_url, pool_pre_ping=True, pool_recycle=300)
     try:
         with Session(engine) as db:
             if engine.dialect.name == "postgresql":
