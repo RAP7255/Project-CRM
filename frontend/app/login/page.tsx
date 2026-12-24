@@ -220,7 +220,7 @@ export default function LoginPage() {
 
           <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-5 text-slate-600">
             <p className="font-semibold text-slate-800">Accounts are managed for you</p>
-            <p className="mt-1">There is no public sign-up. If you need access, ask your Superadmin for an invitation.</p>
+            <p className="mt-1">Access is granted exclusively through administrator-issued invitations. Please contact your administrator to request an invitation.</p>
           </div>
 
           <p className="mt-5 text-center text-sm text-slate-500">
