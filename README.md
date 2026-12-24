@@ -121,7 +121,7 @@ The product is built around three principles:
 | 🛡️ **Roles & RBAC** | Superadmin, Sales Director (company-wide analytics and oversight), Manager, and Sales Agent with strict data scoping |
 | 📊 **Company oversight** | Centralized team/manager/individual performance, filtered reports, audit review, authorization view, and session revocation for the Sales Director |
 | 🔐 **Auth** | JWT access tokens + rotating refresh tokens, lockout, rate limiting, session management |
-| ✉️ **Email** | HTTPS delivery (Brevo or Resend) with SMTP fallback, self-service password reset, invitations, per-user mailboxes, and a transactional notification outbox with retries |
+| ✉️ **Email** | Modern Clarity-branded, admin-editable templates, HTTPS delivery (Brevo or Resend) with SMTP fallback, self-service password reset, invitations, per-user mailboxes, and a transactional notification outbox with retries |
 | 💬 **Encrypted chat** | End-to-end encrypted direct and group conversations with key backup and recovery |
 | 📊 **Reporting** | Role-scoped reports, Sales Director team/manager/individual filters, CSV export, and audit logging |
 | 🧾 **Audit** | Login, read/write, export, admin, and oversight events recorded for review; retained for at least one year |
@@ -309,6 +309,10 @@ Set `EMAIL_PROVIDER=brevo` (or leave it on `auto`) with `BREVO_API_KEY` and `EMA
 
 > On Render Free, outbound SMTP ports 25/465/587 are blocked. Use the HTTPS provider there; SMTP only works on a host that permits outbound SMTP.
 
+Welcome, invitation, password-reset, notification, and mail-account-test emails all use modern Clarity-branded HTML layouts with the Clarity logo, emerald brand colors, and the support footer `support:- pilankarrajvardhan@gmail.com , 9146405670 copyright reserved Rajvardhan Pilankar`. The workspace sender display name defaults to `Administrator - Clarity` (override with `EMAIL_FROM_NAME`/`SMTP_FROM_NAME`), and the logo is served from `<FRONTEND_URL>/clarity-logo.png` (override with `EMAIL_LOGO_URL`). Every message also gets an automatically generated plain-text alternative, so links and reset/invitation tokens remain readable in text-only clients and existing deliveries.
+
+Superadmins can customize each template from **Admin → Email templates**: edit the subject and HTML body using the listed `{{variables}}`, preview with realistic sample values, send a test email, or reset a template to its default. Customized templates are stored in the `email_templates` table while the defaults stay versioned in the application; previews render in a sandboxed frame. Template validation allows safe email markup (tables, inline styles, images, HTTPS links) and rejects scripts, event handlers, iframes, style/object/form tags, and `javascript:`/`data:` URLs. Template updates, resets, and test sends are audited, and only IT Admin/Superadmin accounts can access these controls.
+
 ### Settings and profile
 
 - **`/settings`** — Profile, security, active sessions, mail account, and appearance.
@@ -318,7 +322,7 @@ You can sign out other sessions, rotate your password, and store your own SMTP c
 
 ### Superadmin console
 
-- **`/admin`** — Accounts, invitations, teams, territories, monitoring, health, sessions, and audit logs with time-range and date filters.
+- **`/admin`** — Accounts, invitations, email templates (edit, preview, test, reset), teams, territories, monitoring, health, sessions, and audit logs with time-range and date filters.
 
 Superadmins provision all accounts. Re-running the bootstrap resets that account's password and clears any lockout.
 
@@ -463,7 +467,7 @@ The recommended setup is an HTTPS provider, which works on Render Free:
 EMAIL_PROVIDER=brevo
 BREVO_API_KEY=xkeysib-your-api-key
 EMAIL_FROM=you@example.com
-EMAIL_FROM_NAME=Clarity CRM
+EMAIL_FROM_NAME=Administrator - Clarity
 ```
 
 **Resend (verified domain).** Create a [Resend](https://resend.com) account, verify the domain you want to send from, then create an API key:
@@ -472,7 +476,7 @@ EMAIL_FROM_NAME=Clarity CRM
 EMAIL_PROVIDER=resend
 RESEND_API_KEY=re_your_api_key
 EMAIL_FROM=notifications@your-verified-domain.com
-EMAIL_FROM_NAME=Clarity CRM
+EMAIL_FROM_NAME=Administrator - Clarity
 ```
 
 Resend's `onboarding@resend.dev` sender can only deliver to the address that owns the Resend account, so it is only useful for a quick pipeline test. Leave `EMAIL_PROVIDER=auto` to use whichever HTTPS key is configured (Brevo first, then Resend).
@@ -594,7 +598,8 @@ Docs are **fail-closed**: if either credential is missing, the docs routes are n
 | `BREVO_API_KEY` | *(empty)* | Brevo API key for HTTPS delivery (works with a verified sender address, no domain) |
 | `RESEND_API_KEY` | *(empty)* | Resend API key for HTTPS delivery (requires a verified domain) |
 | `EMAIL_FROM` | *(empty)* | Verified sender address (falls back to `SMTP_FROM_EMAIL`) |
-| `EMAIL_FROM_NAME` | `Clarity CRM` | Sender display name (falls back to `SMTP_FROM_NAME`) |
+| `EMAIL_FROM_NAME` | `Administrator - Clarity` | Sender display name (falls back to `SMTP_FROM_NAME`) |
+| `EMAIL_LOGO_URL` | `<FRONTEND_URL>/clarity-logo.png` | Public HTTPS logo URL used in branded email templates |
 | `EMAIL_API_URL` | *(provider default)* | HTTPS provider endpoint override |
 | `EMAIL_API_TIMEOUT_SECONDS` | `15` | HTTPS provider timeout |
 | `SMTP_HOST` | *(empty)* | Leave empty to run without the workspace relay |
@@ -602,7 +607,7 @@ Docs are **fail-closed**: if either credential is missing, the docs routes are n
 | `SMTP_USERNAME` | *(empty)* | SMTP user |
 | `SMTP_PASSWORD` | *(empty)* | SMTP password |
 | `SMTP_FROM_EMAIL` | *(empty)* | From address |
-| `SMTP_FROM_NAME` | `Clarity CRM` | From name |
+| `SMTP_FROM_NAME` | `Administrator - Clarity` | From name |
 | `SMTP_USE_TLS` | `true` | STARTTLS (typically port 587) |
 | `SMTP_USE_SSL` | `false` | Implicit TLS (typically port 465) |
 | `SMTP_TIMEOUT_SECONDS` | `15` | SMTP timeout |
@@ -641,7 +646,7 @@ All application routes are prefixed with `/api/v1`. Interactive docs are availab
 | Notifications | `/notifications` | In-app alerts and preferences |
 | AI assistance | `/ai` | Scoring, drafts, summaries |
 | Chat | `/chat` | Encrypted conversations (WebSocket) |
-| Administration | `/admin` | Users, invites, teams, territories, audit, health, sessions |
+| Administration | `/admin` | Users, invites, email templates, teams, territories, audit, health, sessions |
 | System | `/health` | `GET /api/v1/health` and root `GET /health` |
 
 **Authentication:** send `Authorization: Bearer <access_token>` on protected calls. Obtain tokens from `POST /auth/login` (accepts a work email or an exact full name, case-insensitive and trimmed); rotate them with `POST /auth/refresh`.
@@ -691,7 +696,7 @@ pytest -q
 alembic current
 ```
 
-The backend suite covers authentication, RBAC, leads, duplicates, pipeline, activities, dashboards, cockpit, reports, notifications, email outbox, chat, chat-key backup, password reset, export audits, rate limits, security headers, docs auth, and the bootstrap script.
+The backend suite covers authentication, RBAC, leads, duplicates, pipeline, activities, dashboards, cockpit, reports, notifications, email outbox, email templates, chat, chat-key backup, password reset, export audits, rate limits, security headers, docs auth, and the bootstrap script.
 
 **Frontend**
 
