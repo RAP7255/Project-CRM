@@ -110,7 +110,7 @@ def use_relay(monkeypatch, **overrides):
         smtp_username="relay-user",
         smtp_password="relay-pass",
         smtp_from_email="crm@workspace.test",
-        smtp_from_name="Clarity CRM",
+        smtp_from_name="Administrator - Clarity",
         smtp_use_tls=True,
         smtp_use_ssl=False,
         smtp_timeout_seconds=5,
@@ -240,7 +240,7 @@ def test_workspace_relay_sends_starttls_message(monkeypatch):
     assert smtp.credentials == ("relay-user", "relay-pass")
     message = smtp.sent[-1]
     assert message["To"] == "agent@example.com"
-    assert message["From"] == formataddr(("Clarity CRM", "crm@workspace.test"))
+    assert message["From"] == formataddr(("Administrator - Clarity", "crm@workspace.test"))
     assert message["Subject"] == "Invitation"
     assert message.is_multipart()
     db.close()

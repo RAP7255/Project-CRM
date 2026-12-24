@@ -960,6 +960,7 @@ def system_health(db: Annotated[Session, Depends(get_db)], _: Annotated[User, it
             "ai_model": settings.ai_model or "rules only",
             "email_provider": settings.email_provider_name or "not configured",
             "email_from": settings.workspace_from_email or "not configured",
+            "email_from_name": settings.workspace_from_name,
             "audit_retention_days": str(max(365, settings.audit_log_retention_days)),
             "scheduler_enabled": settings.enable_scheduler,
             "public_registration": settings.allow_public_registration,

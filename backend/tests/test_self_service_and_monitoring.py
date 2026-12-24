@@ -200,6 +200,7 @@ def test_admin_monitoring_health_sessions_and_lockout_controls():
     assert health.counts["active_sessions"] >= 1
     assert health.security["locked_accounts"] == 1
     assert health.configuration["ai_provider"] == "none"
+    assert health.configuration["email_from_name"] == "Administrator - Clarity"
     assert health.database_dialect == "sqlite"
 
     active = list_active_sessions(db, admin, True, 200)
